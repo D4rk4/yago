@@ -58,6 +58,11 @@ refused counter. Recorded divided by issued is the share of recrawls that saved
 a full download; a rising refused rate means stored pages or their recrawl
 schedules changed after their recrawl orders were sent.
 
+`crawl_ingest_unchanged_recrawls_total` counts full downloads whose page equals
+the stored document. The node acknowledges such a page without index writes.
+This counter divided by `crawl_ingest_batches_total` is the share of ingest
+that found no change.
+
 ## Saturation events
 
 `intake_rejections_total` counts every request shed by a bounded intake gate.

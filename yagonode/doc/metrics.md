@@ -81,6 +81,10 @@ The registry publishes:
   belongs to another crawl profile, or no longer matches the stored document,
   so the crawler fetches the page in full. An observation that fails to record
   counts as a deferral, not as refused. These series carry no URL labels.
+- **Unchanged recrawl** — absorbed batches whose page equals the stored
+  document, which the node acknowledges without document, metadata, or posting
+  writes (`crawl_ingest_unchanged_recrawls_total`). The crawl ingest counters
+  above also count these batches.
 - **Crawl search-index writes** — successful documents, failed write attempts,
   and one duration observation per Bleve batch or fallback write attempt
   (`crawl_search_index_documents_total`,

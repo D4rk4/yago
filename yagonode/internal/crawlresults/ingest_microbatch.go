@@ -76,6 +76,7 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 		withDocs = append(withDocs, delivery)
 		docs = append(docs, doc)
 	}
+	withDocs, docs = c.absorbUnchangedRecrawls(ctx, withDocs, docs, reservation)
 
 	if len(docs) > 0 && !c.storeReservedDocumentGroup(
 		ctx,

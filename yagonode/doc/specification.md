@@ -780,6 +780,15 @@ it is not an assumed deployment dependency.
   indexed form SHALL NOT be rewritten. A failed index write SHALL remain
   retryable even when the document record was already committed. Duplicate
   document identities in a batch SHALL retain last-write ordering.
+* The node SHALL compare a fetched page with its stored document before it
+  writes. When the page is unchanged and the ingest of the stored revision
+  completed, the node SHALL record the fetch, complete the observation, and
+  acknowledge the delivery without document, full-text, anchor, URL metadata,
+  or RWI posting writes. The URL observation record SHALL keep the content
+  hash, extraction generation, and fetch time of the stored revision whose
+  ingest completed. A changed page, a first fetch, an interrupted earlier
+  ingest, a removal, and a batch without a document SHALL receive the full
+  ingest. A failed comparison SHALL return the delivery to the queue.
 * Each Scorch shard SHALL use one in-memory persister worker with at most 32 MiB
   of segment input per flush, and SHALL cap a merged segment at 100,000
   documents. Merge planning SHALL use a 2 MiB floor segment size, and every

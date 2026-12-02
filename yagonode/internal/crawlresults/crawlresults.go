@@ -36,6 +36,7 @@ type IngestDelivery struct {
 	BeginMutationGroup     func(context.Context) (context.Context, func())
 	LeaseLost              func(context.Context) error
 	AckRecordedNotModified func(context.Context) error
+	absorbedRevision       *yagocrawlcontract.DocumentRevision
 }
 
 type IngestStream interface {

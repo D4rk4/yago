@@ -154,6 +154,8 @@ A successful unchanged recrawl is still acknowledged and recorded for scheduling
 The node leaves its stored document and full-text entry untouched when their
 content and evidence have not changed. Stored fetched/indexed dates then remain
 those of the last substantive document revision, rather than the latest recrawl.
+The node also skips URL metadata and RWI posting delivery for an unchanged page
+whose earlier ingest completed. A changed page receives the full ingest.
 
 A recrawl order from the node can carry the page's last entity tag and
 modification date. The crawler then sends `If-None-Match` and, when a date is

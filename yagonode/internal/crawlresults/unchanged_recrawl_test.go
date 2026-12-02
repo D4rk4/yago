@@ -103,6 +103,7 @@ type recrawlNode struct {
 	urls        *recordingURLReceiver
 	postings    *recordingPostingReceiver
 	recorder    *recordingFetchRecorder
+	observer    crawlresults.IngestObserver
 	interrupted bool
 }
 
@@ -165,6 +166,7 @@ func (n *recrawlNode) absorb(
 		stream, n.receiver, index, n.urls, n.postings)
 	consumer.OrderObservations(n.history)
 	consumer.RecordFetches(n.recorder)
+	consumer.Observe(n.observer)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() { consumer.Run(ctx); close(done) }()
@@ -256,8 +258,8 @@ func TestUnchangedRecrawlAcksWithoutSearchIndexMutation(t *testing.T) {
 			if updated := node.indexUpdatedAt(t); !updated.Equal(indexed) {
 				t.Fatalf("index updated at %v after unchanged recrawl, want %v", updated, indexed)
 			}
-			if node.urls.calls == metadata || node.postings.calls == postings {
-				t.Fatal("unchanged recrawl skipped the metadata or posting tail")
+			if node.urls.calls != metadata || node.postings.calls != postings {
+				t.Fatal("unchanged recrawl delivered metadata or postings again")
 			}
 			if !node.recorder.fetched.Equal(recrawled) {
 				t.Fatalf("recorded fetch at %v, want %v", node.recorder.fetched, recrawled)

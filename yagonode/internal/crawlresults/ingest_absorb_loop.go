@@ -70,6 +70,9 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 		return
 	}
 	defer c.releaseIngestDocumentLineages(reservation)
+	if c.absorbComparedDocument(ctx, delivery, reservation) {
+		return
+	}
 	if deferred := c.storeReservedDocument(
 		ctx,
 		delivery,

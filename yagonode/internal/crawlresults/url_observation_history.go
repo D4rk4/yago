@@ -22,8 +22,9 @@ const (
 )
 
 type urlObservationRecord struct {
-	ObservedAt    time.Time
-	ObservationID string
+	ObservedAt       time.Time
+	ObservationID    string
+	AbsorbedRevision *yagocrawlcontract.DocumentRevision `json:",omitempty"`
 }
 
 type urlObservationCodec = vault.JSONCodec[urlObservationRecord]
@@ -88,29 +89,23 @@ func (h *URLObservationHistory) Complete(
 	ctx context.Context,
 	batches []yagocrawlcontract.IngestBatch,
 ) error {
-	if err := h.vault.Update(ctx, func(tx *vault.Txn) error {
-		for _, batch := range batches {
-			if err := h.completeOne(tx, batch); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	}); err != nil {
-		return fmt.Errorf("complete URL observations: %w", err)
-	}
-
-	return nil
+	return h.CompleteAbsorbed(
+		ctx,
+		batches,
+		make([]*yagocrawlcontract.DocumentRevision, len(batches)),
+	)
 }
 
 func (h *URLObservationHistory) completeOne(
 	tx *vault.Txn,
 	batch yagocrawlcontract.IngestBatch,
+	absorbed *yagocrawlcontract.DocumentRevision,
 ) error {
 	candidate, err := observationRecord(batch)
 	if err != nil {
 		return err
 	}
+	candidate.AbsorbedRevision = absorbed
 	key := observationURLKey(batch.SourceURL)
 	current, found, err := h.records.Get(tx, key)
 	if err != nil {
