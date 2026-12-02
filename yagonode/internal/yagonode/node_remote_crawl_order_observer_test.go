@@ -162,23 +162,6 @@ func TestAsynchronousRemoteCrawlStagerDoesNotBlockLocalPublisher(t *testing.T) {
 	}
 }
 
-func TestKeylessCrawlOrderPublisherPreservesQueueFailure(t *testing.T) {
-	t.Parallel()
-
-	queue := &remoteCrawlTestQueue{}
-	publisher := keylessCrawlOrderPublisher{queue: queue}
-	if err := publisher.Publish(t.Context(), yagocrawlcontract.CrawlOrder{}); err != nil {
-		t.Fatal(err)
-	}
-	queue.err = errors.New("publish failed")
-	if err := publisher.Publish(
-		t.Context(),
-		yagocrawlcontract.CrawlOrder{},
-	); !errors.Is(err, queue.err) {
-		t.Fatalf("publish failure = %v", err)
-	}
-}
-
 func TestRemoteCrawlObserverAttachmentUsesSupportedRuntimeOnly(t *testing.T) {
 	t.Parallel()
 

@@ -19,11 +19,12 @@ const (
 	msgRecrawlSwept               = "recrawl sweep re-dispatched due urls"
 )
 
-// recrawlPublisher enqueues a re-dispatched crawl order. The durable order queue
-// satisfies it via Publish; recrawls use the keyless Publish so a due URL is never
-// swallowed as a duplicate of its original crawl.
 type recrawlPublisher interface {
-	Publish(ctx context.Context, order yagocrawlcontract.CrawlOrder) error
+	PublishOnce(
+		ctx context.Context,
+		target string,
+		order yagocrawlcontract.CrawlOrder,
+	) (bool, error)
 }
 
 // recrawlSweeper drains the recrawl schedule: each pass claims the URLs that have
@@ -116,10 +117,14 @@ func (s recrawlSweeper) redispatch(
 			ConditionalFetch: conditionalFetch,
 		}},
 	}
-	if err := s.publisher.Publish(ctx, order); err != nil {
+	outstanding, err := s.publisher.PublishOnce(ctx, item.URL, order)
+	if err != nil {
 		slog.ErrorContext(ctx, msgRecrawlSweepPublishFailed,
 			slog.String("url", item.URL), slog.Any("error", err))
 
+		return false
+	}
+	if outstanding {
 		return false
 	}
 	s.observePublishedConditionalFetch(conditionalFetch)

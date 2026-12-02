@@ -20,22 +20,6 @@ type remoteCrawlObservedOrderQueue struct {
 	observer remoteCrawlOrderObserver
 }
 
-type keylessCrawlOrderPublisher struct {
-	queue crawldispatch.CrawlOrderQueue
-}
-
-func (p keylessCrawlOrderPublisher) Publish(
-	ctx context.Context,
-	order yagocrawlcontract.CrawlOrder,
-) error {
-	_, err := p.queue.PublishOnce(ctx, "", order)
-	if err != nil {
-		return fmt.Errorf("publish crawl order: %w", err)
-	}
-
-	return nil
-}
-
 func (q remoteCrawlObservedOrderQueue) PublishOnce(
 	ctx context.Context,
 	key string,

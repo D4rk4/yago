@@ -40,6 +40,11 @@ func TestRecrawlSweepObservesOnlyPublishedConditionalFetches(t *testing.T) {
 			validators: firstValidators(),
 			publisher:  failingPublisher{},
 		},
+		{
+			name:       "conditional fetch already outstanding",
+			validators: firstValidators(),
+			publisher:  &capturingPublisher{outstanding: true},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			node := openConditionalRecrawlNode(t, filepath.Join(t.TempDir(), "node.db"), time.Hour)

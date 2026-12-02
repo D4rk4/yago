@@ -57,7 +57,7 @@ func (q *DurableOrderQueue) activeAutomaticDiscoveryPendingTx(
 	if !pending {
 		return false, nil
 	}
-	matches, err := automaticDiscoveryOrderMatchesKey(data, key)
+	matches, err := crawlOrderRequestsURL(data, key)
 	if err != nil || !matches {
 		return false, err
 	}

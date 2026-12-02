@@ -1210,6 +1210,10 @@ it is not an assumed deployment dependency.
   bytes before artifact construction and SHALL drop overlong referenced URL
   elements rather than truncate them into different identities.
 * The crawler SHALL carry sitemap `lastmod` values as recrawl scheduling hints.
+* The node SHALL NOT publish a due recrawl order for a URL while an earlier
+  crawl order for that URL is pending or leased. The URL SHALL become due again
+  after its recrawl interval. Completion, terminal failure, cancellation, or
+  queue clearing of the earlier order SHALL NOT block a later recrawl.
 * The node SHALL keep the valid `ETag` and `Last-Modified` validators of a full
   fetch on the page's recrawl schedule only after it has stored that document,
   together with the stored document's revision: content hash, extraction

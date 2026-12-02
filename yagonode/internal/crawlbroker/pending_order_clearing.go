@@ -169,15 +169,13 @@ func (q *DurableOrderQueue) deletePendingOrderTx(
 	sequence uint64,
 	order yagocrawlcontract.CrawlOrder,
 ) error {
-	if order.Priority == yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery {
-		if err := q.deletePendingAutomaticDiscoveryIdentityTx(
-			tx,
-			sequenceKey,
-			sequence,
-			order,
-		); err != nil {
-			return err
-		}
+	if err := q.deletePendingAutomaticDiscoveryIdentityTx(
+		tx,
+		sequenceKey,
+		sequence,
+		order,
+	); err != nil {
+		return err
 	}
 	_, err := q.orders.Delete(tx, sequenceKey)
 	if err != nil {
@@ -212,6 +210,9 @@ func (q *DurableOrderQueue) deletePendingAutomaticDiscoveryIdentityTx(
 		}
 
 		return q.deletePendingAutomaticDiscoveryKeyTx(tx, string(indexedKey), sequence)
+	}
+	if order.Priority != yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery {
+		return nil
 	}
 
 	for _, request := range order.Requests {

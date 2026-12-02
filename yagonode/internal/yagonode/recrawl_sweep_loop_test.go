@@ -13,15 +13,17 @@ import (
 )
 
 type capturingPublisher struct {
-	mu     sync.Mutex
-	orders []yagocrawlcontract.CrawlOrder
-	signal chan struct{}
+	mu          sync.Mutex
+	orders      []yagocrawlcontract.CrawlOrder
+	signal      chan struct{}
+	outstanding bool
 }
 
-func (p *capturingPublisher) Publish(
+func (p *capturingPublisher) PublishOnce(
 	_ context.Context,
+	_ string,
 	order yagocrawlcontract.CrawlOrder,
-) error {
+) (bool, error) {
 	p.mu.Lock()
 	p.orders = append(p.orders, order)
 	p.mu.Unlock()
@@ -29,7 +31,7 @@ func (p *capturingPublisher) Publish(
 		p.signal <- struct{}{}
 	}
 
-	return nil
+	return p.outstanding, nil
 }
 
 func (p *capturingPublisher) snapshot() []yagocrawlcontract.CrawlOrder {

@@ -579,7 +579,9 @@ unlimited for profiles that do not carry a separate dedicated cap.
 Manual and recrawl profiles retain the whole-run value recorded in the
 profile. A recrawl is re-dispatched under the priority its profile was first
 dispatched with, so an automatic task stays an automatic task and keeps that
-priority's page bounds. Legacy automatic-discovery profiles that predate the
+priority's page bounds. The node does not publish a recrawl for a URL while an
+earlier order for that URL waits in the queue or runs on a crawler. That URL
+becomes due again after its recrawl interval. Legacy automatic-discovery profiles that predate the
 whole-run field derive that limit from their stored positive per-host cap, so
 an old automatic task cannot expand to the crawler bootstrap default. If its
 persistent frontier already contains more work than the derived cap permits,

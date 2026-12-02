@@ -201,7 +201,7 @@ func (q *DurableOrderQueue) automaticDiscoveryPendingSequenceTx(
 		if !pending {
 			return true, nil
 		}
-		matches, err := automaticDiscoveryOrderMatchesKey(data, key)
+		matches, err := crawlOrderRequestsURL(data, key)
 		if err != nil {
 			return false, err
 		}
@@ -240,16 +240,13 @@ func (q *DurableOrderQueue) migratePendingAutomaticDiscoveryTx(
 	return nil
 }
 
-func automaticDiscoveryOrderMatchesKey(data []byte, key string) (bool, error) {
+func crawlOrderRequestsURL(data []byte, target string) (bool, error) {
 	order, err := yagocrawlcontract.UnmarshalCrawlOrder(data)
 	if err != nil {
-		return false, fmt.Errorf("decode automatic crawl discovery: %w", err)
-	}
-	if order.Priority != yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery {
-		return false, nil
+		return false, fmt.Errorf("decode outstanding crawl order: %w", err)
 	}
 	for _, request := range order.Requests {
-		if request.URL == key {
+		if request.URL == target {
 			return true, nil
 		}
 	}

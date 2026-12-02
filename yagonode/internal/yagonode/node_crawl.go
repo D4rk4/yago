@@ -89,9 +89,15 @@ func buildCrawlRuntime(
 }
 
 func (r *crawlRuntime) dispatchQueue() crawldispatch.CrawlOrderQueue {
+	return r.dispatchQueueOver(r.broker.Orders)
+}
+
+func (r *crawlRuntime) dispatchQueueOver(
+	orders crawldispatch.CrawlOrderQueue,
+) crawldispatch.CrawlOrderQueue {
 	var queue crawldispatch.CrawlOrderQueue = formatStampingQueue{
 		inner: crawlProfileRegisteringQueue{
-			inner:    r.broker.Orders,
+			inner:    orders,
 			registry: r.profiles,
 		},
 		formats: r.formats,
@@ -188,13 +194,12 @@ func (r *crawlRuntime) SetMaxPagesPerRun(value int) {
 	}
 }
 
-// recrawlSweeper builds the sweeper that drains the recrawl schedule, publishing
-// due URLs straight onto the durable order queue (keyless, so a recrawl is not
-// swallowed as a duplicate of its original crawl).
 func (r *crawlRuntime) recrawlSweeper() recrawlSweeper {
 	return recrawlSweeper{
-		frontier:               r.frontier,
-		publisher:              keylessCrawlOrderPublisher{queue: r.dispatchQueue()},
+		frontier: r.frontier,
+		publisher: r.dispatchQueueOver(
+			outstandingRecrawlOrderQueue{orders: r.broker.Orders},
+		),
 		initiator:              r.initiator,
 		mint:                   mintProvenance,
 		now:                    time.Now,

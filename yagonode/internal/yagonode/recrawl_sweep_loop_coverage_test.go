@@ -13,8 +13,12 @@ import (
 
 type failingPublisher struct{}
 
-func (failingPublisher) Publish(context.Context, yagocrawlcontract.CrawlOrder) error {
-	return errors.New("publish failed")
+func (failingPublisher) PublishOnce(
+	context.Context,
+	string,
+	yagocrawlcontract.CrawlOrder,
+) (bool, error) {
+	return false, errors.New("publish failed")
 }
 
 func TestNewRecrawlSweepTicksDefault(t *testing.T) {
