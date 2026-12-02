@@ -39,18 +39,21 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM docker.io/library/alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
 
 RUN apk add --no-cache \
+    busybox=1.37.0-r32 \
+    busybox-binsh=1.37.0-r32 \
     ca-certificates=20261020-r0 \
     firefox-esr=153.7.0-r0 \
     font-liberation=2.1.5-r2 \
     libblkid=2.42.3-r1 \
-    libcrypto3=3.5.9-r1 \
-    libexpat=2.10.0-r0 \
+    libcrypto3=3.5.10-r0 \
+    libexpat=2.11.0-r0 \
     libmount=2.42.3-r1 \
-    libssl3=3.5.9-r1 \
-    libxml2=2.13.9-r3 \
+    libssl3=3.5.10-r0 \
+    libxml2=2.13.9-r5 \
     musl=1.2.6-r3 \
     musl-utils=1.2.6-r3 \
     pcre2=10.49-r0 \
+    ssl_client=1.37.0-r32 \
     zlib=1.4-r0
 
 ENV HOME=/tmp \

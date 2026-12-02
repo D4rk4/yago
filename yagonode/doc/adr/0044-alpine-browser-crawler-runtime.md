@@ -42,6 +42,12 @@ Maintenance update, 2026-11-23: `firefox-esr=153.7.0-r0`,
 the Alpine package index, and `libxml2=2.13.9-r3` addresses CVE-2026-86144. The
 complete pinned package set resolves on both release architectures.
 
+Maintenance update, 2026-12-02: `libcrypto3=3.5.10-r0`, `libssl3=3.5.10-r0`,
+`libxml2=2.13.9-r5`, and BusyBox `1.37.0-r32` with `busybox-binsh` and
+`ssl_client` address HIGH advisories in the earlier revisions.
+`libexpat=2.11.0-r0` replaces a pin no longer present in the Alpine package
+index. The complete pinned package set resolves on both release architectures.
+
 Alpine Linux is distributed under multiple open-source licenses. Firefox ESR is
 MPL-2.0 with GPL and LGPL components, CA certificates are MPL-2.0 and MIT, and
 Liberation fonts are OFL-1.1. The statically linked Go crawler remains unchanged.
