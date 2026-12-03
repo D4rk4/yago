@@ -158,6 +158,9 @@ together, so upgrade a node and its crawlers to the same release.
   as code with CodeMirror — with one-click return to the built-in design and a
   fallback that keeps a broken template from ever blanking the public surface.
 - Visual editing preserves script source, including quoted attributes and noncanonical closing tags.
+  Script scanning and restoration use bounded passes instead of repeated regular-expression searches.
+  Incomplete scripts and ambiguous markup stay in the code editor with an error message.
+  The template and CSS remain unchanged when visual editing is refused.
   This preservation is not an HTML sanitizer.
 
 ### 🛠️ An admin console with everything in one place

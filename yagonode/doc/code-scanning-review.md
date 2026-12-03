@@ -57,8 +57,9 @@ This preservation step is not an HTML sanitizer.
 The JavaScript regression tests exercise the actual designer script.
 Local Chromium and Firefox checks confirm canvas isolation and exact source restoration.
 CodeQL JavaScript reanalysis reports no alerts.
-Repeated incomplete script starts can still delay the operator browser for several seconds.
-This existing malformed-template limitation remains separate work.
+The initial correction retained a browser delay for repeated incomplete script starts.
+A separate correction replaces that path with bounded source scanning, body splitting, and marker restoration.
+Incomplete scripts or ambiguous markup keep the form in code mode without changing the template or CSS.
 
 ## Input bounds
 

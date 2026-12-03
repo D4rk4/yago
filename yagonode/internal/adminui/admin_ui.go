@@ -22,7 +22,7 @@ import (
 //go:embed templates/*.tmpl
 var templateFS embed.FS
 
-//go:embed assets/carbon.css assets/photon.css assets/photon_shell.css assets/htmx.min.js assets/autocomplete.js assets/tabs.js assets/portal_designer.js assets/portal_designer.css assets/vendor assets/fonts assets/icons
+//go:embed assets/carbon.css assets/photon.css assets/photon_shell.css assets/htmx.min.js assets/autocomplete.js assets/tabs.js assets/portal_designer.js assets/portal_script_preservation.js assets/portal_designer.css assets/vendor assets/fonts assets/icons
 var assetFS embed.FS
 
 // BasePath is where the console mounts on the operations listener.
