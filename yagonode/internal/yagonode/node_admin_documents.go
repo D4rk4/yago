@@ -13,7 +13,8 @@ import (
 )
 
 const (
-	documentBrowseLimit = 50
+	documentBrowseLimit   = 50
+	documentBrowseTimeout = time.Second
 	// documentScanBudget bounds how many stored documents a filtered browse
 	// may decode: every visited document is a vault read plus a zstd+JSON
 	// decode of the full text, so an unbounded scan made /admin/index take
@@ -38,6 +39,9 @@ func (s documentBrowseSource) BrowseDocuments(
 	ctx context.Context,
 	query adminui.DocumentQuery,
 ) adminui.DocumentPage {
+	ctx, cancel := context.WithTimeout(ctx, documentBrowseTimeout)
+	defer cancel()
+
 	needle := strings.ToLower(strings.TrimSpace(query.URLContains))
 	domain := strings.ToLower(strings.TrimSpace(query.Domain))
 	filtered := needle != "" || domain != ""

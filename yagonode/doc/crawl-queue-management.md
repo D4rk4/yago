@@ -1,26 +1,69 @@
 # Clearing crawl queues
 
-Open **Admin → Crawler**. The crawl monitor shows two kinds of waiting work:
+## Queue storage
 
-- **Pending orders** are crawl tasks waiting on the node for a crawler to claim them. **Leased orders** have already been handed to a crawler.
-- **Pending URLs** are pages waiting inside one crawl run on a crawler.
+Each process stores its durable queue under its configured `YAGO_DATA_DIR`.
+The binary default is `./data`, relative to the process working directory.
+
+- The node stores pending orders and leases in `${YAGO_DATA_DIR}/crawlbroker.db`.
+- Each crawler stores pending URLs and run state in its own `${YAGO_DATA_DIR}/crawler/frontier-v1.db`.
+
+The package and systemd examples use `/opt/yago/data` for both services.
+The Compose example uses separate `yago-data` and `yago-crawler-data` volumes.
+Each volume is mounted at `/opt/yago/data` in its container.
+Use each process's configured `YAGO_DATA_DIR` to find its queue.
+
+Do not delete either database to clear a queue.
+Deleting only `crawlbroker.db` can restore stale work from the legacy vault.
+Stopping or restarting either service preserves its durable queue.
+
+## Queue status
+
+Open **Admin → Crawler**.
+The crawl monitor shows these types of work:
+
+- **Pending orders** are tasks that wait on the node for a crawler.
+- **Leased orders** are tasks that the node has assigned to a crawler.
+- **Pending URLs** are pages that wait in one crawl run on a crawler.
+
+An order can be leased before its run appears in the monitor.
 
 ## Clear pending orders
 
-Select **Clear pending orders** beside the order queue status. Review the confirmation page, type `CLEAR PENDING ORDERS` in the confirmation field, and submit the form.
+Select **Clear pending orders** next to the order queue status.
+Review the confirmation page.
+Enter `CLEAR PENDING ORDERS` in the confirmation field.
+Submit the form.
 
-After preparing the queue, the node fixes a deletion boundary. The action removes orders already pending at that boundary that have not since been claimed. It works without a connected crawler. Leased orders and orders accepted after that boundary remain. Running crawls continue, and indexed documents, crawl schedules and settings are preserved.
+The node prepares the queue and sets a deletion boundary.
+The action removes orders that were pending before that boundary and remain unclaimed.
+The action works without a connected crawler.
+It preserves leased orders and orders accepted after that boundary.
+Running crawls continue.
+Indexed documents, profiles, schedules, and settings remain.
 
-The result reports how many orders were removed. If the operation stops partway through, completed removals remain in effect and the page reports the partial result. Run the action again to clear the remaining pending orders. Refreshing the monitor shows the current queue, which can also change as crawlers claim work or new orders arrive.
+The result shows the number of removed orders.
+If the operation reports a partial failure, completed removals remain.
+Refresh the monitor before you try again after an interrupted request.
+Run the action again to clear remaining pending orders.
+New submissions and crawler claims can change the queue after the action.
 
 ## Clear a run's pending URLs
 
-Find the running crawl in the monitor and select **Cancel** in that row. The crawler removes that run's waiting URLs and rejects further discovered links for the cancelled run. In-flight page processing finishes before the run settles as cancelled. Other runs and indexed documents remain.
+Find the run in the monitor.
+Select **Cancel** in that row.
+The crawler removes the run's pending URLs and rejects new links for the canceled run.
+The crawler lets in-flight page processing finish before the run settles.
+Other runs and indexed documents remain.
 
-This control is delivered to the run's crawler. If that worker is disconnected, cancellation waits for it to reconnect. **Pause** retains pending URLs for **Resume**; it does not clear them. A cancelled or finished row remains in recent history, and **Restart** submits a new run.
+The cancellation command waits if the worker is disconnected.
+**Pause** keeps pending URLs for **Resume**.
+A canceled or finished run can remain in recent history.
+**Restart** submits a new run.
 
 ## Prevent the queues from filling again
 
-Pause or delete unwanted recurring schedules on the Crawler page. Review **Greedy learning** and **Web-discovery crawling** under **Admin → Configuration → Crawler** if automatic discovery is producing the work. Disabling a producer affects future submissions; it does not remove orders already queued. Previously indexed pages may also have recrawl schedules.
-
-Stopping or restarting either service preserves its durable queue. Queue clearing is an explicit operator action, separate from service restart and index deletion.
+Pause or delete unwanted recurring schedules on the Crawler page.
+Review **Greedy learning** and **Web-discovery crawling** under **Admin → Configuration → Crawler**.
+Recrawl schedules and API clients can also submit orders.
+Disabling a producer does not remove existing orders.

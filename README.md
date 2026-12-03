@@ -364,6 +364,8 @@ It still rejects every added, removed, or moved finding.
 | [yagorank.md](yagonode/doc/yagorank.md) | the learned ranking stack: model, features, and the tuning loop |
 | [specification.md](yagonode/doc/specification.md) | the node's behavior specification |
 | [yago-crawler/README.md](yago-crawler/README.md) | the crawler worker and its settings |
+| [crawl-queue-management.md](yagonode/doc/crawl-queue-management.md) | queue storage and clearing procedures |
+| [index-document-browser.md](yagonode/doc/index-document-browser.md) | Index document browsing, scan limits, and partial results |
 | [metrics.md](yagonode/doc/metrics.md) · [slo.md](doc/slo.md) | observability and alerting |
 | [backup-restore.md](doc/backup-restore.md) | the offline backup/restore procedure |
 | [yacy-dht-interop.md](yagonode/doc/yacy-dht-interop.md) | how DHT transfer selection works |
