@@ -42,7 +42,7 @@ RUN apk add --no-cache \
     busybox=1.37.0-r32 \
     busybox-binsh=1.37.0-r32 \
     ca-certificates=20261020-r0 \
-    firefox-esr=153.7.0-r0 \
+    firefox-esr=153.8.0-r0 \
     font-liberation=2.1.5-r2 \
     libblkid=2.42.3-r1 \
     libcrypto3=3.5.10-r0 \
