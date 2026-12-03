@@ -19,7 +19,7 @@ API_COMPATIBILITY_EXCEPTIONS := $(CURDIR)/tools/api-compatibility-exceptions
 TEST_SHUFFLE_SEED := $(shell cat $(CURDIR)/tools/test-shuffle-seed)
 FUZZ_SMOKE_TIME ?= 5s
 
-.PHONY: tools proto-tools proto tidy tidy-check fmt fmt-check lint vet gosec nilaway nilaway-ratchet-test api-compatibility govulncheck arch race test test-shuffle fuzz-smoke cover coverage-check-test go-module-download-test cover-check build verify compose-images e2e e2e-node e2e-crawler e2e-node-image e2e-crawler-image peer-hash
+.PHONY: tools proto-tools proto tidy tidy-check fmt fmt-check lint vet gosec nilaway nilaway-ratchet-test api-compatibility api-compatibility-test govulncheck arch race test test-shuffle fuzz-smoke cover coverage-check-test go-module-download-test cover-check build verify compose-images e2e e2e-node e2e-crawler e2e-node-image e2e-crawler-image peer-hash
 
 PROTOC ?= protoc
 PROTO_MODULE := github.com/D4rk4/yago/yagocrawlcontract
@@ -89,6 +89,9 @@ nilaway-ratchet-test:
 api-compatibility: $(TOOLS_STAMP)
 	@./tools/check-api-compatibility $(APIDIFF) $(API_COMPATIBILITY_BASELINE) \
 		$(API_COMPATIBILITY_EXCEPTIONS) yagomodel yagoproto yagocrawlcontract yagoegress
+
+api-compatibility-test: $(TOOLS_STAMP)
+	@./tools/check-api-compatibility-environment-test $(APIDIFF)
 
 govulncheck: $(TOOLS_STAMP)
 	@set -e; for m in $(MODULES); do \
@@ -182,7 +185,7 @@ proto:
 peer-hash:
 	cd yagonode && $(GO) run ./cmd/yago-peer-hash
 
-verify: tidy-check fmt-check vet lint gosec nilaway nilaway-ratchet-test api-compatibility govulncheck arch coverage-check-test go-module-download-test race test-shuffle fuzz-smoke cover-check build
+verify: tidy-check fmt-check vet lint gosec nilaway nilaway-ratchet-test api-compatibility api-compatibility-test govulncheck arch coverage-check-test go-module-download-test race test-shuffle fuzz-smoke cover-check build
 
 e2e-node-image:
 	DOCKER_BUILDKIT=1 $(E2E_CONTAINER_CLI) build \

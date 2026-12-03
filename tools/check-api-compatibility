@@ -44,11 +44,11 @@ for module in "$@"; do
 	echo "==> api-compatibility $module against $baseline_tag"
 	(
 		cd "$scratch/old/$module"
-		"$apidiff" -m -w "$scratch/$module.old" "$module_path"
+		GOWORK=off "$apidiff" -m -w "$scratch/$module.old" "$module_path"
 	)
 	(
 		cd "$root/$module"
-		"$apidiff" -m -w "$scratch/$module.new" "$module_path"
+		GOWORK=off "$apidiff" -m -w "$scratch/$module.new" "$module_path"
 	)
 	"$apidiff" -m -incompatible "$scratch/$module.old" "$scratch/$module.new" \
 		> "$scratch/$module.incompatible"

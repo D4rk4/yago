@@ -347,10 +347,12 @@ Every feature lands with tests, every new third-party dependency needs an ADR
 first, and `make verify` plus Dockerized Semgrep and Trivy scans gate every
 commit. All build and analysis tools are pinned and installed under
 `.toolchain/` by `make tools`. `make verify` runs lint, gosec, NilAway,
-API-compatibility checks against the previous release, govulncheck,
+API-compatibility checks against the previous published release, govulncheck,
 race-detector and shuffled tests, fuzz smoke runs, and an exact coverage check
-across all seven modules. The E2E targets rebuild both images from the working
-tree, so stale local images cannot pass the gate.
+across all seven modules. The API baseline pins the exact release tag and commit.
+Both API snapshots ignore inherited Go workspaces.
+A synthetic incompatible API tests snapshot isolation with the pinned comparison tool.
+The E2E targets rebuild both images from the working tree, so stale local images cannot pass the gate.
 The NilAway comparison uses bytewise C ordering without changing the analyzer locale.
 It still rejects every added, removed, or moved finding.
 
@@ -364,8 +366,6 @@ It still rejects every added, removed, or moved finding.
 | [yagorank.md](yagonode/doc/yagorank.md) | the learned ranking stack: model, features, and the tuning loop |
 | [specification.md](yagonode/doc/specification.md) | the node's behavior specification |
 | [yago-crawler/README.md](yago-crawler/README.md) | the crawler worker and its settings |
-| [crawl-queue-management.md](yagonode/doc/crawl-queue-management.md) | queue storage and clearing procedures |
-| [index-document-browser.md](yagonode/doc/index-document-browser.md) | Index document browsing, scan limits, and partial results |
 | [metrics.md](yagonode/doc/metrics.md) · [slo.md](doc/slo.md) | observability and alerting |
 | [backup-restore.md](doc/backup-restore.md) | the offline backup/restore procedure |
 | [yacy-dht-interop.md](yagonode/doc/yacy-dht-interop.md) | how DHT transfer selection works |

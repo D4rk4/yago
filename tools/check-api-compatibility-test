@@ -1,0 +1,85 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+	echo "usage: check-api-compatibility-test APIDIFF" >&2
+	exit 2
+fi
+
+apidiff=$1
+unset $(git rev-parse --local-env-vars)
+checker=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/check-api-compatibility
+workspace=$(mktemp -d)
+trap 'rm -rf "$workspace"' EXIT
+fixture="$workspace/fixture"
+mkdir -p "$fixture/tools" "$fixture/example" "$workspace/prior"
+cp "$checker" "$fixture/tools/check-api-compatibility"
+printf 'module example.test/compatibility\n\ngo 1.26.11\n' > "$fixture/example/go.mod"
+printf 'package compatibility\n\nfunc Preserve(value string) string { return value }\n' \
+	> "$fixture/example/example.go"
+cp "$fixture/example/go.mod" "$workspace/prior/go.mod"
+cp "$fixture/example/example.go" "$workspace/prior/example.go"
+git -C "$fixture" init -q
+git -C "$fixture" add example
+tree=$(git -C "$fixture" write-tree)
+baseline_revision=$(GIT_AUTHOR_NAME='Fixture' GIT_AUTHOR_EMAIL='fixture@example.test' \
+	GIT_COMMITTER_NAME='Fixture' GIT_COMMITTER_EMAIL='fixture@example.test' \
+	GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' \
+	git -C "$fixture" commit-tree "$tree" -m 'Create API fixture')
+git -C "$fixture" update-ref refs/heads/fixture "$baseline_revision"
+git -C "$fixture" symbolic-ref HEAD refs/heads/fixture
+git -C "$fixture" update-ref refs/tags/v1.0.0 "$baseline_revision"
+printf 'v1.0.0 %s\n' "$baseline_revision" > "$workspace/baseline"
+: > "$workspace/exceptions"
+printf 'go 1.26.11\n\nuse %s\n' "$fixture/example" > "$workspace/current.work"
+printf 'go 1.26.11\n\nuse %s\n' "$workspace/prior" > "$workspace/prior.work"
+
+run_checker() {
+	GOWORK=$1 "$fixture/tools/check-api-compatibility" \
+		"$apidiff" "$2" "$3" example
+}
+
+run_checker "$workspace/current.work" "$workspace/baseline" "$workspace/exceptions"
+printf 'package compatibility\n\nfunc Preserve(value int) int { return value }\n' \
+	> "$fixture/example/example.go"
+for work in "$workspace/current.work" "$workspace/prior.work"; do
+	if result=$(run_checker "$work" "$workspace/baseline" "$workspace/exceptions" 2>&1); then
+		echo "incompatible API passed with workspace $work" >&2
+		exit 1
+	fi
+	case "$result" in
+		*"- Preserve: changed from func(string) string to func(int) int"*"incompatible public API change in example"*) ;;
+		*) echo "incompatible API was not identified: $result" >&2; exit 1 ;;
+	esac
+done
+printf '%s\n' 'v1.0.0 example - Preserve: changed from func(string) string to func(int) int' \
+	> "$workspace/exceptions"
+run_checker "$workspace/current.work" "$workspace/baseline" "$workspace/exceptions"
+printf '%s\n' 'v0.9.0 example - Preserve: changed from func(string) string to func(int) int' \
+	> "$workspace/exceptions"
+if result=$(run_checker "$workspace/current.work" "$workspace/baseline" "$workspace/exceptions" 2>&1); then
+	echo "stale API exception was accepted" >&2
+	exit 1
+fi
+case "$result" in
+	*"stale API compatibility exception:"*) ;;
+	*) echo "stale API exception was not identified: $result" >&2; exit 1 ;;
+esac
+printf '%s\n' 'v1.0.0 example - Missing: removed' > "$workspace/exceptions"
+if result=$(run_checker "$workspace/current.work" "$workspace/baseline" "$workspace/exceptions" 2>&1); then
+	echo "unused API exception was accepted" >&2
+	exit 1
+fi
+case "$result" in
+	*"unused API compatibility exception in example: - Missing: removed"*) ;;
+	*) echo "unused API exception was not identified: $result" >&2; exit 1 ;;
+esac
+printf 'v1.0.0 0000000000000000000000000000000000000000\n' > "$workspace/wrong-baseline"
+if result=$(run_checker "$workspace/current.work" "$workspace/wrong-baseline" "$workspace/exceptions" 2>&1); then
+	echo "incorrect API baseline revision was accepted" >&2
+	exit 1
+fi
+case "$result" in
+	*"API compatibility baseline revision mismatch for v1.0.0"*) ;;
+	*) echo "incorrect API baseline was not identified: $result" >&2; exit 1 ;;
+esac

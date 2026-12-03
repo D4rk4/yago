@@ -41,6 +41,17 @@ versioning; changing the baseline is not an ordinary suppression mechanism.
 Add policy tests that admit compatible output and refuse incompatible output,
 a moved baseline tag identity, and removal of the gate prerequisite.
 
+### Snapshot isolation correction, 2026-12-03
+
+Generate both API snapshots with `GOWORK=off`.
+An inherited workspace must not select current source for the archived snapshot.
+It must not select unrelated source for the current snapshot.
+Test both boundaries with synthetic modules and the pinned comparison tool.
+Admit an unchanged API and reject an incompatible signature.
+Preserve exact accepted exceptions and rejection of stale or unused exceptions.
+Keep synthetic Git repositories separate from the caller's repository, index, and objects.
+Create synthetic tags without requiring the caller's signing credentials.
+
 ## Consequences
 
 The release gate detects many source-level consumer breaks before publication

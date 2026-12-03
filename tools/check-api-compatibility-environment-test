@@ -1,0 +1,67 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+	echo "usage: check-api-compatibility-environment-test APIDIFF" >&2
+	exit 2
+fi
+
+apidiff=$1
+test_script=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/check-api-compatibility-test
+unset $(git rev-parse --local-env-vars)
+workspace=$(mktemp -d)
+trap 'rm -rf "$workspace"' EXIT
+caller="$workspace/caller"
+mkdir "$caller"
+printf 'caller tracked content\n' > "$caller/tracked.txt"
+git -C "$caller" init -q
+git -C "$caller" add tracked.txt
+tree=$(git -C "$caller" write-tree)
+commit=$(GIT_AUTHOR_NAME='Fixture' GIT_AUTHOR_EMAIL='fixture@example.test' \
+	GIT_COMMITTER_NAME='Fixture' GIT_COMMITTER_EMAIL='fixture@example.test' \
+	GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' \
+	git -C "$caller" commit-tree "$tree" -m 'Create caller fixture')
+git -C "$caller" update-ref refs/heads/fixture "$commit"
+git -C "$caller" symbolic-ref HEAD refs/heads/fixture
+cp "$caller/.git/index" "$workspace/index-before"
+cp "$caller/tracked.txt" "$workspace/tracked-before"
+git -C "$caller" ls-files --stage > "$workspace/entries-before"
+git -C "$caller" count-objects -v > "$workspace/objects-before"
+for mode in index redirects; do
+	if [ "$mode" = index ]; then
+		if result=$(GIT_INDEX_FILE="$caller/.git/index" "$test_script" "$apidiff" 2>&1); then
+			status=0
+		else
+			status=$?
+		fi
+	else
+		if result=$(GIT_INDEX_FILE="$caller/.git/index" GIT_DIR="$caller/.git" \
+			GIT_WORK_TREE="$caller" "$test_script" "$apidiff" 2>&1); then
+			status=0
+		else
+			status=$?
+		fi
+	fi
+	if ! cmp -s "$workspace/index-before" "$caller/.git/index" ||
+		! cmp -s "$workspace/tracked-before" "$caller/tracked.txt" ||
+		[ "$(git -C "$caller" rev-parse HEAD)" != "$commit" ]; then
+		echo "caller state changed with $mode: $result" >&2
+		exit 1
+	fi
+	git -C "$caller" ls-files --stage > "$workspace/entries-after"
+	git -C "$caller" count-objects -v > "$workspace/objects-after"
+	if ! cmp -s "$workspace/entries-before" "$workspace/entries-after" ||
+		! cmp -s "$workspace/objects-before" "$workspace/objects-after" ||
+		! git -C "$caller" fsck --full > /dev/null 2>&1; then
+		echo "caller Git data changed with $mode: $result" >&2
+		exit 1
+	fi
+	if [ "$status" -ne 0 ]; then
+		echo "fixture failed with $mode: $result" >&2
+		exit 1
+	fi
+done
+"$test_script" "$apidiff"
+printf '[tag]\n\tgpgSign = true\n' > "$workspace/gitconfig"
+GIT_CONFIG_GLOBAL="$workspace/gitconfig" GIT_EDITOR=: GIT_TERMINAL_PROMPT=0 \
+	"$test_script" "$apidiff"
