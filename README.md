@@ -56,6 +56,8 @@ together, so upgrade a node and its crawlers to the same release.
   never used for search, seed lists, or DHT targets.
 - Peer messages and peer news are stored durably with fixed size and age
   limits; startup cleanup removes corrupt or expired records.
+- Node peer and seedlist HTTPS verifies the certificate chain and hostname. Peer retries can
+  still use advertised HTTP endpoints after certificate errors. HTTPS preference does not require encryption.
 - Deliberate divergences are documented, not hidden — see
   [compatibility.md](yagonode/doc/compatibility.md).
 
@@ -155,6 +157,8 @@ together, so upgrade a node and its crawlers to the same release.
   Handlebars templates editable from the console — visually with GrapesJS or
   as code with CodeMirror — with one-click return to the built-in design and a
   fallback that keeps a broken template from ever blanking the public surface.
+- Visual editing preserves script source, including quoted attributes and noncanonical closing tags.
+  This preservation is not an HTML sanitizer.
 
 ### 🛠️ An admin console with everything in one place
 

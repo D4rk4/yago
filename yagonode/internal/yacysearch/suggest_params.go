@@ -71,12 +71,11 @@ func suggestTimeout(raw string) time.Duration {
 	if err != nil || ms <= 0 {
 		return suggestDefaultTimeout
 	}
-	budget := time.Duration(ms) * time.Millisecond
-	if budget > suggestMaxTimeout {
+	if ms > int(suggestMaxTimeout/time.Millisecond) {
 		return suggestMaxTimeout
 	}
 
-	return budget
+	return time.Duration(ms) * time.Millisecond
 }
 
 // sanitizeCallback returns the JSONP callback only when it is a bare JavaScript

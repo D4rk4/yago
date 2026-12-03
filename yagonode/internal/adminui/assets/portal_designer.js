@@ -33,7 +33,7 @@
     var token = preservationToken(src);
     var blocks = [];
     var document = src.replace(
-      /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,
+      /<script(?=[\t\n\f\r />])(?:[^"'>]|"[^"]*"|'[^']*')*>[\s\S]*?<\/script(?=[\t\n\f\r />])(?:[^"'>]|"[^"]*"|'[^']*')*>/gi,
       function (block) {
         var index = blocks.length;
         blocks.push(block);

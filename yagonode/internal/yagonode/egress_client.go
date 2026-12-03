@@ -22,18 +22,8 @@ func newGuardedEgressClient(guard yagoegress.Guard) *http.Client {
 	return newGuardedEgressClientWithTLS(guard, nil)
 }
 
-// newRuntimePeerProtocolClient builds the egress-guarded client for outbound
-// YaCy peer-protocol calls when https is preferred. Peers in the wild serve
-// self-signed certificates (YaCy installs generate their own), so certificate
-// verification is off for THIS client only: peer authenticity on the YaCy wire
-// comes from protocol-level checks (target hash, network name, hello magic),
-// not PKI, and the transport is still no worse than the plain-http default.
-// The egress dial guard applies unchanged.
 func newRuntimePeerProtocolClient(config nodeConfig) *http.Client {
-	// Certificate verification is deliberately off for the YaCy peer
-	// protocol; authenticity is protocol-level, not PKI (see doc comment).
-	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12} // nosemgrep
-	tlsConfig.InsecureSkipVerify = true
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
 
 	return newGuardedEgressClientWithTLS(
 		yagoegress.NewGuard(

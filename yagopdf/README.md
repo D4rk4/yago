@@ -41,6 +41,9 @@ bounded by the file size.
   empty user password and its permissions allow text extraction. A document
   that needs a password, forbids extraction, or uses another security handler
   is reported as unreadable. There is no password guessing or bypass.
+  Legacy reading uses the MD5 and RC4 algorithms required by the PDF format.
+  The module does not create encrypted documents or protect stored credentials.
+  Legacy PDF encryption does not provide modern confidentiality.
 - **Text operators.** Only text shown inside a `BT` ... `ET` text block is
   read. Operators are recognized as whole tokens, so `BT`, `ET`, or a show
   operator written inside a string or name has no effect.

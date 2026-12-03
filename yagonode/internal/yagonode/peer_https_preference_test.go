@@ -30,22 +30,6 @@ func TestLoadNodeConfigRejectsInvalidPeerHTTPSPreference(t *testing.T) {
 	}
 }
 
-func TestPeerProtocolClientToleratesSelfSignedCertificates(t *testing.T) {
-	client := newRuntimePeerProtocolClient(nodeConfig{})
-
-	branded, ok := client.Transport.(userAgentTransport)
-	if !ok {
-		t.Fatalf("transport = %T, want userAgentTransport", client.Transport)
-	}
-	transport, ok := branded.next.(*http.Transport)
-	if !ok {
-		t.Fatalf("inner transport = %T, want *http.Transport", branded.next)
-	}
-	if transport.TLSClientConfig == nil || !transport.TLSClientConfig.InsecureSkipVerify {
-		t.Fatal("peer protocol client should tolerate self-signed peer certificates")
-	}
-}
-
 func TestAssembledNodeUsesPeerProtocolClientWhenHTTPSPreferred(t *testing.T) {
 	config := testConfig(t)
 	config.PeerHTTPSPreferred = true
