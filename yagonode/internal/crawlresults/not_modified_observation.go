@@ -21,18 +21,18 @@ func (c *IngestConsumer) absorbNotModifiedDeliveries(
 
 			continue
 		}
-		c.absorbNotModified(ctx, delivery)
+		c.recordNotModified(ctx, delivery)
 	}
 
 	return remaining
 }
 
-func (c *IngestConsumer) absorbNotModified(ctx context.Context, delivery IngestDelivery) {
-	if !c.passesGates(ctx, delivery) {
-		return
-	}
+func (c *IngestConsumer) recordNotModified(ctx context.Context, delivery IngestDelivery) {
 	sourceURL := delivery.Batch.SourceURL
-	recorded, err := c.conditional.RecordNotModifiedObservation(ctx, delivery.Batch)
+	recorded, err := c.conditional.RecordNotModifiedObservation(
+		ctx,
+		notModifiedObservation(delivery.Batch),
+	)
 	if err != nil {
 		c.redeliver(ctx, delivery, sourceURL, "not-modified observation", err)
 

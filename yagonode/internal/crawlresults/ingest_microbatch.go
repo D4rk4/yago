@@ -29,7 +29,6 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 	}
 	group, releases := authorizeIngestGroup(ctx, group)
 	defer releaseIngestGroup(releases)
-	group = c.absorbNotModifiedDeliveries(ctx, group)
 
 	admitted := make([]IngestDelivery, 0, len(group))
 	for _, delivery := range group {
@@ -37,6 +36,8 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 			admitted = append(admitted, delivery)
 		}
 	}
+	admitted = c.prepareIngestEvidence(ctx, admitted)
+	admitted = c.absorbNotModifiedDeliveries(ctx, admitted)
 	admitted = coalesceIngestDeliveries(admitted)
 	regular := make([]IngestDelivery, 0, len(admitted))
 	removals := make([]IngestDelivery, 0, len(admitted))
@@ -113,7 +114,7 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 	for _, delivery := range group {
 		metadata = append(metadata, delivery.Batch.Metadata...)
 	}
-	urlReceipt, err := c.urls.Receive(ctx, metadata)
+	urlReceipt, err := c.urls.Receive(ctx, ownedIngestMetadata(metadata))
 	if err != nil {
 		c.redeliverGroup(ctx, group, "url metadata store", err)
 

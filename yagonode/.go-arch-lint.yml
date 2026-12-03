@@ -251,7 +251,11 @@ vendors:
       - github.com/D4rk4/yago/yagopdf
       - github.com/D4rk4/yago/yagopdf/**
   bbolt:
-    in: go.etcd.io/bbolt
+    in:
+      - go.etcd.io/bbolt
+      - go.etcd.io/bbolt/errors
+  unix:
+    in: golang.org/x/sys/unix
   raymond:
     in:
       - github.com/mailgun/raymond/v2
@@ -322,6 +326,7 @@ deps:
       - readpriority
     canUse:
       - bbolt
+      - unix
       - xxhash
       - klauspost-compress
       - xorfilter

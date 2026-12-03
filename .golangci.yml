@@ -58,6 +58,10 @@ linters:
   exclusions:
     generated: strict
     rules:
+      - path: yagonode/internal/shardvault/shard_open(_test)?\.go$
+        source: ^\s*if err != boltErrors\.ErrChecksum \{$
+        linters:
+          - errorlint
       - path: yagonode/internal/searchindex/bleve_search_deadline.go
         source: ^func [(]reader bleveSearchDeadlineReader[)] TermFieldReader[(]$
         linters:

@@ -4,24 +4,16 @@ import "fmt"
 
 func (k *Keyspace[V]) GetWithinSize(tx *Txn, key Key, maximumBytes int) (V, bool, error) {
 	var zero V
-	size, found, err := k.EncodedSize(tx, key)
+	raw, found, err := readEncodedValueWithinSize(tx, k.name, key, maximumBytes)
 	if err != nil {
-		return zero, found, fmt.Errorf("inspect %s: %w", k.name, err)
+		return zero, found, fmt.Errorf("read %s: %w", k.name, err)
 	}
 	if !found {
 		return zero, false, nil
 	}
-	if size > maximumBytes {
-		return zero, true, fmt.Errorf("%w: %s value size %d", ErrCorruptValue, k.name, size)
-	}
-	value, present, err := k.Get(tx, key)
+	value, err := k.codec.Decode(raw)
 	if err != nil {
-		return zero, true, err
-	}
-	if !present {
-		return zero, true, fmt.Errorf(
-			"%w: %s value disappeared during read", ErrCorruptValue, k.name,
-		)
+		return zero, true, corruptValueDecodeError(k.name, err)
 	}
 
 	return value, true, nil

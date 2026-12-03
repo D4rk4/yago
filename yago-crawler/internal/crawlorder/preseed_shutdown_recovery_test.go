@@ -342,13 +342,15 @@ func finishRestoredManifestSuffix(
 	pages []frontiercheckpoint.Page,
 ) {
 	t.Helper()
-	wantObservations := make(map[string]string, 256)
+	wantObservations := make(map[string]frontiercheckpoint.Page, 256)
 	for _, page := range pages[256:] {
-		wantObservations[page.URL] = page.ObservationID
+		wantObservations[page.URL] = page
 	}
 	for range 256 {
 		job := receiveConsumerJob(t, crawlFrontier)
-		if wantObservations[job.URL] != job.ObservationID {
+		page, found := wantObservations[job.URL]
+		if !found || job.ObservationID == "" || job.ObservationID == page.ObservationID ||
+			!job.ObservedAt.After(page.ObservedAt) {
 			t.Fatalf("restored suffix job = %#v", job)
 		}
 		delete(wantObservations, job.URL)

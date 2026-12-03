@@ -404,7 +404,14 @@ it is not an assumed deployment dependency.
   a waiter or release an admission won concurrently with cancellation. The
   registry SHALL retain at most 4,096 idle boundaries while allowing referenced
   boundaries to remain until their final release.
-* Crawl ingest SHALL order live pages and tombstones by their stable observation identity and time per source URL across separate deliveries. It SHALL persist the newest completed observation after its side effects and before acknowledgement, skip older observations, and acknowledge a committed retry without replaying its effects.
+* Crawl ingest SHALL order live pages and tombstones by observation time, then original ID, per source URL.
+  Each successful crawler claim for a new fetch SHALL receive a new identity, including after checkpoint recovery.
+  Transport retries of one encoded batch SHALL retain the same identity and payload.
+  The node SHALL persist the newest completed observation after its side effects and before acknowledgment.
+  It SHALL skip older observations.
+  An equal identity SHALL require matching retained payload evidence before acknowledgment without repeated effects.
+  A conflicting payload or equal legacy identity without evidence SHALL be refused.
+  A newer successful observation MAY replace a legacy record.
 * The node SHALL coalesce at most 64 ready crawl-ingest deliveries and 64 MiB of their encoded JSON in arrival order for grouped document, index, metadata, posting, stale-sweep, and recrawl work. A partial group SHALL wait no longer than ten milliseconds and SHALL stop waiting when its context is cancelled.
 * One grouped crawl ingest SHALL replace outbound-anchor sources in ordered groups of at most 16. Each replacement SHALL aggregate all changed-source contributions once, project affected targets in sorted pages of at most 256 exact target URLs, and SHALL hold no unrelated URL boundary. The replacement SHALL store each target's inbound-anchor contributions and SHALL NOT rewrite or re-index a stored target document. A stored target whose effective inbound anchors change SHALL instead receive a durable refresh mark naming the replaced sources; marks for one target SHALL merge, and a mark that would name more than 256 sources SHALL cover all sources. A target mutation transaction SHALL contain at most 512 physical rows and 8 MiB of encoded keys and values; byte pressure MAY split one target page across transactions. After every target page has been stored, the at-most-16 sorted final publication rows SHALL be divided into deterministic subtransactions whose conservative encoded ceiling is at most 64 MiB; one source row above that ceiling SHALL fail before target projection. A storage-capacity or page failure SHALL leave every prior publication authoritative. Anchor contributions and refresh marks MAY commit independently before a page failure; reopening the vault alone SHALL NOT be described as recovery of a missing mark or unfinished source publication. A later publication-subtransaction failure MAY leave earlier source rows committed and later rows unchanged. Either failure SHALL redeliver the original ingest group before later metadata, postings, or acknowledgements advance; replay SHALL recompute the remaining aggregate and converge idempotently, including when a refresh ran between attempts. A subsequent identical replacement SHALL leave the completed state unchanged.
 * The node SHALL refresh marked targets in the background every ten seconds, in pages of at most 64 targets, until no mark remains. A refresh SHALL lock the page's targets, recompute their inbound anchors and offer the changed documents to the index. It SHALL successfully commit all changed documents before removing any of the page's marks in separate updates, retaining the same target locks through both phases. Each phase SHALL use transactions of at most 512 physical rows and 8 MiB; one document above that byte ceiling SHALL commit alone. A missing or unchanged target SHALL lose its mark without a document write or re-indexing; deleting its mark remains a storage write. An index or document-commit failure SHALL retain the page's marks for a later pass, including after reopen. A mark-cleanup failure MAY leave already-current targets marked; replay SHALL remove their marks without rewriting or re-indexing their documents. These phases SHALL NOT imply cross-shard atomicity. A document revision read SHALL apply a pending mark. Search MAY show a marked target's previous anchor text until its refresh completes; failed passes MAY extend the delay.
@@ -835,6 +842,20 @@ it is not an assumed deployment dependency.
   back and every member SHALL run again alone, so each caller observes only its
   own outcome. A failed group commit SHALL be reported to every member. A writer
   cancelled before its group forms SHALL write nothing.
+* Shard startup SHALL confine existing manifest reads and startup-lock opens
+  to the selected vault directory. Relative symbolic links that remain inside
+  this directory SHALL be accepted. Absolute links and links that leave the
+  directory SHALL be refused. This boundary SHALL NOT imply lifetime engine
+  ownership or exclusive control of directory contents.
+* Shard startup SHALL quarantine only the exact bbolt checksum error.
+  Operational, invalid-database, unsupported-version, wrapped, combined, and
+  unknown errors SHALL stop startup without quarantine or replacement.
+  Quarantine SHALL NOT overwrite an existing archive path.
+  Archive failure SHALL prevent replacement. Replacement failure SHALL retain
+  the archive. Failed startup SHALL attempt to close each shard opened earlier.
+  The checksum diagnostic MAY conceal mixed-version metadata.
+  This classification SHALL NOT imply complete format validation or exclusive
+  process ownership across inode-replacing compaction.
 * A shard reopened after compaction or split SHALL keep the vault's current
   deferred-fsync mode.
 * The serving sharded vault SHALL keep bbolt freelist persistence disabled on

@@ -139,35 +139,6 @@ func openEngineWithStartupProgress(
 	return e, nil
 }
 
-// quarantineSuffix marks a shard file set aside after failing to open; the
-// store keeps serving the surviving shards (ADR-0025 loss tolerance).
-const quarantineSuffix = ".quarantine"
-
-// openOrQuarantineShard opens one shard file; a shard that cannot open is
-// quarantined (renamed aside for offline inspection) and replaced with a
-// fresh empty shard, so a single damaged file costs 1/N of the keyspace
-// instead of the store.
-func openOrQuarantineShard(path string, shard int) (*bolt.DB, error) {
-	db, err := openBolt(path, 0o600, openTimeoutOptions())
-	if err == nil {
-		return db, nil
-	}
-	slog.WarnContext(context.Background(), "vault shard quarantined",
-		slog.Int("shard", shard+1),
-		slog.String("path", path),
-		slog.Any("error", err),
-	)
-	if renameErr := os.Rename(path, path+quarantineSuffix); renameErr != nil {
-		return nil, fmt.Errorf("quarantine shard %d: %w", shard+1, renameErr)
-	}
-	db, err = openBolt(path, 0o600, openTimeoutOptions())
-	if err != nil {
-		return nil, fmt.Errorf("recreate quarantined shard %d: %w", shard+1, err)
-	}
-
-	return db, nil
-}
-
 func openTimeoutOptions() *bolt.Options {
 	return &bolt.Options{
 		Timeout:        5 * time.Second,

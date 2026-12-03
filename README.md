@@ -120,6 +120,8 @@ together, so upgrade a node and its crawlers to the same release.
   grace. A change that cannot apply in place restarts the crawler gracefully.
 - The node keeps the crawl queue, leases, and run state in one transactional
   store, `${YAGO_DATA_DIR}/crawlbroker.db`.
+- Each new fetch receives a new observation identity. Transport retries retain
+  the same payload. The node refuses conflicting payloads for one identity.
 - For crawl ingest and inbound DHT transfers, background readers warm RWI posting
   pages before the write. Durability, visibility, and recovery do not change.
 - **Format coverage beyond HTML**: PDF, DOCX/XLSX/PPTX, legacy DOC/XLS/PPT,
@@ -186,10 +188,14 @@ together, so upgrade a node and its crawlers to the same release.
 - **Offline backup/restore scripts** for Docker and systemd — covered by an
   automated end-to-end round-trip test — plus a console page that shows
   storage usage and hands you the exact commands.
-- Storage: a sharded, compressed, quota-bounded vault (bbolt + zstd) where
-  losing one shard file loses 1/N of the keyspace, never the store. Integrity
-  checks run at startup, and a free-space reserve pauses growth before the
-  disk fills.
+- Storage uses a sharded, compressed, quota-bounded vault (bbolt + zstd).
+  Startup checks do not prove complete file integrity. A free-space reserve
+  pauses growth before the disk fills. Lock, permission, and other operational
+  open failures stop startup without quarantine or replacement. An exact bbolt checksum error
+  permits replacement of one shard without replacing an existing quarantine
+  archive. Manifest and startup-lock symbolic links must use relative paths
+  that remain inside the vault directory.
+  See [shard startup](yagonode/doc/shard-startup.md) for recovery limits.
 - Outbound traffic is screened in-process at dial time: private networks,
   loopback, link-local, and the cloud metadata range are blocked by default,
   with explicit CIDR allowlists (`YAGO_EGRESS_ALLOW_CIDRS`) when you need them.

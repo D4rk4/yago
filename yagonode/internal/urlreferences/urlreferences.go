@@ -21,6 +21,7 @@ type ReferenceQuery interface {
 
 type ReferenceProjection interface {
 	ReferenceQuery
+	StaleWordQuery
 	rwi.PostingObserver
 }
 

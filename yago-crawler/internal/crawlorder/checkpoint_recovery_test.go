@@ -177,7 +177,9 @@ func TestConsumerRestoresHistoricalFullySeededRunWithoutRepeatingExpansion(t *te
 		reports[0].Tally.Pending != 1 || reports[0].Tally.Duplicates != 3 {
 		t.Fatalf("initial recovery report = %+v, want running pending 1 duplicates 3", reports)
 	}
-	if job.ObservationID != "restored-observation" || !job.ObservedAt.Equal(observedAt) {
+	if job.URL != order.Requests[0].URL || string(job.Provenance) != string(order.Provenance) ||
+		job.ObservationID == "" || job.ObservationID == "restored-observation" ||
+		!job.ObservedAt.After(observedAt) {
 		t.Fatalf("restored job = %#v", job)
 	}
 	select {

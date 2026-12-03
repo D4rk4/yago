@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/recrawlfrontier"
 )
@@ -17,12 +18,12 @@ type conditionalRecrawl struct {
 	documents documentstore.DocumentDirectory
 }
 
-func acceptedDocumentURL(document yagocrawlcontract.DocumentIngest) string {
-	if document.NormalizedURL != "" {
-		return document.NormalizedURL
+func acceptedDocumentURL(observation crawlresults.ResponseValidatorObservation) string {
+	if observation.NormalizedURL != "" {
+		return observation.NormalizedURL
 	}
 
-	return document.CanonicalURL
+	return observation.CanonicalURL
 }
 
 func storedDocumentRevision(document documentstore.Document) yagocrawlcontract.DocumentRevision {
@@ -35,26 +36,30 @@ func storedDocumentRevision(document documentstore.Document) yagocrawlcontract.D
 
 func (c conditionalRecrawl) RecordResponseValidators(
 	ctx context.Context,
-	batch yagocrawlcontract.IngestBatch,
+	observation crawlresults.ResponseValidatorObservation,
 ) error {
-	if batch.ResponseValidators == nil {
+	if observation.ResponseValidators == nil {
 		return nil
 	}
-	documentURL := acceptedDocumentURL(batch.Document)
+	documentURL := acceptedDocumentURL(observation)
 	stored, found, err := c.documents.Document(ctx, documentURL)
 	if err != nil {
 		return fmt.Errorf("read accepted document: %w", err)
 	}
-	if !found || stored.ContentHash != batch.Document.ContentHash ||
-		stored.ExtractionGeneration != batch.Document.ExtractionGeneration {
+	if !found || stored.ContentHash != observation.ContentHash ||
+		stored.ExtractionGeneration != observation.ExtractionGeneration {
 		return nil
 	}
-	if err := c.frontier.BindHTTPValidators(ctx, batch.SourceURL, recrawlfrontier.ValidatorBinding{
-		DocumentURL: documentURL,
-		Validators:  *batch.ResponseValidators,
-		Revision:    storedDocumentRevision(stored),
-		ObservedAt:  batch.ObservedAt,
-	}); err != nil {
+	if err := c.frontier.BindHTTPValidators(
+		ctx,
+		observation.SourceURL,
+		recrawlfrontier.ValidatorBinding{
+			DocumentURL: documentURL,
+			Validators:  *observation.ResponseValidators,
+			Revision:    storedDocumentRevision(stored),
+			ObservedAt:  observation.ObservedAt,
+		},
+	); err != nil {
 		return fmt.Errorf("record response validators: %w", err)
 	}
 
@@ -63,19 +68,19 @@ func (c conditionalRecrawl) RecordResponseValidators(
 
 func (c conditionalRecrawl) RecordNotModifiedObservation(
 	ctx context.Context,
-	batch yagocrawlcontract.IngestBatch,
+	observation crawlresults.NotModifiedObservation,
 ) (bool, error) {
-	_, current, err := c.currentBinding(ctx, batch.SourceURL)
+	_, current, err := c.currentBinding(ctx, observation.SourceURL)
 	if err != nil || !current {
 		return false, err
 	}
 	recorded, err := c.frontier.RecordUnchangedPage(ctx, recrawlfrontier.UnchangedPage{
-		URL:              batch.SourceURL,
-		ProfileHandle:    batch.ProfileHandle,
-		Revision:         batch.NotModified.Revision,
-		Validators:       batch.ResponseValidators,
-		ObservedAt:       batch.ObservedAt,
-		SourceModifiedAt: batch.SourceModifiedAt,
+		URL:              observation.SourceURL,
+		ProfileHandle:    observation.ProfileHandle,
+		Revision:         observation.Revision,
+		Validators:       observation.ResponseValidators,
+		ObservedAt:       observation.ObservedAt,
+		SourceModifiedAt: observation.SourceModifiedAt,
 	})
 	if err != nil {
 		return false, fmt.Errorf("record not-modified observation: %w", err)

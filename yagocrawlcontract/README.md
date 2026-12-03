@@ -40,11 +40,15 @@ content metadata, bounded image metadata, RWI postings, URL metadata, and the
 attribution data needed by the node. A fetched page also carries the sitemap
 source-modification hint that entered its persistent frontier so the node can
 update the durable recrawl schedule without re-parsing the original seed. Live
-pages and removal tombstones carry a
-stable observation ID and UTC observation time so the node can order separate
-deliveries and recognize a committed retry after an acknowledgement is lost.
-Older batches without those fields remain accepted: observation time falls back
-to `Document.FetchedAt`, and the node derives a stable identity from the batch.
+pages and removal tombstones carry an observation ID and UTC observation time.
+Each successful claim for a new fetch receives a new identity, including a claim after checkpoint recovery.
+Transport retries of one encoded batch retain the same identity and payload.
+The node orders observations by time, then by the original ID.
+Older batches without those fields remain accepted.
+The observation time defaults to `Document.FetchedAt`, and the node derives an identity from the encoded batch.
+An equal identity requires matching retained payload evidence.
+The node refuses a conflicting payload or an equal legacy identity without evidence.
+A newer successful observation can replace that legacy record.
 Every newly parsed document carries `CurrentExtractionGeneration`, currently
 `2`. Increment that constant whenever a material parser or extractor change
 requires stored documents to be fetched and extracted again. Zero means an older

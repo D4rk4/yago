@@ -23,18 +23,18 @@ type scriptedConditionalRecrawl struct {
 
 func (r *scriptedConditionalRecrawl) RecordResponseValidators(
 	_ context.Context,
-	batch yagocrawlcontract.IngestBatch,
+	observation crawlresults.ResponseValidatorObservation,
 ) error {
-	r.validatedBatchURL = append(r.validatedBatchURL, batch.SourceURL)
+	r.validatedBatchURL = append(r.validatedBatchURL, observation.SourceURL)
 
 	return r.validatorsErr
 }
 
 func (r *scriptedConditionalRecrawl) RecordNotModifiedObservation(
 	_ context.Context,
-	batch yagocrawlcontract.IngestBatch,
+	observation crawlresults.NotModifiedObservation,
 ) (bool, error) {
-	r.notModifiedURLs = append(r.notModifiedURLs, batch.SourceURL)
+	r.notModifiedURLs = append(r.notModifiedURLs, observation.SourceURL)
 
 	return r.recorded, r.recordErr
 }

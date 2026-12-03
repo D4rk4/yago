@@ -39,9 +39,9 @@ func TestAbandonReturnsClaimedJobWithoutSettlingRun(t *testing.T) {
 	if second.URL != first.URL {
 		t.Fatalf("returned URL = %q, want %q", second.URL, first.URL)
 	}
-	if second.ObservationID == "" || second.ObservationID != first.ObservationID ||
-		second.ObservedAt.IsZero() || !second.ObservedAt.Equal(first.ObservedAt) {
-		t.Fatalf("returned observation = (%q, %v), want (%q, %v)",
+	if second.ObservationID == "" || second.ObservationID == first.ObservationID ||
+		!second.ObservedAt.After(first.ObservedAt) {
+		t.Fatalf("returned observation = (%q, %v), want new observation after (%q, %v)",
 			second.ObservationID, second.ObservedAt, first.ObservationID, first.ObservedAt)
 	}
 	f.Done(second, successfulPageOutcome())

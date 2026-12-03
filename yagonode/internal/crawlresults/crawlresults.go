@@ -37,6 +37,8 @@ type IngestDelivery struct {
 	LeaseLost              func(context.Context) error
 	AckRecordedNotModified func(context.Context) error
 	absorbedRevision       *yagocrawlcontract.DocumentRevision
+	observationEvidence    *observationCandidate
+	coalescedEvidence      []observationCandidate
 }
 
 type IngestStream interface {

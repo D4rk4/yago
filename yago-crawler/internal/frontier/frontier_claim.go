@@ -32,18 +32,14 @@ func (f *Frontier) claimNext(
 	f.refillReadyLocked()
 	selection := f.nextDue(now)
 	if selection.due {
-		f.claimReadyLocked(selection, now)
-
-		return selection.job, 0, takeClaimed
+		return f.claimReadyLocked(selection, now), 0, takeClaimed
 	}
 	if f.hasPendingReadyCandidateLocked() {
 		pendingWait := f.rebuildReadyForDispatchLocked(now)
 		rebuilt := f.nextDue(now)
 		selection.wait = earlierWait(selection.wait, earlierWait(pendingWait, rebuilt.wait))
 		if rebuilt.due {
-			f.claimReadyLocked(rebuilt, now)
-
-			return rebuilt.job, 0, takeClaimed
+			return f.claimReadyLocked(rebuilt, now), 0, takeClaimed
 		}
 	}
 	if f.closing && len(f.state.ready) == 0 {
@@ -53,8 +49,9 @@ func (f *Frontier) claimNext(
 	return crawljob.CrawlJob{}, selection.wait, takeWaiting
 }
 
-func (f *Frontier) claimReadyLocked(selection readySelection, now time.Time) {
-	f.pace.Visited(selection.job, now)
+func (f *Frontier) claimReadyLocked(selection readySelection, now time.Time) crawljob.CrawlJob {
+	job := dispatchedObservation(selection.job, time.Now())
+	f.pace.Visited(job, now)
 	f.recordRateVisitLocked(selection.job.Provenance, now)
 	f.acquireHost(selection.job.URL)
 	f.nextDispatchOrder++
@@ -62,4 +59,6 @@ func (f *Frontier) claimReadyLocked(selection readySelection, now time.Time) {
 	f.recordAutomaticDiscoveryDispatchLocked(selection.job, selection.contended)
 	f.removeReadyAtLocked(selection.index)
 	f.refillReadyLocked()
+
+	return job
 }

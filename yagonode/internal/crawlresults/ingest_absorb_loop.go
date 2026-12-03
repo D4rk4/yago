@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
@@ -44,15 +46,18 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 	defer release()
 	if delivery.Batch.Removed {
 		c.absorbRemoval(ctx, delivery)
-
-		return
-	}
-	if delivery.Batch.NotModified != nil {
-		c.absorbNotModified(ctx, delivery)
-
 		return
 	}
 	if !c.passesGates(ctx, delivery) {
+		return
+	}
+	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
+	if len(prepared) == 0 {
+		return
+	}
+	delivery = prepared[0]
+	if delivery.Batch.NotModified != nil {
+		c.recordNotModified(ctx, delivery)
 		return
 	}
 	if !c.admitStorageGrowth(ctx, []IngestDelivery{delivery}) {
@@ -95,7 +100,11 @@ func (c *IngestConsumer) absorbRemoval(ctx context.Context, delivery IngestDeliv
 	if !c.passesGates(ctx, delivery) {
 		return
 	}
-	current := c.beginObservations(ctx, []IngestDelivery{delivery})
+	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
+	if len(prepared) == 0 {
+		return
+	}
+	current := c.beginObservations(ctx, prepared)
 	if len(current) == 0 {
 		return
 	}
@@ -183,7 +192,7 @@ func (c *IngestConsumer) absorbReservedTail(
 	if c.updateReservedInboundAnchors(ctx, []IngestDelivery{delivery}, reservation) {
 		return
 	}
-	urlReceipt, err := c.urls.Receive(ctx, batch.Metadata)
+	urlReceipt, err := c.urls.Receive(ctx, ownedIngestMetadata(batch.Metadata))
 	if err != nil {
 		c.redeliver(ctx, delivery, batch.SourceURL, "url metadata store", err)
 		return
@@ -465,7 +474,7 @@ func documentFromIngestWithSafety(
 		CanonicalURL:                doc.CanonicalURL,
 		NormalizedURL:               doc.NormalizedURL,
 		Title:                       doc.Title,
-		Headings:                    doc.Headings,
+		Headings:                    slices.Clone(doc.Headings),
 		ExtractedText:               doc.ExtractedText,
 		ContentQuality:              contentQualityFromText(doc.ExtractedText),
 		ContentSafety:               contentSafetyFromIngest(doc, classifier),
@@ -482,12 +491,12 @@ func documentFromIngestWithSafety(
 		DateConfidence:              doc.DateConfidence,
 		DateSource:                  doc.DateSource,
 		ContentHash:                 doc.ContentHash,
-		Outlinks:                    doc.Outlinks,
+		Outlinks:                    slices.Clone(doc.Outlinks),
 		Inlinks:                     anchorTextFromIngest(doc.Inlinks),
 		OutboundAnchors:             outboundAnchorsFromIngest(doc.OutboundAnchors),
 		OutboundAnchorEvidenceKnown: doc.OutboundAnchorEvidenceKnown,
 		Images:                      imageMetadataFromIngest(doc.Images),
-		Metadata:                    doc.Metadata,
+		Metadata:                    maps.Clone(doc.Metadata),
 	}
 }
 

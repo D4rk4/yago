@@ -13,6 +13,7 @@ import (
 
 	"github.com/cespare/xxhash/v2"
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
@@ -665,7 +666,6 @@ func TestOpenAndCommitFailurePaths(t *testing.T) {
 		t.Fatal("blocked fanout dir must fail")
 	}
 
-	// A directory where the shard file belongs is quarantined and replaced.
 	dirShard := filepath.Join(base, "v3")
 	if _, err := loadOrCreateManifest(dirShard, 8); err != nil {
 		t.Fatalf("manifest: %v", err)
@@ -673,13 +673,19 @@ func TestOpenAndCommitFailurePaths(t *testing.T) {
 	if err := os.MkdirAll(shardPath(dirShard, 0), 0o750); err != nil {
 		t.Fatalf("mk shard dir: %v", err)
 	}
-	replaced, err := openEngine(dirShard, 0)
-	if err != nil {
-		t.Fatalf("open with a directory shard: %v", err)
+	if _, err := openEngine(dirShard, 0); err == nil {
+		t.Fatal("directory shard must fail")
 	}
-	_ = replaced.Close()
-	if _, err := os.Stat(shardPath(dirShard, 0) + quarantineSuffix); err != nil {
-		t.Fatalf("quarantined directory missing: %v", err)
+	if info, err := os.Stat(shardPath(dirShard, 0)); err != nil || !info.IsDir() {
+		t.Fatalf("shard directory changed: %v, %v", info, err)
+	}
+	if _, err := os.Lstat(
+		shardPath(dirShard, 0) + quarantineSuffix,
+	); !errors.Is(
+		err,
+		os.ErrNotExist,
+	) {
+		t.Fatalf("unexpected quarantine: %v", err)
 	}
 
 	// Commit failures wrap; a capacity-shaped commit error maps.
@@ -937,11 +943,8 @@ func TestQuarantineReplacesDamagedShard(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 
-	// Damage one shard file beyond bbolt's tolerance.
 	damaged := shardPath(dir, 3)
-	if err := os.WriteFile(damaged, bytes.Repeat([]byte{0xFF}, 4096), 0o600); err != nil {
-		t.Fatalf("damage: %v", err)
-	}
+	damageShardChecksums(t, damaged)
 
 	reopened, err := Open(dir, 0)
 	if err != nil {
@@ -1008,7 +1011,7 @@ func TestQuarantineFailurePaths(t *testing.T) {
 
 	// A rename failure surfaces: the shard path does not exist.
 	openBolt = func(string, os.FileMode, *bolt.Options) (*bolt.DB, error) {
-		return nil, fmt.Errorf("open boom")
+		return nil, boltErrors.ErrChecksum
 	}
 	if _, err := openOrQuarantineShard(filepath.Join(t.TempDir(), "missing.vlt"), 0); err == nil {
 		t.Fatal("rename of a missing shard must fail")

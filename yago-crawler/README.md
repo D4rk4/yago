@@ -140,11 +140,14 @@ cancelled RPC can stop while queued, and cancellation is checked again before th
 transaction callback and before commit so stale work rolls back. Delivery-credit
 waits hold neither that writer admission nor the worker-session registry lock.
 
-Because an order can therefore be delivered more than once, each admitted page
-receives an observation ID and UTC observation time that survive frontier replay;
-the same values reach live ingest or a tombstone. The node durably keeps
-the newest completed observation per URL before acknowledging ingest, so a lost
-acknowledgement or an older redelivery cannot replace newer indexed state.
+Each successful page claim receives a new observation ID and UTC observation time.
+A recovered page receives new values when the crawler claims it for another fetch.
+Transport retries of one encoded batch retain the same identity and payload.
+The node keeps the newest completed observation per source URL before acknowledgment.
+An equal identity requires matching retained payload evidence.
+The node refuses a conflicting payload or an equal legacy identity without evidence.
+A newer successful observation can replace that legacy record.
+Observation times do not guarantee global ordering across crawler clocks or a restart with a backward clock adjustment.
 Document ingest includes the fetched URL and any resolved
 `rel=canonical` URL found in the page, plus page-provided description
 metadata and bounded image URL/alt metadata when available. Links marked
@@ -550,7 +553,7 @@ The in-memory ready and scoring window has a fixed capacity shared fairly across
 active runs, so dispatch work never scans every admitted URL. An exact bbolt
 frontier under `YAGO_DATA_DIR` stores the complete seed manifest and admission
 cursor, visited set, ordered outstanding pages, host limits and pace, controls,
-completion state, terminal outbox, and stable ingest observation identity.
+completion state, terminal outbox, and admission observation identity.
 Seed publication, admission, cancellation, host retirement, and deletion use
 crash-resumable transactions of at most 256 rows. Restart recovery loads at most
 256 persisted pages per run and refills below 128 pages without loading the full

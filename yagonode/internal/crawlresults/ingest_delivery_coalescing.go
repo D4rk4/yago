@@ -26,6 +26,13 @@ func coalesceIngestDeliveries(deliveries []IngestDelivery) []IngestDelivery {
 			continue
 		}
 		group := append([]IngestDelivery(nil), settlements[position]...)
+		for _, delivery := range group {
+			if delivery.observationEvidence != nil {
+				coalesced[position].coalescedEvidence = append(
+					coalesced[position].coalescedEvidence, *delivery.observationEvidence,
+				)
+			}
+		}
 		coalesced[position].Ack = func(ctx context.Context) error {
 			return settleIngestDeliveries(ctx, group, true)
 		}

@@ -90,11 +90,13 @@ module graph as indirect dependencies of bleve:
    `numSnapshotsToKeep: 3`; a `bleve.NewIndexAlias` fans searches in, so
    callers keep one `SearchIndex`. Documents route to shards by
    `xxhash64(documentID) mod M`.
-4. **Loss tolerance**: a shard that fails to open or fails its checksums is
-   quarantined (renamed aside), recreated empty, counted in metrics, and
-   served degraded — the store keeps running on the surviving shards. A
-   quarantined index shard rebuilds from the vault's stored documents (the
-   existing rebuild path, narrowed to one shard).
+4. **Loss tolerance**: vault startup quarantines only the exact bbolt checksum
+   error. Other open errors stop startup without replacement. Quarantine uses
+   an atomic no-replace move and retains the original shard bytes. An existing
+   archive stops replacement. A successful replacement leaves the other shards
+   available. The checksum diagnostic does not establish complete format
+   validity or exclusive process ownership. A quarantined index shard rebuilds
+   from the vault's stored documents through the existing rebuild path.
 5. **Migration**: on startup, a legacy single-file vault streams into the
    sharded layout (compressing on the way) and the legacy index rebuilds from
    the vault; the old files are kept as `.migrated.bak` until the operator

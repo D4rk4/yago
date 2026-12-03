@@ -79,8 +79,9 @@ func TestCheckpointCommitsOnlyEachCompletedPageOutcomeAcrossCrash(t *testing.T) 
 		t.Fatalf("recovered tally = %+v, want only committed page %+v", got, pageOutcome)
 	}
 	replayed := receiveJob(t, secondFrontier)
-	if replayed.URL != held.URL || replayed.ObservationID != held.ObservationID {
-		t.Fatalf("replayed page = %+v, want held page %+v", replayed, held)
+	if replayed.URL != held.URL || replayed.ObservationID == "" ||
+		replayed.ObservationID == held.ObservationID || replayed.ObservedAt.IsZero() {
+		t.Fatalf("replayed page = %+v, want new observation for %+v", replayed, held)
 	}
 	secondFrontier.Done(replayed, pageOutcome)
 	expectSuccessfulSettlement(t, finished, "recovered run")
@@ -399,11 +400,12 @@ func TestCheckpointContinuesInterruptedSeedAdmissionExactly(t *testing.T) {
 	second := receiveJob(t, crawlFrontier)
 	jobs := map[string]crawljob.CrawlJob{first.URL: first, second.URL: second}
 	existing := jobs["https://example.com/existing"]
-	if existing.ObservationID != "existing-observation" ||
-		!existing.ObservedAt.Equal(existingObservedAt) {
+	if existing.ObservationID == "" || existing.ObservationID == existingPage.ObservationID ||
+		!existing.ObservedAt.After(existingObservedAt) {
 		t.Fatalf("restored existing seed = %#v", existing)
 	}
-	if admitted := jobs["https://example.com/new"]; admitted.ObservationID != "new-observation" {
+	if admitted := jobs["https://example.com/new"]; admitted.ObservationID == "" ||
+		admitted.ObservationID == newPage.ObservationID || !admitted.ObservedAt.After(newPage.ObservedAt) {
 		t.Fatalf("new admitted seed = %#v", admitted)
 	}
 	snapshot, err := checkpoint.Load(context.Background(), provenance)
@@ -514,8 +516,9 @@ func TestCheckpointReplaysReservedRedirectAfterRestart(t *testing.T) {
 		func(succeeded bool) { finished <- succeeded },
 	)
 	replayed := receiveJob(t, secondFrontier)
-	if replayed.URL != work.URL || replayed.ObservationID != work.ObservationID {
-		t.Fatalf("replayed source = %#v, want %#v", replayed, work)
+	if replayed.URL != work.URL || replayed.ObservationID == "" ||
+		replayed.ObservationID == work.ObservationID || replayed.ObservedAt.IsZero() {
+		t.Fatalf("replayed source = %#v, want new observation for %#v", replayed, work)
 	}
 	if !secondFrontier.ResolveRedirect(replayed, finalURL) {
 		t.Fatal("same-source redirect replay was rejected")
@@ -653,9 +656,9 @@ func assertRestoredParentAndChild(
 	restoredChild crawljob.CrawlJob,
 ) {
 	t.Helper()
-	if restoredParent.URL != parent.URL || restoredParent.ObservationID != parent.ObservationID ||
-		!restoredParent.ObservedAt.Equal(parent.ObservedAt) {
-		t.Fatalf("restored parent = %#v, want observation from %#v", restoredParent, parent)
+	if restoredParent.URL != parent.URL || restoredParent.ObservationID == "" ||
+		restoredParent.ObservationID == parent.ObservationID || restoredParent.ObservedAt.IsZero() {
+		t.Fatalf("restored parent = %#v, want new observation for %#v", restoredParent, parent)
 	}
 	if restoredChild.URL != "https://example.com/child" || restoredChild.ObservationID == "" {
 		t.Fatalf("restored child = %#v", restoredChild)

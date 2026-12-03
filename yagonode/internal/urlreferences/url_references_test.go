@@ -3,6 +3,7 @@ package urlreferences_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/D4rk4/yago/yagomodel"
@@ -95,6 +96,28 @@ func TestWordsReferencingListsStoredWords(t *testing.T) {
 
 	if got := wordsReferencing(t, vault, index, url); len(got) != 2 {
 		t.Fatalf("words referencing %q = %v, want 2", url, got)
+	}
+}
+
+func TestReferenceProjectionProvidesStaleWordQuery(t *testing.T) {
+	storage, references := openReferences(t)
+	var query urlreferences.StaleWordQuery = references
+	owner := yagomodel.Hash("aaaaaaaaaaaa")
+	store(t, storage, references, "111111111111", owner)
+	store(t, storage, references, "222222222222", owner)
+	if err := storage.Update(t.Context(), func(tx *vault.Txn) error {
+		got, err := query.StaleWords(t.Context(), tx, owner, map[yagomodel.Hash]struct{}{
+			"111111111111": {},
+		}, 1)
+		if err != nil {
+			return fmt.Errorf("stale words: %w", err)
+		}
+		if !slices.Equal(got, []yagomodel.Hash{"222222222222"}) {
+			return fmt.Errorf("stale words = %v", got)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -4,11 +4,15 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 func TestOpenReportsStableSequentialShardAndWordFilterProgress(t *testing.T) {
@@ -213,9 +217,7 @@ func TestQuarantineWarningUsesHumanShardOrdinal(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	path := filepath.Join(t.TempDir(), "000000.vlt")
-	if err := os.WriteFile(path, bytes.Repeat([]byte{0xff}, 4096), 0o600); err != nil {
-		t.Fatalf("write damaged shard: %v", err)
-	}
+	checksumDamagedShard(t, path, false)
 	database, err := openOrQuarantineShard(path, 0)
 	if err != nil {
 		t.Fatalf("open quarantined shard: %v", err)
@@ -228,6 +230,62 @@ func TestQuarantineWarningUsesHumanShardOrdinal(t *testing.T) {
 		records[0]["level"] != "WARN" || records[0]["shard"] != float64(1) ||
 		records[0]["path"] != path {
 		t.Fatalf("quarantine record = %#v", records)
+	}
+}
+
+func TestQuarantineRefusalOmitsWarning(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*testing.T, string)
+		cause error
+	}{
+		{
+			name: "open timeout",
+			setup: func(t *testing.T, _ string) {
+				swapOpenBolt(t, func(string, os.FileMode, *bolt.Options) (*bolt.DB, error) {
+					return nil, boltErrors.ErrTimeout
+				})
+			},
+			cause: boltErrors.ErrTimeout,
+		},
+		{
+			name: "existing archive",
+			setup: func(t *testing.T, path string) {
+				checksumDamagedShard(t, path, false)
+				if err := os.WriteFile(
+					path+quarantineSuffix,
+					[]byte("previous archive"),
+					0o600,
+				); err != nil {
+					t.Fatalf("write archive: %v", err)
+				}
+			},
+			cause: os.ErrExist,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "000000.vlt")
+			test.setup(t, path)
+			previous := slog.Default()
+			var output bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+
+			database, err := openOrQuarantineShard(path, 0)
+			if database != nil {
+				_ = database.Close()
+				t.Fatal("shard open succeeded")
+			}
+			if !errors.Is(err, test.cause) {
+				t.Fatalf("shard open error = %v, want %v", err, test.cause)
+			}
+			for _, record := range decodeStartupRecords(t, output.Bytes()) {
+				if record["msg"] == "vault shard quarantined" {
+					t.Errorf("unexpected quarantine record = %#v", record)
+				}
+			}
+		})
 	}
 }
 

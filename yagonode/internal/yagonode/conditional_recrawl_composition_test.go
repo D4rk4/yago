@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/memvault"
 	"github.com/D4rk4/yago/yagonode/internal/recrawlfrontier"
@@ -64,18 +65,24 @@ func scheduledConditionalFrontier(t *testing.T) (*recrawlfrontier.Frontier, *vau
 	return frontier, storage
 }
 
-func validatedConditionalBatch() yagocrawlcontract.IngestBatch {
-	return yagocrawlcontract.IngestBatch{
+func validatedResponseValidatorObservation() crawlresults.ResponseValidatorObservation {
+	return crawlresults.ResponseValidatorObservation{
+		SourceURL:            conditionalPageURL,
+		NormalizedURL:        conditionalPageURL,
+		ContentHash:          "sha256:first text",
+		ExtractionGeneration: yagocrawlcontract.CurrentExtractionGeneration,
+		ObservedAt:           conditionalBase,
+		ResponseValidators:   firstValidators(),
+	}
+}
+
+func validatedNotModifiedObservation() crawlresults.NotModifiedObservation {
+	return crawlresults.NotModifiedObservation{
 		SourceURL:          conditionalPageURL,
 		ProfileHandle:      "handle-a",
 		ObservedAt:         conditionalBase,
 		ResponseValidators: firstValidators(),
-		NotModified:        &yagocrawlcontract.NotModifiedObservation{Revision: firstRevision()},
-		Document: yagocrawlcontract.DocumentIngest{
-			NormalizedURL:        conditionalPageURL,
-			ContentHash:          "sha256:first text",
-			ExtractionGeneration: yagocrawlcontract.CurrentExtractionGeneration,
-		},
+		Revision:           firstRevision(),
 	}
 }
 
@@ -129,7 +136,7 @@ func TestResponseValidatorsBindOnlyToTheDocumentTheyDescribe(t *testing.T) {
 			}
 
 			err := conditional.RecordResponseValidators(
-				context.Background(), validatedConditionalBatch(),
+				context.Background(), validatedResponseValidatorObservation(),
 			)
 			if err != nil {
 				t.Fatalf("record response validators: %v", err)
@@ -173,7 +180,7 @@ func TestConditionalRecrawlFollowsOnlyTheStoredDocumentItWasKeptFor(t *testing.T
 
 			fetch := conditional.issuedConditionalFetch(ctx, conditionalPageURL)
 			recorded, err := conditional.RecordNotModifiedObservation(
-				ctx, validatedConditionalBatch(),
+				ctx, validatedNotModifiedObservation(),
 			)
 
 			if err != nil || (fetch != nil) != tc.current || recorded != tc.current {
@@ -191,11 +198,14 @@ func TestConditionalRecrawlReportsUnreadableStoredDocuments(t *testing.T) {
 	ctx := context.Background()
 
 	if err := conditional.RecordResponseValidators(
-		ctx, validatedConditionalBatch(),
+		ctx, validatedResponseValidatorObservation(),
 	); !errors.Is(err, errStoredDocumentUnreadable) {
 		t.Fatalf("record validators error = %v, want the document error", err)
 	}
-	recorded, err := conditional.RecordNotModifiedObservation(ctx, validatedConditionalBatch())
+	recorded, err := conditional.RecordNotModifiedObservation(
+		ctx,
+		validatedNotModifiedObservation(),
+	)
 	if recorded || !errors.Is(err, errStoredDocumentUnreadable) {
 		t.Fatalf("record not-modified = %v, %v; want the document error", recorded, err)
 	}
@@ -219,7 +229,10 @@ func TestConditionalRecrawlReportsUnavailableSchedules(t *testing.T) {
 	if fetch := conditional.issuedConditionalFetch(ctx, conditionalPageURL); fetch != nil {
 		t.Fatalf("issued %+v from an unavailable schedule", fetch)
 	}
-	recorded, err := conditional.RecordNotModifiedObservation(ctx, validatedConditionalBatch())
+	recorded, err := conditional.RecordNotModifiedObservation(
+		ctx,
+		validatedNotModifiedObservation(),
+	)
 	if recorded || err == nil {
 		t.Fatalf("record not-modified = %v, %v; want a schedule error", recorded, err)
 	}
@@ -234,11 +247,17 @@ func TestConditionalRecrawlReportsScheduleWritesThatFail(t *testing.T) {
 	})
 	storage = opened
 
-	recorded, err := conditional.RecordNotModifiedObservation(ctx, validatedConditionalBatch())
+	recorded, err := conditional.RecordNotModifiedObservation(
+		ctx,
+		validatedNotModifiedObservation(),
+	)
 	if recorded || err == nil {
 		t.Fatalf("record not-modified = %v, %v; want a schedule write error", recorded, err)
 	}
-	if err := conditional.RecordResponseValidators(ctx, validatedConditionalBatch()); err == nil {
+	if err := conditional.RecordResponseValidators(
+		ctx,
+		validatedResponseValidatorObservation(),
+	); err == nil {
 		t.Fatal("record validators succeeded with an unavailable schedule")
 	}
 }

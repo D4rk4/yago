@@ -132,7 +132,15 @@ func (c *IngestConsumer) completeObservationHistory(
 		for _, delivery := range deliveries {
 			revisions = append(revisions, delivery.absorbedRevision)
 		}
-		err = history.CompleteAbsorbed(ctx, batches, revisions)
+		if evidenceHistory, ok := c.observations.(observationEvidenceHistory); ok {
+			evidence := make([]observationCandidate, 0, len(deliveries))
+			for _, delivery := range deliveries {
+				evidence = append(evidence, *delivery.observationEvidence)
+			}
+			err = evidenceHistory.completeObservationEvidence(ctx, evidence, revisions)
+		} else {
+			err = history.CompleteAbsorbed(ctx, batches, revisions)
+		}
 	} else {
 		err = c.observations.Complete(ctx, batches)
 	}

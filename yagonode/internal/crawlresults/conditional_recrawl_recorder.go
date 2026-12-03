@@ -3,29 +3,27 @@ package crawlresults
 import (
 	"context"
 	"log/slog"
-
-	"github.com/D4rk4/yago/yagocrawlcontract"
 )
 
 const msgResponseValidatorsRecordFailed = "conditional recrawl validators record failed"
 
 type ConditionalRecrawlRecorder interface {
-	RecordResponseValidators(context.Context, yagocrawlcontract.IngestBatch) error
-	RecordNotModifiedObservation(context.Context, yagocrawlcontract.IngestBatch) (bool, error)
+	RecordResponseValidators(context.Context, ResponseValidatorObservation) error
+	RecordNotModifiedObservation(context.Context, NotModifiedObservation) (bool, error)
 }
 
 type unconditionalRecrawl struct{}
 
 func (unconditionalRecrawl) RecordResponseValidators(
 	context.Context,
-	yagocrawlcontract.IngestBatch,
+	ResponseValidatorObservation,
 ) error {
 	return nil
 }
 
 func (unconditionalRecrawl) RecordNotModifiedObservation(
 	context.Context,
-	yagocrawlcontract.IngestBatch,
+	NotModifiedObservation,
 ) (bool, error) {
 	return false, nil
 }
@@ -39,7 +37,10 @@ func (c *IngestConsumer) recordResponseValidators(
 	deliveries []IngestDelivery,
 ) {
 	for _, delivery := range deliveries {
-		if err := c.conditional.RecordResponseValidators(ctx, delivery.Batch); err != nil {
+		if err := c.conditional.RecordResponseValidators(
+			ctx,
+			responseValidatorObservation(delivery.Batch),
+		); err != nil {
 			slog.WarnContext(ctx, msgResponseValidatorsRecordFailed,
 				slog.String("sourceUrl", delivery.Batch.SourceURL), slog.Any("error", err))
 		}

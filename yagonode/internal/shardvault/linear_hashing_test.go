@@ -96,7 +96,7 @@ func TestParseManifestVersions(t *testing.T) {
 		{"junk", `not json`, layoutManifest{}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := parseManifest("m.json", []byte(tc.raw))
+			got, _, err := parseManifest("m.json", []byte(tc.raw))
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("want error, got %+v", got)
