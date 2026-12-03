@@ -99,7 +99,7 @@ No new CodeQL finding was introduced.
 `make verify` passes with Go 1.26.11 and `LC_ALL=C`.
 All seven modules retain exact 100% statement coverage.
 The gate includes race tests, deterministic test order shuffling, bounded fuzz tests, static checks, vulnerability checks, and builds.
-The C locale prevents a known ordering-only difference in the existing NilAway comparison.
+The initial review used C ordering to prevent a locale-only difference in the NilAway comparison.
 The diagnostic baseline remains unchanged.
 
 The local node and crawler container test suites pass.

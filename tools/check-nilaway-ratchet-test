@@ -1,0 +1,113 @@
+#!/bin/sh
+set -eu
+
+checker=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/check-nilaway-ratchet
+workspace=$(mktemp -d)
+trap 'rm -rf "$workspace"' EXIT
+real_sort=$(command -v sort)
+mkdir "$workspace/bin"
+
+printf '%s\n' \
+	'#!/bin/sh' \
+	'set -eu' \
+	'if [ "${LC_ALL-}" != "$NILAWAY_TEST_EXPECTED_LOCALE" ]; then' \
+	'    printf "%s\n" "nilaway did not retain the inherited locale" >&2' \
+	'    exit 42' \
+	'fi' \
+	'while IFS= read -r finding; do' \
+	'    printf "%s/%s: Potential nil panic detected.\n" "$PWD" "$finding"' \
+	'done < "$NILAWAY_TEST_FINDINGS"' \
+	'if [ -s "$NILAWAY_TEST_FINDINGS" ]; then exit 3; fi' \
+	> "$workspace/nilaway"
+printf '%s\n' \
+	'#!/bin/sh' \
+	'set -eu' \
+	'if [ "${LC_ALL-}" != C ]; then' \
+	'    printf "%s\n" "sort did not receive the C locale" >&2' \
+	'    exit 1' \
+	'fi' \
+	'exec "$NILAWAY_TEST_SORT" "$@"' \
+	> "$workspace/bin/sort"
+chmod 755 "$workspace/nilaway" "$workspace/bin/sort"
+
+printf '%s\n' \
+	'yago-crawler/internal/frontier/checkpoint.go:1:1' \
+	'yago-crawler/internal/frontiercheckpoint/file.go:1:1' \
+	> "$workspace/baseline"
+printf '%s\n' \
+	'internal/frontiercheckpoint/file.go:1:1' \
+	'internal/frontier/checkpoint.go:1:1' \
+	'internal/frontier/checkpoint.go:1:1' \
+	> "$workspace/findings"
+printf '%s\n' \
+	'internal/frontiercheckpoint/file.go:1:1' \
+	'internal/frontier/checkpoint.go:1:1' \
+	'internal/extra.go:2:1' \
+	> "$workspace/added"
+printf '%s\n' \
+	'internal/frontier/checkpoint.go:1:1' \
+	> "$workspace/removed"
+printf '%s\n' \
+	'internal/frontiercheckpoint/file.go:1:1' \
+	'internal/frontier/checkpoint.go:2:1' \
+	> "$workspace/moved"
+: > "$workspace/empty"
+
+run_checker() {
+	NILAWAY_TEST_EXPECTED_LOCALE="$1" \
+		NILAWAY_TEST_FINDINGS="$3" \
+		NILAWAY_TEST_SORT="$real_sort" \
+		LC_ALL="$1" PATH="$4" \
+		"$checker" "$workspace/nilaway" "$2" yago-crawler
+}
+
+expect_mismatch() {
+	locale_name=$1
+	findings=$2
+	shift 2
+	if run_checker "$locale_name" "$workspace/baseline" "$findings" "$PATH" > "$workspace/output" 2>&1; then
+		printf '%s\n' "changed diagnostics passed the baseline in $locale_name" >&2
+		exit 1
+	fi
+	grep -Fqx -e 'nilaway diagnostic baseline changed; review every added, removed, or moved finding' "$workspace/output"
+	for expected in "$@"; do
+		grep -Fqx -e "$expected" "$workspace/output"
+	done
+}
+
+expect_match() {
+	if ! run_checker "$1" "$2" "$3" "$4" > "$workspace/output" 2>&1; then
+		cat "$workspace/output" >&2
+		exit 1
+	fi
+}
+
+check_locale() {
+	locale_name=$1
+	expect_match "$locale_name" "$workspace/baseline" "$workspace/findings" "$PATH"
+	expect_match "$locale_name" "$workspace/empty" "$workspace/empty" "$PATH"
+	expect_mismatch "$locale_name" "$workspace/added" \
+		'+yago-crawler/internal/extra.go:2:1'
+	expect_mismatch "$locale_name" "$workspace/removed" \
+		'-yago-crawler/internal/frontiercheckpoint/file.go:1:1'
+	expect_mismatch "$locale_name" "$workspace/moved" \
+		'-yago-crawler/internal/frontier/checkpoint.go:1:1' \
+		'+yago-crawler/internal/frontier/checkpoint.go:2:1'
+	printf '%s\n' "nilaway ratchet passed with $locale_name collation"
+}
+
+check_locale C
+LC_ALL=C "$real_sort" -u "$workspace/findings" > "$workspace/c-order"
+alternate_locale_found=false
+for locale_name in $(locale -a); do
+	LC_ALL="$locale_name" "$real_sort" -u "$workspace/findings" > "$workspace/locale-order"
+	if ! cmp -s "$workspace/c-order" "$workspace/locale-order"; then
+		check_locale "$locale_name"
+		alternate_locale_found=true
+	fi
+done
+if [ "$alternate_locale_found" = false ]; then
+	printf '%s\n' 'SKIP: no installed locale has a different diagnostic collation' >&2
+fi
+
+expect_match POSIX "$workspace/baseline" "$workspace/findings" "$workspace/bin:$PATH"

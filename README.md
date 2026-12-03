@@ -348,6 +348,8 @@ API-compatibility checks against the previous release, govulncheck,
 race-detector and shuffled tests, fuzz smoke runs, and an exact coverage check
 across all seven modules. The E2E targets rebuild both images from the working
 tree, so stale local images cannot pass the gate.
+The NilAway comparison uses bytewise C ordering without changing the analyzer locale.
+It still rejects every added, removed, or moved finding.
 
 ## 📚 Documentation
 

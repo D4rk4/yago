@@ -41,6 +41,12 @@ unclassified diagnostic requires an explicit baseline review; no first-party
 production package, directory, source-file, or message-pattern exclusion is
 permitted.
 
+Sort diagnostic locations with bytewise C ordering before comparison.
+Apply this locale only to sorting, not to the analyzer.
+The comparison must reject added, removed, and moved findings under every caller locale.
+Test real alternate collations when available.
+Always test that sorting receives the C locale and the analyzer retains the caller locale.
+
 Keep the standalone process boundary because it is simple and currently fits
 the release host. A custom golangci-lint plugin would provide modular fact
 caching but would introduce a separately built linter distribution and another
