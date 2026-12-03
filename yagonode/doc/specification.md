@@ -174,6 +174,10 @@ it is not an assumed deployment dependency.
 * The node SHALL honor the requested peer count in peer-liveness requests and
   select the freshest eligible peers with a stable hash tie-break.
 * The node SHALL receive inbound DHT RWI postings.
+* Before an accepted RWI posting batch is written, the node SHALL warm its
+  posting pages with up to eight background readers. This applies to crawl ingest
+  and inbound DHT transfers. A failed warm-up SHALL NOT change the receipt or
+  the write. Durability, visibility, and recovery SHALL NOT change.
 * Inbound RWI and URL-metadata DHT transfers SHALL require the authenticated
   sender hash to resolve in the persistent peer roster before storage. A known
   inactive or junior sender SHALL remain eligible; an unknown sender SHALL be

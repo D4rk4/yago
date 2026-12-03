@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 )
 
 type scriptedEngine struct {
+	transactions    sync.RWMutex
 	buckets         map[vault.Name]map[string][]byte
 	provisionErrors map[vault.Name]error
 	putErrors       map[vault.Name]error
@@ -47,6 +49,8 @@ func (e *scriptedEngine) Update(ctx context.Context, fn func(vault.EngineTxn) er
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("context: %w", err)
 	}
+	e.transactions.Lock()
+	defer e.transactions.Unlock()
 	return fn(scriptedTxn{engine: e, writable: true})
 }
 
@@ -54,10 +58,14 @@ func (e *scriptedEngine) View(ctx context.Context, fn func(vault.EngineTxn) erro
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("context: %w", err)
 	}
+	e.transactions.RLock()
+	defer e.transactions.RUnlock()
 	return fn(scriptedTxn{engine: e})
 }
 
 func (e *scriptedEngine) Provision(name vault.Name) error {
+	e.transactions.Lock()
+	defer e.transactions.Unlock()
 	if err := e.provisionErrors[name]; err != nil {
 		return err
 	}
@@ -226,11 +234,14 @@ func (o failingObserver) PostingPurged(*vault.Txn, yagomodel.Hash, yagomodel.Has
 
 type errAfterContext struct {
 	context.Context
+	mutex     sync.Mutex
 	remaining int
 	err       error
 }
 
 func (c *errAfterContext) Err() error {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
 	if c.remaining > 0 {
 		c.remaining--
 		return nil
@@ -321,7 +332,7 @@ func TestIntakeMapsContextErrorBeforeCommitToBusy(t *testing.T) {
 	h := openHarness(t, 0, 100)
 	ctx := &errAfterContext{
 		Context:   context.Background(),
-		remaining: 2,
+		remaining: 5,
 		err:       context.Canceled,
 	}
 

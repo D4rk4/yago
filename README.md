@@ -120,6 +120,8 @@ together, so upgrade a node and its crawlers to the same release.
   grace. A change that cannot apply in place restarts the crawler gracefully.
 - The node keeps the crawl queue, leases, and run state in one transactional
   store, `${YAGO_DATA_DIR}/crawlbroker.db`.
+- For crawl ingest and inbound DHT transfers, background readers warm RWI posting
+  pages before the write. Durability, visibility, and recovery do not change.
 - **Format coverage beyond HTML**: PDF, DOCX/XLSX/PPTX, legacy DOC/XLS/PPT,
   ODT/ODS/ODP, RTF, EPUB, plain text/CSV, and Markdown — parsed with
   stdlib-first parsers and validated against real files.
