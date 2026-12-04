@@ -99,15 +99,12 @@ func (s recrawlSweeper) redispatch(
 
 		return false
 	}
-	// The priority is restored, not defaulted: an automatic-discovery run's
-	// whole-run page budget is bounded by its per-host cap, so re-dispatching a
-	// web-discovery or swarm-seed URL as an ordinary order let one due page
-	// expand into a crawl carrying the operator default of 50,000 pages.
 	conditionalFetch := s.conditional.issuedConditionalFetch(ctx, item.URL)
 	order := yagocrawlcontract.CrawlOrder{
 		Provenance: s.mint(),
 		Priority:   priority,
 		Profile:    profile,
+		Recrawl:    true,
 		Requests: []yagocrawlcontract.CrawlRequest{{
 			URL:              item.URL,
 			Mode:             yagocrawlcontract.CrawlRequestModeURL,

@@ -25,11 +25,13 @@ type readySelection struct {
 }
 
 type CrawlRunSeed struct {
-	Requests      []yagocrawlcontract.CrawlRequest
-	Provenance    []byte
-	Priority      yagocrawlcontract.CrawlOrderPriority
-	OrderIdentity []byte
-	LeaseID       string
+	Requests        []yagocrawlcontract.CrawlRequest
+	RecrawlRequests []yagocrawlcontract.CrawlRequest
+	Provenance      []byte
+	Priority        yagocrawlcontract.CrawlOrderPriority
+	OrderIdentity   []byte
+	LeaseID         string
+	Recrawl         bool
 }
 
 func WithAutomaticDiscoveryPriority(enabled bool) Option {

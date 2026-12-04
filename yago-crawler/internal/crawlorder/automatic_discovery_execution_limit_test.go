@@ -66,6 +66,66 @@ func TestAutomaticDiscoveryExecutionLimitClampsStaleProfileWithoutChangingIdenti
 	}
 }
 
+func TestRecrawlExecutionLimitKeepsProfileAndBoundsEveryPriority(t *testing.T) {
+	maximum := 250
+	profile := automaticDiscoveryProfile("web-fallback-seed", 5, 250, &maximum)
+	consumer := automaticDiscoveryLimitConsumer(
+		[]yagocrawlcontract.AutomaticDiscoveryExecutionLimit{{
+			ProfileName: "web-fallback-seed", MaximumDepth: 3,
+			MaximumPagesPerHost: 25, MaximumPagesPerRun: 20,
+		}},
+	)
+	for _, priority := range []yagocrawlcontract.CrawlOrderPriority{
+		yagocrawlcontract.CrawlOrderPriorityNormal,
+		yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery,
+	} {
+		t.Run(string(priority), func(t *testing.T) {
+			order := yagocrawlcontract.CrawlOrder{
+				Recrawl: true, Priority: priority, Profile: profile,
+				Requests: []yagocrawlcontract.CrawlRequest{{URL: "https://example.org/"}},
+			}
+			limited := consumer.executionLimitedProfile(order)
+			if limited.MaxDepth != 0 || limited.MaxPagesPerRun == nil ||
+				*limited.MaxPagesPerRun != 1 {
+				t.Fatalf("recrawl execution profile = %+v, want depth 0 and budget 1", limited)
+			}
+			wantHostMaximum := 250
+			if priority == yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery {
+				wantHostMaximum = 25
+			}
+			if limited.MaxPagesPerHost != wantHostMaximum {
+				t.Fatalf(
+					"recrawl host maximum = %d, want %d",
+					limited.MaxPagesPerHost,
+					wantHostMaximum,
+				)
+			}
+			if limited.Handle != profile.Handle || profile.MaxDepth != 5 ||
+				*profile.MaxPagesPerRun != 250 {
+				t.Fatalf(
+					"profile identity or source changed: limited=%+v source=%+v",
+					limited,
+					profile,
+				)
+			}
+		})
+	}
+	order := yagocrawlcontract.CrawlOrder{
+		Recrawl: true, Profile: profile,
+		Requests: []yagocrawlcontract.CrawlRequest{
+			{URL: "https://example.org/a"}, {URL: "https://example.org/b"},
+		},
+	}
+	if limited := consumer.executionLimitedProfile(order); limited.MaxDepth != 0 ||
+		limited.MaxPagesPerRun == nil || *limited.MaxPagesPerRun != 2 {
+		t.Fatalf("two-page recrawl execution profile = %+v", limited)
+	}
+	manual := consumer.executionLimitedProfile(yagocrawlcontract.CrawlOrder{Profile: profile})
+	if manual != profile {
+		t.Fatalf("ordinary order profile changed: %+v", manual)
+	}
+}
+
 func TestAutomaticDiscoveryExecutionLimitClampsInheritedAndUnlimitedBudgets(t *testing.T) {
 	limit := yagocrawlcontract.AutomaticDiscoveryExecutionLimit{
 		ProfileName:         "web-fallback-seed",

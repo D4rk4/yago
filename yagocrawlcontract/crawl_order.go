@@ -5,4 +5,5 @@ type CrawlOrder struct {
 	Priority   CrawlOrderPriority
 	Profile    CrawlProfile
 	Requests   []CrawlRequest
+	Recrawl    bool `json:",omitempty"`
 }

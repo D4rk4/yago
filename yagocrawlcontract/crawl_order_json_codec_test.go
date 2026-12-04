@@ -57,6 +57,40 @@ func TestCrawlOrderRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCrawlOrderRecrawlJSONCompatibility(t *testing.T) {
+	marked, err := UnmarshalCrawlOrder(
+		[]byte(`{"Recrawl":true,"Requests":[{"URL":"https://example.org/"}]}`),
+	)
+	if err != nil {
+		t.Fatalf("unmarshal recrawl order: %v", err)
+	}
+	encoded, err := MarshalCrawlOrder(marked)
+	if err != nil {
+		t.Fatalf("marshal recrawl order: %v", err)
+	}
+	if !bytes.Contains(encoded, []byte(`"Recrawl":true`)) {
+		t.Fatalf("recrawl marker did not survive round trip: %s", encoded)
+	}
+
+	unmarked := CrawlOrder{Provenance: []byte("old"), Profile: CrawlProfile{Name: "existing"}}
+	encoded, err = MarshalCrawlOrder(unmarked)
+	if err != nil {
+		t.Fatalf("marshal unmarked order: %v", err)
+	}
+	legacy, err := json.Marshal(struct {
+		Provenance []byte
+		Priority   CrawlOrderPriority
+		Profile    CrawlProfile
+		Requests   []CrawlRequest
+	}{unmarked.Provenance, unmarked.Priority, unmarked.Profile, unmarked.Requests})
+	if err != nil {
+		t.Fatalf("marshal legacy order: %v", err)
+	}
+	if !bytes.Equal(encoded, legacy) {
+		t.Fatalf("unmarked encoding changed:\ngot  %s\nwant %s", encoded, legacy)
+	}
+}
+
 func TestCrawlOrderPageBudgetCompatibility(t *testing.T) {
 	legacy, err := UnmarshalCrawlOrder([]byte(`{"Profile":{"MaxPagesPerHost":-1}}`))
 	if err != nil {

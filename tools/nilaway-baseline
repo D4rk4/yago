@@ -22,8 +22,8 @@ yago-crawler/internal/frontier/checkpoint_run_recovery.go:193:22
 yago-crawler/internal/frontier/checkpoint_run_recovery.go:203:59
 yago-crawler/internal/frontier/checkpoint_run_recovery.go:212:4
 yago-crawler/internal/frontier/checkpoint_run_recovery.go:250:18
-yago-crawler/internal/frontier/frontier_run_seeding.go:106:3
-yago-crawler/internal/frontier/frontier_run_seeding.go:95:2
+yago-crawler/internal/frontier/frontier_run_seeding.go:102:3
+yago-crawler/internal/frontier/frontier_run_seeding.go:91:2
 yago-crawler/internal/frontier/host_failure_retirement.go:148:6
 yago-crawler/internal/frontier/host_outcome_generation.go:13:9
 yago-crawler/internal/frontier/host_outcome_generation.go:25:2

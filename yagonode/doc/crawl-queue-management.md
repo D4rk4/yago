@@ -66,4 +66,5 @@ A canceled or finished run can remain in recent history.
 Pause or delete unwanted recurring schedules on the Crawler page.
 Review **Greedy learning** and **Web-discovery crawling** under **Admin → Configuration → Crawler**.
 Recrawl schedules and API clients can also submit orders.
+A recrawl order fetches the due URL only and does not follow links.
 Disabling a producer does not remove existing orders.

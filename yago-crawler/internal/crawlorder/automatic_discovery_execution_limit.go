@@ -21,6 +21,9 @@ func (c *CrawlOrderConsumer) executionLimitedProfile(
 	order yagocrawlcontract.CrawlOrder,
 ) yagocrawlcontract.CrawlProfile {
 	profile := order.Profile
+	if order.Recrawl {
+		profile = recrawlExecutionProfile(order)
+	}
 	if c.maximumDepth > 0 && profile.MaxDepth > c.maximumDepth {
 		profile.MaxDepth = c.maximumDepth
 	}
@@ -39,7 +42,8 @@ func (c *CrawlOrderConsumer) executionLimitedProfile(
 			profile.MaxPagesPerHost = limit.MaximumPagesPerHost
 		}
 		maximumPagesPerRun := profile.EffectiveMaxPagesPerRun(0)
-		if maximumPagesPerRun == 0 || maximumPagesPerRun > limit.MaximumPagesPerRun {
+		if !order.Recrawl &&
+			(maximumPagesPerRun == 0 || maximumPagesPerRun > limit.MaximumPagesPerRun) {
 			maximumPagesPerRun = limit.MaximumPagesPerRun
 			profile.MaxPagesPerRun = &maximumPagesPerRun
 		}

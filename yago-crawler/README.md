@@ -160,6 +160,9 @@ those of the last substantive document revision, rather than the latest recrawl.
 The node also skips URL metadata and RWI posting delivery for an unchanged page
 whose earlier ingest completed. A changed page receives the full ingest.
 
+A recrawl order fetches each requested URL only and does not follow links.
+The node schedules one URL per recrawl order.
+
 A recrawl order from the node can carry the page's last entity tag and
 modification date. The crawler then sends `If-None-Match` and, when a date is
 known, `If-Modified-Since` to the exact target URL only; every redirect hop

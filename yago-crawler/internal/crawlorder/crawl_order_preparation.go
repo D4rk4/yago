@@ -3,6 +3,7 @@ package crawlorder
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/D4rk4/yago/yago-crawler/internal/crawladmission"
 	"github.com/D4rk4/yago/yagocrawlcontract"
@@ -17,7 +18,16 @@ func (c *CrawlOrderConsumer) prepareCrawlOrder(
 	if !prepared {
 		return crawladmission.AdmissionProfile{}, nil, false
 	}
-	requests, err := c.expander.Expand(ctx, order.Requests)
+	var requests []yagocrawlcontract.CrawlRequest
+	var err error
+	if order.Recrawl {
+		requests = slices.Clone(order.Requests)
+		for index := range requests {
+			requests[index].Depth = 0
+		}
+	} else {
+		requests, err = c.expander.Expand(ctx, order.Requests)
+	}
 	if ctx.Err() != nil {
 		c.retainOrder(ctx, order, delivery)
 

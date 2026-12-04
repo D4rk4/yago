@@ -94,6 +94,9 @@ func TestSweepOnceRedispatchesDueURL(t *testing.T) {
 		t.Fatalf("published %d orders, want 1", len(orders))
 	}
 	order := orders[0]
+	if !order.Recrawl {
+		t.Fatal("due URL order is not marked for recrawl")
+	}
 	if order.Profile.Handle != profile.Handle || string(order.Provenance) != "prov" {
 		t.Fatalf("order = %+v, want profile %s prov", order, profile.Handle)
 	}

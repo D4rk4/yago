@@ -570,16 +570,14 @@ order while that work remains active.
 both the node and crawler. The node records the effective value in every new
 manual and scheduled profile. A swarm- or web-discovery task uses the smaller
 of its dedicated automatic-task cap and this global cap when the global value
-is positive; global `0` never removes the dedicated automatic cap. Recrawls
-retain the profile value under which the URL was first scheduled.
+is positive. Global `0` never removes the dedicated automatic cap.
 Configuration → Crawler changes the default live for subsequent manual tasks and
 the current execution ceiling for automatic-discovery tasks; the manual crawl
 form can override it per task. A value of `0` is deliberately
 unlimited for profiles that do not carry a separate dedicated cap.
-Manual and recrawl profiles retain the whole-run value recorded in the
-profile. A recrawl is re-dispatched under the priority its profile was first
-dispatched with, so an automatic task stays an automatic task and keeps that
-priority's page bounds. The node does not publish a recrawl for a URL while an
+Manual profiles retain their recorded whole-run value. The stored profile stays
+unchanged for a recrawl. A recrawl order fetches only its requested URLs, with
+one page for each request. The node does not publish a recrawl for a URL while an
 earlier order for that URL waits in the queue or runs on a crawler. That URL
 becomes due again after its recrawl interval. Legacy automatic-discovery profiles that predate the
 whole-run field derive that limit from their stored positive per-host cap, so

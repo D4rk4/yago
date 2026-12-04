@@ -6,7 +6,6 @@ import (
 
 	"github.com/D4rk4/yago/yago-crawler/internal/crawladmission"
 	"github.com/D4rk4/yago/yago-crawler/internal/frontiercheckpoint"
-	"github.com/D4rk4/yago/yagocrawlcontract"
 )
 
 type pendingPageBudgetCheckpoint interface {
@@ -23,8 +22,7 @@ func (f *Frontier) enforceRecoveredRunPageBudget(
 	if !persistent || snapshot.Counters.Pending == 0 {
 		return snapshot, nil
 	}
-	order := yagocrawlcontract.CrawlOrder{Priority: seed.Priority, Profile: profile.Profile}
-	maximum := order.EffectiveMaxPagesPerRun(f.state.maxPagesPerRun)
+	maximum := seed.effectiveMaxPagesPerRun(profile.Profile, f.state.maxPagesPerRun)
 	if maximum <= 0 {
 		return snapshot, nil
 	}

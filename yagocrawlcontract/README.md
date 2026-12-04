@@ -34,6 +34,9 @@ Each seed request has a mode. Empty mode and `url` mean a normal page URL.
 `sitemap` means an XML sitemap or sitemap index. `sitelist` means a plain text
 URL list. Crawlers expand sitemap and sitelist starts into normal URL requests
 before frontier admission.
+A `Recrawl` order uses its requested URLs without expansion and does not follow links.
+Its whole-run page budget is the number of requests.
+The marker is omitted from unmarked orders.
 
 `IngestBatch` carries references back to the node for one fetched page: document
 content metadata, bounded image metadata, RWI postings, URL metadata, and the
@@ -425,6 +428,8 @@ additions, but that compatibility does not weaken finite-rate policy: a current
 node rejects an incapable crawler stream, and a current crawler at a finite
 rate waits fail-closed when an older node lacks the method. Mixed-version
 operation is permitted only while the rate is explicitly zero.
+`CrawlOrder.Recrawl` is an additive JSON field. An older crawler ignores it and
+runs the order as an ordinary crawl run.
 `FetchStartLeaseRequest.permit_delivery_allowance_nanoseconds` is additive field
 6. A node that predates it retains the conservative original window, while a
 current node interprets its zero default as that same original behavior.

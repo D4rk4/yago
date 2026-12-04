@@ -288,6 +288,77 @@ func TestAcceptTermsInvalidCrawlRequestsBeforeExpansion(t *testing.T) {
 	}
 }
 
+func TestRecrawlPreparationRetainsOrderOnShutdown(t *testing.T) {
+	consumer := NewCrawlOrderConsumer(
+		boundedqueue.NewBoundedQueue[CrawlOrderDelivery](1), frontier.NewFrontier(1, nil),
+		unexpectedExpander{},
+	)
+	order := yagocrawlcontract.CrawlOrder{
+		Recrawl: true, Profile: consumerProfile(),
+		Requests: []yagocrawlcontract.CrawlRequest{{URL: "https://example.org/"}},
+	}
+	if _, requests, prepared := consumer.prepareCrawlOrder(
+		t.Context(),
+		order,
+		CrawlOrderDelivery{},
+	); !prepared ||
+		len(requests) != 1 {
+		t.Fatalf("live recrawl preparation = %v, %v", prepared, requests)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, requests, prepared := consumer.prepareCrawlOrder(
+		ctx,
+		order,
+		CrawlOrderDelivery{},
+	); prepared ||
+		requests != nil {
+		t.Fatalf("canceled recrawl preparation = %v, %v", prepared, requests)
+	}
+}
+
+func TestRecrawlDoesNotExpandRequestModes(t *testing.T) {
+	for _, mode := range []yagocrawlcontract.CrawlRequestMode{
+		yagocrawlcontract.CrawlRequestModeSitemap,
+		yagocrawlcontract.CrawlRequestModeRobots,
+		yagocrawlcontract.CrawlRequestModeSitelist,
+	} {
+		t.Run(string(mode), func(t *testing.T) {
+			work := frontier.NewFrontier(4, nil)
+			profile := consumerProfile()
+			consumer := NewCrawlOrderConsumer(
+				boundedqueue.NewBoundedQueue[CrawlOrderDelivery](1), work,
+				scriptedExpander{requests: []yagocrawlcontract.CrawlRequest{{
+					URL: "https://example.org/expanded", ProfileHandle: profile.Handle,
+				}}},
+			)
+			acked := make(chan struct{})
+			consumer.accept(t.Context(), CrawlOrderDelivery{
+				Order: yagocrawlcontract.CrawlOrder{
+					Recrawl: true, Profile: profile,
+					Requests: []yagocrawlcontract.CrawlRequest{
+						{
+							URL:           "https://example.org/requested",
+							Mode:          mode,
+							ProfileHandle: profile.Handle,
+						},
+					},
+				},
+				Ack: func(context.Context) error { close(acked); return nil },
+			})
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			job, ok := work.Take(ctx)
+			if !ok || job.URL != "https://example.org/requested" {
+				t.Fatalf("recrawl job = %+v, available=%v, want the requested URL", job, ok)
+			}
+			work.Done(job, successfulPageOutcome())
+			waitCallback(t, acked)
+			consumer.WaitForSettlements()
+		})
+	}
+}
+
 func TestAcceptSeedsExpandedRequests(t *testing.T) {
 	f := frontier.NewFrontier(1, nil)
 	profile := consumerProfile()

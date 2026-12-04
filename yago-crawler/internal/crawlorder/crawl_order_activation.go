@@ -77,11 +77,13 @@ func (c *CrawlOrderConsumer) seedPreparedCrawlOrder(
 	seeded := c.frontier.SeedRunWithPriority(
 		ctx,
 		frontier.CrawlRunSeed{
-			Requests:      prepared.requests,
-			Provenance:    prepared.order.Provenance,
-			Priority:      prepared.order.Priority,
-			OrderIdentity: prepared.identity,
-			LeaseID:       prepared.delivery.LeaseID,
+			Requests:        prepared.requests,
+			RecrawlRequests: prepared.order.Requests,
+			Provenance:      prepared.order.Provenance,
+			Priority:        prepared.order.Priority,
+			OrderIdentity:   prepared.identity,
+			LeaseID:         prepared.delivery.LeaseID,
+			Recrawl:         prepared.order.Recrawl,
 		},
 		prepared.profile,
 		func(succeeded bool) {

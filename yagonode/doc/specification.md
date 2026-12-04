@@ -481,8 +481,9 @@ it is not an assumed deployment dependency.
   automatic-discovery order without changing the stored profile handle or
   order identity. A reduced whole-run ceiling SHALL request graceful worker
   session recovery and SHALL bound pending, leased, and checkpointed work, not
-  only orders created after the setting change. Manual and recrawl profiles
-  SHALL retain their recorded budgets.
+  only orders created after the setting change. Ordinary manual orders SHALL
+  retain their recorded budgets. A recrawl order SHALL fetch the due URL only
+  and SHALL NOT follow links.
 * Recovery of a historical automatic-discovery checkpoint whose missing,
   unlimited, or broader whole-run value exceeds its positive per-host ceiling
   SHALL derive the stricter task cap. Excess pending pages SHALL be removed

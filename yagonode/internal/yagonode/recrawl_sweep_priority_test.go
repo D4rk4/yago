@@ -2,6 +2,7 @@ package yagonode
 
 import (
 	"context"
+	"reflect"
 	"testing"
 	"time"
 
@@ -74,10 +75,6 @@ func sweepOneDueURL(
 	return orders[0]
 }
 
-// A recrawl of an automatic-discovery URL must be re-dispatched as automatic
-// discovery. The whole-run page budget is clamped to the per-host cap only for
-// that priority, so losing it turned a bounded web-discovery task into a run
-// carrying the operator default of DefaultMaxPagesPerRun pages.
 func TestRecrawlSweepPreservesAutomaticDiscoveryPriority(t *testing.T) {
 	frontier := openTestFrontier(t)
 	seedDueAutomaticDiscoveryURL(t, frontier, "https://seed.example/page", false)
@@ -89,28 +86,36 @@ func TestRecrawlSweepPreservesAutomaticDiscoveryPriority(t *testing.T) {
 	}
 }
 
-// The regression this reproduces: a seed profile persisted before seeded orders
-// carried an explicit whole-run cap has no MaxPagesPerRun, so a re-dispatch that
-// also drops the priority resolves the budget to the crawler's 50,000-page
-// fallback instead of the profile's 250-page host cap.
 func TestRecrawlSweepBoundsLegacySeedProfileWholeRunBudget(t *testing.T) {
 	frontier := openTestFrontier(t)
 	profile := seedDueAutomaticDiscoveryURL(t, frontier, "https://seed.example/page", true)
 
 	order := sweepOneDueURL(t, frontier)
 
-	budget := order.EffectiveMaxPagesPerRun(yagocrawlcontract.DefaultMaxPagesPerRun)
-	if budget != profile.MaxPagesPerHost {
+	if !order.Recrawl {
+		t.Fatal("due URL order is not marked for recrawl")
+	}
+	if budget := order.EffectiveMaxPagesPerRun(
+		yagocrawlcontract.DefaultMaxPagesPerRun,
+	); budget != 1 {
+		t.Fatalf("re-dispatched whole-run budget = %d, want 1", budget)
+	}
+	if !reflect.DeepEqual(order.Profile, profile) {
+		t.Fatalf("published profile changed: got %+v, want %+v", order.Profile, profile)
+	}
+	stored, priority, found, err := frontier.DispatchByHandle(t.Context(), profile.Handle)
+	if err != nil || !found || priority != yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery ||
+		!reflect.DeepEqual(stored, profile) {
 		t.Fatalf(
-			"re-dispatched whole-run budget = %d, want the %d-page host cap",
-			budget,
-			profile.MaxPagesPerHost,
+			"stored profile changed: profile=%+v priority=%q found=%v err=%v",
+			stored,
+			priority,
+			found,
+			err,
 		)
 	}
 }
 
-// A manual crawl keeps its ordinary whole-run semantics: an operator profile with
-// a host cap and no explicit whole-run cap must not inherit that cap on recrawl.
 func TestRecrawlSweepKeepsManualOrderPriority(t *testing.T) {
 	frontier := openTestFrontier(t)
 	profile := yagocrawlcontract.NewCrawlProfile(yagocrawlcontract.CrawlProfile{
@@ -144,7 +149,7 @@ func TestRecrawlSweepKeepsManualOrderPriority(t *testing.T) {
 	}
 	if budget := order.EffectiveMaxPagesPerRun(
 		yagocrawlcontract.DefaultMaxPagesPerRun,
-	); budget != yagocrawlcontract.DefaultMaxPagesPerRun {
-		t.Fatalf("manual whole-run budget = %d, want the operator default", budget)
+	); budget != 1 {
+		t.Fatalf("manual recrawl whole-run budget = %d, want 1", budget)
 	}
 }
