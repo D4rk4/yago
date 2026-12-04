@@ -8,6 +8,7 @@ import (
 
 type ResponseValidatorObservation struct {
 	SourceURL            string
+	Redirected           bool
 	NormalizedURL        string
 	CanonicalURL         string
 	ContentHash          string
@@ -29,7 +30,8 @@ func responseValidatorObservation(
 	batch yagocrawlcontract.IngestBatch,
 ) ResponseValidatorObservation {
 	return ResponseValidatorObservation{
-		SourceURL:            batch.SourceURL,
+		SourceURL:            recrawlScheduleURL(batch),
+		Redirected:           redirectObservationURL(batch) != "",
 		NormalizedURL:        batch.Document.NormalizedURL,
 		CanonicalURL:         batch.Document.CanonicalURL,
 		ContentHash:          batch.Document.ContentHash,

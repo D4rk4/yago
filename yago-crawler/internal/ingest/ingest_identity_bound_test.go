@@ -34,6 +34,11 @@ func TestPrepareIngestMessageNamesTheOverlongIdentity(t *testing.T) {
 			want:  "source URL",
 		},
 		{
+			name:  "redirect source URL",
+			batch: IngestBatch{RedirectSourceURL: overlong},
+			want:  "redirect source URL",
+		},
+		{
 			name: "canonical URL",
 			batch: IngestBatch{Document: yagocrawlcontract.DocumentIngest{
 				CanonicalURL: overlong,
@@ -73,7 +78,8 @@ func TestPrepareIngestMessageAcceptsIdentityAtTheLimit(t *testing.T) {
 		t.Fatalf("fixture length = %d", len(identity))
 	}
 	data, err := prepareIngestMessage(IngestBatch{
-		SourceURL: identity,
+		SourceURL:         identity,
+		RedirectSourceURL: identity,
 		Document: yagocrawlcontract.DocumentIngest{
 			CanonicalURL:  identity,
 			NormalizedURL: identity,
@@ -86,11 +92,12 @@ func TestPrepareIngestMessageAcceptsIdentityAtTheLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode prepared ingest: %v", err)
 	}
-	if decoded.SourceURL != identity ||
+	if decoded.SourceURL != identity || decoded.RedirectSourceURL != identity ||
 		decoded.Document.CanonicalURL != identity ||
 		decoded.Document.NormalizedURL != identity {
-		t.Fatalf("identity lengths = %d/%d/%d, want %d unchanged",
+		t.Fatalf("identity lengths = %d/%d/%d/%d, want %d unchanged",
 			len(decoded.SourceURL),
+			len(decoded.RedirectSourceURL),
 			len(decoded.Document.CanonicalURL),
 			len(decoded.Document.NormalizedURL),
 			len(identity))

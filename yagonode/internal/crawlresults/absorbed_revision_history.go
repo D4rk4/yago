@@ -66,7 +66,7 @@ func (h *URLObservationHistory) CompleteAbsorbed(
 	if err != nil {
 		return fmt.Errorf("complete URL observations: %w", err)
 	}
-	return h.completeObservationCandidates(ctx, candidates)
+	return h.completeObservationCandidates(ctx, observationCompletionCandidates(candidates))
 }
 
 func (h *URLObservationHistory) completeObservationEvidence(
@@ -86,7 +86,7 @@ func (h *URLObservationHistory) completeObservationEvidence(
 	if err != nil {
 		return fmt.Errorf("complete URL observations: %w", err)
 	}
-	return h.completeObservationCandidates(ctx, candidates)
+	return h.completeObservationCandidates(ctx, observationCompletionCandidates(candidates))
 }
 
 func (h *URLObservationHistory) completeObservationCandidates(

@@ -191,6 +191,42 @@ func TestConditionalRecrawlFollowsOnlyTheStoredDocumentItWasKeptFor(t *testing.T
 	}
 }
 
+func TestRedirectClearsBindingWithoutResponseValidators(t *testing.T) {
+	conditional, _ := boundConditionalRecrawl(t, scriptedDocumentDirectory{
+		err: errStoredDocumentUnreadable,
+	})
+	observation := validatedResponseValidatorObservation()
+	observation.Redirected = true
+	observation.ResponseValidators = nil
+
+	if err := conditional.RecordResponseValidators(t.Context(), observation); err != nil {
+		t.Fatalf("clear redirect source binding: %v", err)
+	}
+	binding, found, err := conditional.frontier.ValidatorBinding(t.Context(), conditionalPageURL)
+	if err != nil || found {
+		t.Fatalf(
+			"source binding = %+v, present = %v, error = %v, want no binding",
+			binding,
+			found,
+			err,
+		)
+	}
+}
+
+func TestRedirectReportsUnavailableScheduleWhenClearingBinding(t *testing.T) {
+	conditional, storage := boundConditionalRecrawl(t, scriptedDocumentDirectory{})
+	if err := storage.Close(); err != nil {
+		t.Fatalf("close recrawl storage: %v", err)
+	}
+	observation := validatedResponseValidatorObservation()
+	observation.Redirected = true
+	observation.ResponseValidators = nil
+
+	if err := conditional.RecordResponseValidators(t.Context(), observation); err == nil {
+		t.Fatal("clearing redirect source binding succeeded with an unavailable schedule")
+	}
+}
+
 func TestConditionalRecrawlReportsUnreadableStoredDocuments(t *testing.T) {
 	conditional, _ := boundConditionalRecrawl(
 		t, scriptedDocumentDirectory{err: errStoredDocumentUnreadable},

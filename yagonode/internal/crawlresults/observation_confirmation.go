@@ -52,9 +52,13 @@ func (h *URLObservationHistory) ConfirmObservation(
 	if err != nil {
 		return false, fmt.Errorf("confirm URL observation: %w", err)
 	}
-	if !found {
+	if !found || current.RequestedOnly {
 		return false, nil
 	}
+	return confirmTargetObservation(candidate, current)
+}
+
+func confirmTargetObservation(candidate, current urlObservationRecord) (bool, error) {
 	if current.ObservationID == "" || !utf8.ValidString(current.ObservationID) {
 		return false, fmt.Errorf("confirm URL observation: %w", errObservationEvidenceMalformed)
 	}

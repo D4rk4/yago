@@ -38,6 +38,16 @@ func (c conditionalRecrawl) RecordResponseValidators(
 	ctx context.Context,
 	observation crawlresults.ResponseValidatorObservation,
 ) error {
+	if observation.Redirected {
+		if err := c.frontier.BindHTTPValidators(
+			ctx,
+			observation.SourceURL,
+			recrawlfrontier.ValidatorBinding{},
+		); err != nil {
+			return fmt.Errorf("clear redirect source validators: %w", err)
+		}
+		return nil
+	}
 	if observation.ResponseValidators == nil {
 		return nil
 	}

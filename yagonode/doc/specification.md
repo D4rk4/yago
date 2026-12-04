@@ -1257,12 +1257,13 @@ it is not an assumed deployment dependency.
   crawl order for that URL is pending or leased. The URL SHALL become due again
   after its recrawl interval. Completion, terminal failure, cancellation, or
   queue clearing of the earlier order SHALL NOT block a later recrawl.
-* The node SHALL keep the valid `ETag` and `Last-Modified` validators of a full
-  fetch on the page's recrawl schedule only after it has stored that document,
-  together with the stored document's revision: content hash, extraction
-  generation, and fetch time. A later stored full fetch SHALL replace or clear
-  them. A refused or failed ingest SHALL leave them unchanged. A page without a
-  recrawl schedule SHALL keep none.
+* The node SHALL keep valid `ETag` and `Last-Modified` validators of an ordinary
+  full fetch only after it stores the document. The recrawl schedule SHALL keep
+  the validators and the document revision: content hash, extraction generation,
+  and fetch time. A later stored full fetch SHALL replace or clear them. A refused
+  or failed ingest SHALL leave them unchanged. A page without a recrawl schedule
+  SHALL keep none. A redirected fetch SHALL clear the validator binding of its
+  redirect source. A failed validator write MAY leave the earlier binding.
 * A due recrawl order SHALL carry a conditional fetch only while the stored
   document is present, has the current extraction generation, and has the kept
   revision. Every other due order, including one whose lookup fails, SHALL be

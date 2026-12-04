@@ -13,6 +13,7 @@ import (
 
 type Envelope struct {
 	SourceURL          string
+	RedirectSourceURL  string
 	Provenance         []byte
 	ProfileHandle      string
 	ObservationID      string
@@ -55,6 +56,7 @@ func (e *batchEmitter) Emit(
 ) error {
 	batch := IngestBatch{
 		SourceURL:          envelope.SourceURL,
+		RedirectSourceURL:  envelope.RedirectSourceURL,
 		Provenance:         envelope.Provenance,
 		ProfileHandle:      envelope.ProfileHandle,
 		ObservationID:      ingestObservationID(envelope.ObservationID),

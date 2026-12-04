@@ -60,7 +60,9 @@ func compareObservationEvidence(candidate, current urlObservationRecord) error {
 }
 
 func validObservationBatchText(batch yagocrawlcontract.IngestBatch) bool {
-	if !validObservationStrings(batch.SourceURL, batch.ProfileHandle, batch.ObservationID) ||
+	if !validObservationStrings(
+		batch.SourceURL, batch.RedirectSourceURL, batch.ProfileHandle, batch.ObservationID,
+	) ||
 		!validObservationDocumentText(batch.Document) {
 		return false
 	}

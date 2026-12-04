@@ -63,6 +63,8 @@ func (c *IngestConsumer) beginObservations(
 			c.acknowledgeOrderedObservation(ctx, delivery, observationDuplicate)
 		case observationSuperseded:
 			c.acknowledgeOrderedObservation(ctx, delivery, observationSuperseded)
+		case observationScheduleOnly:
+			c.acknowledgeRedirectSchedule(ctx, delivery)
 		}
 	}
 

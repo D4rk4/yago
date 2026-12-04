@@ -80,6 +80,27 @@ func TestUnchangedRecrawlIsCountedOncePerPage(t *testing.T) {
 	}
 }
 
+func TestUnchangedRedirectRecrawlKeepsRequestedSchedule(t *testing.T) {
+	const source = "https://example.test/requested"
+	const target = "https://example.org/harbor"
+	node, observer := openObservedRecrawlNode(t)
+	path := recrawlPath{urls: []string{target}}
+	first := path.pages("Harbor ledger", "alpha soundings", recrawlFetch(0))[0]
+	first.RedirectSourceURL = source
+	first.ProfileHandle = "profile"
+	node.requireSettled(t, "ack", true, first)
+	before := node.indexDelivery()
+	next := path.pages("Harbor ledger", "alpha soundings", recrawlFetch(1))[0]
+	next.RedirectSourceURL = source
+	next.ProfileHandle = first.ProfileHandle
+	node.requireSettled(t, "ack", true, next)
+	node.requireIndexDelivery(t, before, false)
+	if observer.unchanged != 1 || node.recorder.url != source ||
+		node.recorder.handle != first.ProfileHandle || !node.recorder.fetched.Equal(recrawlFetch(1)) {
+		t.Fatalf("unchanged=%d recorder=%+v", observer.unchanged, node.recorder)
+	}
+}
+
 func TestChangedRecrawlDeliversTheIndexAndTheNextUnchangedRecrawlDoesNot(t *testing.T) {
 	for _, path := range recrawlPaths {
 		t.Run(path.name, func(t *testing.T) {

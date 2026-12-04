@@ -498,6 +498,10 @@ func (p *Pipeline) indexAndEmit(
 	}
 	artifacts.Document.ContentType = fetched.ContentType
 	artifacts.Document.FetchedAt = time.Now().UTC()
+	redirectSourceURL := ""
+	if job.URL != page.URL {
+		redirectSourceURL = job.URL
+	}
 	if err := p.emitter.Emit(
 		ctx,
 		artifacts.Document,
@@ -505,6 +509,7 @@ func (p *Pipeline) indexAndEmit(
 		artifacts.Metadata,
 		ingest.Envelope{
 			SourceURL:          page.URL,
+			RedirectSourceURL:  redirectSourceURL,
 			Provenance:         job.Provenance,
 			ProfileHandle:      job.ProfileHandle,
 			ObservationID:      job.ObservationID,

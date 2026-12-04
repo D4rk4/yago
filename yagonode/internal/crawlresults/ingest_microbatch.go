@@ -32,12 +32,16 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 
 	admitted := make([]IngestDelivery, 0, len(group))
 	for _, delivery := range group {
-		if c.passesGates(ctx, delivery) {
+		if c.passesGates(ctx, delivery) && c.admitRedirectSource(ctx, delivery) {
 			admitted = append(admitted, delivery)
 		}
 	}
 	admitted = c.prepareIngestEvidence(ctx, admitted)
 	admitted = c.absorbNotModifiedDeliveries(ctx, admitted)
+	if containsRedirectObservation(admitted) {
+		c.absorbRedirectGroup(ctx, admitted)
+		return
+	}
 	admitted = coalesceIngestDeliveries(admitted)
 	regular := make([]IngestDelivery, 0, len(admitted))
 	removals := make([]IngestDelivery, 0, len(admitted))
@@ -281,7 +285,7 @@ func (c *IngestConsumer) recordFetchGroup(ctx context.Context, group []IngestDel
 			batch.Document.FetchedAt.IsZero() {
 			continue
 		}
-		urls = append(urls, batch.SourceURL)
+		urls = append(urls, recrawlScheduleURL(batch))
 		handles = append(handles, batch.ProfileHandle)
 		fetched = append(fetched, batch.Document.FetchedAt)
 		modified = append(modified, batch.SourceModifiedAt)

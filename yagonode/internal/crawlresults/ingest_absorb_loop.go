@@ -44,11 +44,15 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 		return
 	}
 	defer release()
+	c.absorbAuthorized(ctx, delivery)
+}
+
+func (c *IngestConsumer) absorbAuthorized(ctx context.Context, delivery IngestDelivery) {
 	if delivery.Batch.Removed {
 		c.absorbRemoval(ctx, delivery)
 		return
 	}
-	if !c.passesGates(ctx, delivery) {
+	if !c.passesGates(ctx, delivery) || !c.admitRedirectSource(ctx, delivery) {
 		return
 	}
 	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
@@ -97,7 +101,7 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 // is acked. A purge failure redelivers so the tombstone is retried; a malformed
 // source URL is a poison batch and is dropped.
 func (c *IngestConsumer) absorbRemoval(ctx context.Context, delivery IngestDelivery) {
-	if !c.passesGates(ctx, delivery) {
+	if !c.passesGates(ctx, delivery) || !c.admitRedirectSource(ctx, delivery) {
 		return
 	}
 	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
@@ -387,13 +391,14 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 		batch.Document.FetchedAt.IsZero() {
 		return
 	}
+	url := recrawlScheduleURL(batch)
 	var err error
 	if recorder, ok := c.recorder.(profileFetchRecorder); ok &&
 		delivery.CrawlProfile != nil &&
 		delivery.CrawlProfile.Handle == batch.ProfileHandle {
 		err = recorder.RecordProfileFetch(
 			ctx,
-			batch.SourceURL,
+			url,
 			*delivery.CrawlProfile,
 			batch.Document.FetchedAt,
 			batch.SourceModifiedAt,
@@ -401,7 +406,7 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 	} else if recorder, ok := c.recorder.(sourceModifiedFetchRecorder); ok {
 		err = recorder.RecordFetchWithSourceModified(
 			ctx,
-			batch.SourceURL,
+			url,
 			batch.ProfileHandle,
 			batch.Document.FetchedAt,
 			batch.SourceModifiedAt,
@@ -409,7 +414,7 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 	} else {
 		err = c.recorder.RecordFetch(
 			ctx,
-			batch.SourceURL,
+			url,
 			batch.ProfileHandle,
 			batch.Document.FetchedAt,
 		)

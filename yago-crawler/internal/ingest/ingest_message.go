@@ -203,6 +203,7 @@ func validateIngestIdentity(batch IngestBatch) error {
 		value string
 	}{
 		{"source URL", batch.SourceURL},
+		{"redirect source URL", batch.RedirectSourceURL},
 		{"canonical URL", batch.Document.CanonicalURL},
 		{"normalized URL", batch.Document.NormalizedURL},
 	}

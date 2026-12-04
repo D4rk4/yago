@@ -150,7 +150,15 @@ A newer successful observation can replace that legacy record.
 Observation times do not guarantee global ordering across crawler clocks or a restart with a backward clock adjustment.
 Document ingest includes the fetched URL and any resolved
 `rel=canonical` URL found in the page, plus page-provided description
-metadata and bounded image URL/alt metadata when available. Links marked
+metadata and bounded image URL/alt metadata when available.
+When a request redirects, ingest also includes the requested URL.
+The node schedules that requested URL.
+A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.
+If that validator write fails, the requested URL keeps its earlier validators.
+The redirected batch does not create or remove a target schedule.
+An older crawler omits the requested URL, so the node schedules the fetched URL.
+An older node ignores the requested URL and schedules the fetched URL.
+Links marked
 `rel=nofollow` are not submitted for frontier expansion or local outlink
 evidence unless the crawl profile opts in.
 A successful unchanged recrawl is still acknowledged and recorded for scheduling.

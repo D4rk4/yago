@@ -10,8 +10,11 @@ import (
 )
 
 type observationCandidate struct {
-	sourceURL string
-	record    urlObservationRecord
+	sourceURL         string
+	redirectSourceURL string
+	record            urlObservationRecord
+	targetOnly        bool
+	requestedOnly     bool
 }
 
 type observationIdentity struct {
@@ -43,20 +46,26 @@ func prepareObservationCandidates(
 		if err != nil {
 			return nil, err
 		}
-		identity := observationIdentity{
-			sourceURL: batch.SourceURL, seconds: record.ObservedAt.Unix(),
-			nanoseconds: record.ObservedAt.Nanosecond(), observationID: record.ObservationID,
+		urls := []string{batch.SourceURL}
+		if source := redirectObservationURL(batch); source != "" {
+			urls = append(urls, source)
 		}
-		if previous, found := identities[identity]; found {
-			if err := compareObservationEvidence(record, previous); err != nil {
-				return nil, err
+		for _, url := range urls {
+			identity := observationIdentity{
+				sourceURL: url, seconds: record.ObservedAt.Unix(),
+				nanoseconds: record.ObservedAt.Nanosecond(), observationID: record.ObservationID,
 			}
+			if previous, found := identities[identity]; found {
+				if err := compareObservationEvidence(record, previous); err != nil {
+					return nil, err
+				}
+			}
+			identities[identity] = record
 		}
-		identities[identity] = record
-		candidates = append(
-			candidates,
-			observationCandidate{sourceURL: batch.SourceURL, record: record},
-		)
+		candidates = append(candidates, observationCandidate{
+			sourceURL: batch.SourceURL, redirectSourceURL: redirectObservationURL(batch),
+			record: record,
+		})
 	}
 	return candidates, nil
 }
@@ -71,7 +80,8 @@ func observationCandidatesWithRevisions(
 		if err != nil {
 			return nil, err
 		}
-		candidates[index] = observationCandidate{sourceURL: candidate.sourceURL, record: record}
+		candidate.record = record
+		candidates[index] = candidate
 	}
 	return candidates, nil
 }
@@ -132,24 +142,15 @@ func (h *URLObservationHistory) observationWrites(
 				return nil, fmt.Errorf("read URL observation %q: %w", candidate.sourceURL, err)
 			}
 		}
-		if found {
-			comparison := compareObservations(candidate.record, current)
-			if comparison < 0 {
-				return nil, fmt.Errorf(
-					"URL observation %q is no longer current",
-					candidate.sourceURL,
-				)
-			}
-			if comparison == 0 {
-				if err := compareObservationEvidence(candidate.record, current); err != nil {
-					return nil, err
-				}
-				latest[candidate.sourceURL] = current
-				continue
-			}
+		next, changed, err := mergeObservationCandidate(candidate, current, found)
+		if err != nil {
+			return nil, err
 		}
-		latest[candidate.sourceURL] = candidate.record
-		writes = append(writes, candidate)
+		latest[candidate.sourceURL] = next
+		if changed {
+			candidate.record = next
+			writes = append(writes, candidate)
+		}
 	}
 	return writes, nil
 }

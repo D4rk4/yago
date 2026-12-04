@@ -19,4 +19,5 @@ type IngestBatch struct {
 	Metadata           []yagomodel.URIMetadataRow
 	ResponseValidators *HTTPValidators         `json:",omitempty"`
 	NotModified        *NotModifiedObservation `json:",omitempty"`
+	RedirectSourceURL  string                  `json:",omitempty"`
 }

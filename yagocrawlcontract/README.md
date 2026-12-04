@@ -40,9 +40,18 @@ The marker is omitted from unmarked orders.
 
 `IngestBatch` carries references back to the node for one fetched page: document
 content metadata, bounded image metadata, RWI postings, URL metadata, and the
-attribution data needed by the node. A fetched page also carries the sitemap
-source-modification hint that entered its persistent frontier so the node can
-update the durable recrawl schedule without re-parsing the original seed. Live
+attribution data needed by the node. `SourceURL` names the fetched page.
+`RedirectSourceURL` names the requested URL when it differs from the fetched page.
+The node applies the same URL identity limit to `RedirectSourceURL` and `SourceURL`.
+The field is omitted when the URLs match.
+The node schedules the requested URL.
+A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.
+If that validator write fails, the requested URL keeps its earlier validators.
+The redirected batch does not create or remove a target schedule.
+An older crawler omits the field, so the node schedules the fetched URL.
+An older node ignores the field and schedules the fetched URL.
+A fetched page also carries the sitemap source-modification hint that entered its
+persistent frontier. The node uses it to update the durable recrawl schedule. Live
 pages and removal tombstones carry an observation ID and UTC observation time.
 Each successful claim for a new fetch receives a new identity, including a claim after checkpoint recovery.
 Transport retries of one encoded batch retain the same identity and payload.
@@ -197,11 +206,13 @@ immediate loop.
 
 ## Conditional recrawl
 
-Status: implemented. The node keeps the origin validators of each stored page
-and sends them on the page's next due recrawl. The crawler asks the origin
-whether the page changed and reports a "not modified" answer instead of
-fetching the page again. The node confirms that answer only after it has
-committed its record of it.
+Status: implemented. The node can keep origin validators for a stored page.
+It can send them on the page's next due recrawl.
+A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.
+If that validator write fails, the requested URL keeps its earlier validators.
+The crawler asks the origin whether the page changed.
+It reports a "not modified" answer instead of fetching the page again.
+The node confirms that answer only after it has committed its record of it.
 
 A crawl request may carry `ConditionalFetch`. It holds the HTTP validators of
 the stored document (`Validators`) and that document's revision (`Revision`)
@@ -255,10 +266,11 @@ whatever else the acknowledgement says. It discards the validators and fetches
 the page again unconditionally within the same lease.
 
 The node keeps the validators of a full fetch only after it has stored that
-document, and only when they follow the rules above. It sends them on the
-page's next due recrawl only while the stored document is still present, still
-has the current extraction generation, and still has the revision the
-validators were kept for. Otherwise the recrawl is unconditional.
+document, and only when they follow the rules above.
+A redirect source does not keep the target's validators.
+For other pages, the node sends the validators only while the stored document
+is present, has the current extraction generation, and has the retained revision.
+Otherwise the recrawl is unconditional.
 
 The node answers a not-modified observation as follows:
 

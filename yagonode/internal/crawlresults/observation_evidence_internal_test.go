@@ -148,6 +148,7 @@ func observationBatchShapes() []observationContractShape {
 				"Metadata:[]yagomodel.URIMetadataRow:",
 				"ResponseValidators:*yagocrawlcontract.HTTPValidators:,omitempty",
 				"NotModified:*yagocrawlcontract.NotModifiedObservation:,omitempty",
+				"RedirectSourceURL:string:,omitempty",
 			},
 		},
 		{
@@ -359,6 +360,10 @@ func TestObservationEvidenceAcceptsEqualPayloadAndRejectsChanges(t *testing.T) {
 		{"provenance", func(b *yagocrawlcontract.IngestBatch) { b.Provenance[0]++ }},
 		{"profile", func(b *yagocrawlcontract.IngestBatch) { b.ProfileHandle += "-other" }},
 		{
+			"redirect source URL",
+			func(b *yagocrawlcontract.IngestBatch) { b.RedirectSourceURL = "https://example.org/source" },
+		},
+		{
 			"source time",
 			func(b *yagocrawlcontract.IngestBatch) { b.SourceModifiedAt = b.SourceModifiedAt.Add(time.Nanosecond) },
 		},
@@ -501,6 +506,10 @@ func TestObservationEvidenceRejectsInvalidInputBeforeMutation(t *testing.T) {
 		edit func(*yagocrawlcontract.IngestBatch)
 	}{
 		{"source URL", func(b *yagocrawlcontract.IngestBatch) { b.SourceURL += invalid }},
+		{
+			"redirect source URL",
+			func(b *yagocrawlcontract.IngestBatch) { b.RedirectSourceURL = invalid },
+		},
 		{"identity", func(b *yagocrawlcontract.IngestBatch) { b.ObservationID += invalid }},
 		{"profile", func(b *yagocrawlcontract.IngestBatch) { b.ProfileHandle += invalid }},
 		{"document", func(b *yagocrawlcontract.IngestBatch) { b.Document.Title += invalid }},

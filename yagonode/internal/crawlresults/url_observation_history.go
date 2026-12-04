@@ -20,6 +20,7 @@ const (
 	observationApply observationDisposition = iota
 	observationDuplicate
 	observationSuperseded
+	observationScheduleOnly
 )
 
 type urlObservationRecord struct {
@@ -28,6 +29,9 @@ type urlObservationRecord struct {
 	AbsorbedRevision   *yagocrawlcontract.DocumentRevision `json:",omitempty"`
 	FingerprintVersion int                                 `json:",omitempty"`
 	Fingerprint        string                              `json:",omitempty"`
+	Requested          *urlObservationRecord               `json:",omitempty"`
+	TargetOnly         bool                                `json:",omitempty"`
+	RequestedOnly      bool                                `json:",omitempty"`
 }
 
 type urlObservationCodec = vault.JSONCodec[urlObservationRecord]
@@ -68,25 +72,34 @@ func (h *URLObservationHistory) Begin(
 	}
 	dispositions := make([]observationDisposition, len(candidates))
 	for index, candidate := range candidates {
-		current, found, err := h.readObservation(ctx, candidate.sourceURL)
+		disposition, err := h.candidateDisposition(ctx, candidate)
 		if err != nil {
 			return nil, fmt.Errorf("begin URL observations: %w", err)
 		}
-		if !found {
-			continue
-		}
-		switch compareObservations(candidate.record, current) {
-		case -1:
-			dispositions[index] = observationSuperseded
-		case 0:
-			if err := compareObservationEvidence(candidate.record, current); err != nil {
-				return nil, fmt.Errorf("begin URL observations: %w", err)
-			}
-			dispositions[index] = observationDuplicate
-		}
+		dispositions[index] = disposition
 	}
 
 	return dispositions, nil
+}
+
+func observationRecordDisposition(
+	record, current urlObservationRecord,
+	found bool,
+) (observationDisposition, error) {
+	if !found {
+		return observationApply, nil
+	}
+	switch compareObservations(record, current) {
+	case -1:
+		return observationSuperseded, nil
+	case 0:
+		if err := compareObservationEvidence(record, current); err != nil {
+			return observationApply, err
+		}
+		return observationDuplicate, nil
+	default:
+		return observationApply, nil
+	}
 }
 
 func (h *URLObservationHistory) Complete(
