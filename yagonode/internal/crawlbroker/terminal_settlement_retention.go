@@ -134,6 +134,7 @@ func (q *DurableOrderQueue) requeueTerminalLeaseTx(
 		tx,
 		lease.OrderData,
 		persistedOrderPriority(lease.OrderData, lease.Priority),
+		persistedRecrawl(lease.OrderData),
 	)
 	if err != nil {
 		return false, err

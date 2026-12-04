@@ -188,38 +188,12 @@ func (q *DurableOrderQueue) automaticDiscoveryPendingSequenceTx(
 	tx *vault.Txn,
 	key string,
 ) (uint64, bool, error) {
-	var sequence uint64
-	found := false
-	if err := q.automaticOrderIndex.Scan(tx, nil, func(
-		orderSequence vault.Key,
-		_ []byte,
-	) (bool, error) {
-		data, pending, err := q.orders.Get(tx, orderSequence)
-		if err != nil {
-			return false, fmt.Errorf("read untracked crawl discovery: %w", err)
-		}
-		if !pending {
-			return true, nil
-		}
-		matches, err := crawlOrderRequestsURL(data, key)
-		if err != nil {
-			return false, err
-		}
-		if !matches {
-			return true, nil
-		}
-		sequence, err = (sequenceCodec{}).Decode(orderSequence)
-		if err != nil {
-			return false, fmt.Errorf("decode untracked crawl discovery sequence: %w", err)
-		}
-		found = true
-
-		return false, nil
-	}); err != nil {
-		return 0, false, fmt.Errorf("scan untracked crawl discovery: %w", err)
+	sequence, found, err := q.automaticDiscoverySequenceInIndexTx(tx, key, q.automaticOrderIndex)
+	if err != nil || found {
+		return sequence, found, err
 	}
 
-	return sequence, found, nil
+	return q.automaticDiscoverySequenceInIndexTx(tx, key, q.recrawlOrderIndex)
 }
 
 func (q *DurableOrderQueue) migratePendingAutomaticDiscoveryTx(

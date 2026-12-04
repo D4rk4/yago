@@ -88,6 +88,7 @@ func (q *DurableOrderQueue) requeueLeaseTx(
 		tx,
 		record.OrderData,
 		persistedOrderPriority(record.OrderData, record.Priority),
+		persistedRecrawl(record.OrderData),
 	)
 	if err != nil {
 		return leaseRecord{}, false, err

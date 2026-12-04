@@ -191,8 +191,26 @@ func TestPriorityReconciliationSurfacesIndexMutationErrors(t *testing.T) {
 	})
 }
 
+func TestRecrawlPrioritySelectionRefusesIndexScanFailure(t *testing.T) {
+	fixture := scriptedQueue(t)
+	publishOrders(t, fixture.queue, recrawlOrder("pending", false))
+	failure := errors.New("scan failed")
+	fixture.engine.scanErrors[recrawlOrderIndexBucket] = failure
+	if _, _, found, err := fixture.queue.leasePopForSession(
+		t.Context(), "worker", testWorkerSessionID,
+	); !errors.Is(err, failure) || found {
+		t.Fatalf("lease with failed recrawl scan = %t, %v", found, err)
+	}
+	delete(fixture.engine.scanErrors, recrawlOrderIndexBucket)
+	if got := leaseOrderName(t, fixture.queue); got != "pending" {
+		t.Fatalf("lease after scan recovery = %q", got)
+	}
+}
+
 func TestPrioritySelectionSurfacesStaleIndexDeletionErrors(t *testing.T) {
-	for _, bucket := range []vault.Name{normalOrderIndexBucket, automaticOrderIndexBucket} {
+	for _, bucket := range []vault.Name{
+		normalOrderIndexBucket, automaticOrderIndexBucket, recrawlOrderIndexBucket,
+	} {
 		t.Run(string(bucket), func(t *testing.T) {
 			fixture := scriptedQueue(t)
 			fixture.engine.buckets[bucket][string(orderKey(0))] = priorityIndexMarker

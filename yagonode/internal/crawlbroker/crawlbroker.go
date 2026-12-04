@@ -35,14 +35,15 @@ type Config struct {
 }
 
 type CrawlBroker struct {
-	Orders      *DurableOrderQueue
-	Ingest      *IngestReceiver
-	Control     *ControlRegistry
-	urlDenylist *crawlURLDenylistDelivery
-	server      *grpc.Server
-	listener    net.Listener
-	sweep       *time.Ticker
-	cancel      context.CancelFunc
+	Orders         *DurableOrderQueue
+	Ingest         *IngestReceiver
+	Control        *ControlRegistry
+	urlDenylist    *crawlURLDenylistDelivery
+	server         *grpc.Server
+	listener       net.Listener
+	sweep          *time.Ticker
+	cancel         context.CancelFunc
+	relocationDone <-chan struct{}
 }
 
 var (
@@ -126,16 +127,18 @@ func Open(cfg Config, storage *vault.Vault, progress ProgressSink) (*CrawlBroker
 
 	sweep := time.NewTicker(leaseSweepInterval(leaseTTL))
 	go sweepLeases(ctx, queue, sweep.C)
+	relocationDone := queue.startRecrawlRelocation(ctx)
 
 	return &CrawlBroker{
-		Orders:      queue,
-		Ingest:      ingest,
-		Control:     exchange.control,
-		urlDenylist: exchange.urlDenylist,
-		server:      server,
-		listener:    listener,
-		sweep:       sweep,
-		cancel:      cancel,
+		Orders:         queue,
+		Ingest:         ingest,
+		Control:        exchange.control,
+		urlDenylist:    exchange.urlDenylist,
+		server:         server,
+		listener:       listener,
+		sweep:          sweep,
+		cancel:         cancel,
+		relocationDone: relocationDone,
 	}, nil
 }
 
@@ -169,6 +172,9 @@ func (b *CrawlBroker) Close() {
 	}
 	if b.server != nil {
 		b.server.Stop()
+	}
+	if b.relocationDone != nil {
+		<-b.relocationDone
 	}
 }
 

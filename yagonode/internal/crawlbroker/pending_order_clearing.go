@@ -187,6 +187,9 @@ func (q *DurableOrderQueue) deletePendingOrderTx(
 	if _, err := q.automaticOrderIndex.Delete(tx, sequenceKey); err != nil {
 		return fmt.Errorf("delete automatic crawl order index: %w", err)
 	}
+	if _, err := q.recrawlOrderIndex.Delete(tx, sequenceKey); err != nil {
+		return fmt.Errorf("delete recrawl order index: %w", err)
+	}
 
 	return nil
 }

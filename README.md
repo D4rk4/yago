@@ -121,7 +121,8 @@ together, so upgrade a node and its crawlers to the same release.
   host concurrency, crawl delay, fetch timings, browser use, and shutdown
   grace. A change that cannot apply in place restarts the crawler gracefully.
 - The node keeps the crawl queue, leases, and run state in one transactional
-  store, `${YAGO_DATA_DIR}/crawlbroker.db`.
+  store, `${YAGO_DATA_DIR}/crawlbroker.db`. The node leases recrawl lane orders
+  first. The sweeper limits new claims to the space in a 256-order recrawl lane.
 - Each new fetch receives a new observation identity. Transport retries retain
   the same payload. The node refuses conflicting payloads for one identity.
 - For crawl ingest and inbound DHT transfers, background readers warm RWI posting

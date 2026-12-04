@@ -16,6 +16,7 @@ const (
 	orderBucket                vault.Name = "crawlorders"
 	normalOrderIndexBucket     vault.Name = "crawlordersnormal"
 	automaticOrderIndexBucket  vault.Name = "crawlordersautomatic"
+	recrawlOrderIndexBucket    vault.Name = "crawlordersrecrawl"
 	seqBucket                  vault.Name = "crawlorderseq"
 	idempotencyBucket          vault.Name = "crawlorderkeys"
 	activeDiscoveryKeyBucket   vault.Name = "crawldiscoveryactive"
@@ -68,6 +69,8 @@ type DurableOrderQueue struct {
 	orders                   *vault.Collection[[]byte]
 	normalOrderIndex         *vault.Collection[[]byte]
 	automaticOrderIndex      *vault.Collection[[]byte]
+	recrawlOrderIndex        *vault.Collection[[]byte]
+	recrawlRelocation        *vault.Collection[uint64]
 	seq                      *vault.Collection[uint64]
 	keys                     *vault.Collection[uint64]
 	activeDiscoveryKeys      *vault.Collection[uint64]
@@ -107,6 +110,8 @@ func newDurableOrderQueue(
 		orders:                   collections.orders,
 		normalOrderIndex:         collections.normalOrderIndex,
 		automaticOrderIndex:      collections.automaticOrderIndex,
+		recrawlOrderIndex:        collections.recrawlOrderIndex,
+		recrawlRelocation:        collections.recrawlRelocation,
 		seq:                      collections.sequence,
 		keys:                     collections.idempotencyKeys,
 		activeDiscoveryKeys:      collections.activeDiscoveryKeys,
@@ -174,7 +179,7 @@ func (q *DurableOrderQueue) PublishOnce(
 		return q.publishAutomaticDiscovery(ctx, key, data)
 	}
 
-	return q.publishEncodedOrder(ctx, key, data, order.Priority)
+	return q.publishEncodedOrder(ctx, key, data, order.Priority, order.Recrawl)
 }
 
 func (q *DurableOrderQueue) publishEncodedOrder(
@@ -182,6 +187,7 @@ func (q *DurableOrderQueue) publishEncodedOrder(
 	key string,
 	data []byte,
 	priority yagocrawlcontract.CrawlOrderPriority,
+	recrawl bool,
 ) (bool, error) {
 	duplicate, err := q.admitOrderGrowth(ctx, key)
 	if err != nil {
@@ -204,7 +210,7 @@ func (q *DurableOrderQueue) publishEncodedOrder(
 				return nil
 			}
 		}
-		seq, err := q.enqueueTx(tx, data, priority)
+		seq, err := q.enqueueTx(tx, data, priority, recrawl)
 		if err != nil {
 			return err
 		}
@@ -229,6 +235,7 @@ func (q *DurableOrderQueue) enqueueTx(
 	tx *vault.Txn,
 	data []byte,
 	priority yagocrawlcontract.CrawlOrderPriority,
+	recrawl bool,
 ) (uint64, error) {
 	next, _, err := q.seq.Get(tx, seqKey)
 	if err != nil {
@@ -238,7 +245,7 @@ func (q *DurableOrderQueue) enqueueTx(
 	if err := q.orders.Put(tx, key, data); err != nil {
 		return 0, fmt.Errorf("store crawl order: %w", err)
 	}
-	if err := q.priorityIndex(priority).Put(tx, key, priorityIndexMarker); err != nil {
+	if err := q.priorityIndex(priority, recrawl).Put(tx, key, priorityIndexMarker); err != nil {
 		return 0, fmt.Errorf("store crawl order priority: %w", err)
 	}
 	if err := q.seq.Put(tx, seqKey, next+1); err != nil {

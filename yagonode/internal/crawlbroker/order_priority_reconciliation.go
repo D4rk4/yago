@@ -109,16 +109,19 @@ func (q *DurableOrderQueue) indexPendingOrders(
 			return true, nil
 		}
 		priority := persistedOrderPriority(data, yagocrawlcontract.CrawlOrderPriorityNormal)
-		target := q.priorityIndex(priority)
-		other := q.normalOrderIndex
-		if priority == yagocrawlcontract.CrawlOrderPriorityNormal {
-			other = q.automaticOrderIndex
-		}
+		target := q.priorityIndex(priority, persistedRecrawl(data))
 		if err := target.Put(tx, key, priorityIndexMarker); err != nil {
 			return false, fmt.Errorf("index crawl order priority: %w", err)
 		}
-		if _, err := other.Delete(tx, key); err != nil {
-			return false, fmt.Errorf("remove obsolete crawl order priority: %w", err)
+		for _, index := range []*vault.Collection[[]byte]{
+			q.normalOrderIndex, q.automaticOrderIndex, q.recrawlOrderIndex,
+		} {
+			if index == target {
+				continue
+			}
+			if _, err := index.Delete(tx, key); err != nil {
+				return false, fmt.Errorf("remove obsolete crawl order priority: %w", err)
+			}
 		}
 
 		return true, nil

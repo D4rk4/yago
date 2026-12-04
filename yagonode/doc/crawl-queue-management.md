@@ -28,6 +28,28 @@ The crawl monitor shows these types of work:
 
 An order can be leased before its run appears in the monitor.
 
+The node leases normal and automatic orders only when the recrawl lane is empty.
+Recrawl leases do not change the automatic-order burst counter.
+When the recrawl lane is empty, the usual FIFO and automatic-order rules apply.
+A recrawl fetches one due page, while a legacy order can occupy a crawler slot for a full crawl run.
+Recrawl priority lets due pages use slots before the legacy backlog occupies them.
+Before each sweep, the node checks the pending recrawl lane depth.
+The sweep claims no more than the available space below 256 pending orders.
+The limit bounds new sweep claims, not the total of older recrawls.
+When the lane is full, remaining pages keep their existing due times.
+A background pass moves existing recrawl entries without changing order records.
+The pass retries failed pages, resumes after a restart, and does not repeat after completion.
+Existing recrawls can temporarily exceed the sweep limit during the pass.
+
+An older node does not lease orders in the recrawl lane.
+Those orders stay pending during a rollback unless an operator clears the queue.
+A newer node leases them again after a roll-forward.
+Orders accepted by the older node remain in its normal or automatic lane.
+After roll-forward, those orders remain leaseable but do not regain recrawl priority.
+If the older node clears pending orders, it leaves stale recrawl lane entries.
+A connected crawler removes those entries as it requests work.
+Until then, stale entries can reduce the capacity available to the sweeper.
+
 ## Clear pending orders
 
 Select **Clear pending orders** next to the order queue status.

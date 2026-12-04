@@ -364,6 +364,7 @@ func seedPendingAutomaticOrderForLeaseClearTx(
 			tx,
 			data,
 			yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery,
+			false,
 		)
 		if err != nil {
 			return 0, automaticDiscoveryFixtureError(err)
@@ -723,6 +724,7 @@ func TestClearPendingOrdersPreservesManualIdempotencyAndRemovesLegacyAutoKey(t *
 			tx,
 			data,
 			yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery,
+			false,
 		)
 		if err != nil {
 			return err

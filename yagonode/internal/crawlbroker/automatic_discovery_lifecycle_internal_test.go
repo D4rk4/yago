@@ -296,7 +296,7 @@ func seedAutomaticDiscoveryOrderWithoutActive(
 		t.Fatalf("persist admission intent: %v", err)
 	}
 	if err := queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
-		_, err := queue.enqueueTx(tx, data, order.Priority)
+		_, err := queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 
 		return err
 	}); err != nil {
@@ -660,6 +660,7 @@ func TestDiscardedAutomaticDiscoveryDuplicateWakesNextOrder(t *testing.T) {
 			tx,
 			data,
 			yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery,
+			false,
 		)
 		if err != nil {
 			return err
@@ -715,6 +716,7 @@ func TestAutomaticDiscoveryPartialClaimOrRequeueDoesNotDeliverTwice(t *testing.T
 			tx,
 			data,
 			yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery,
+			false,
 		)
 		if err != nil {
 			return err
@@ -752,7 +754,7 @@ func requireLegacyAutomaticDiscoveryMigration(t *testing.T, name string, lease b
 		t.Fatalf("marshal legacy order: %v", err)
 	}
 	if err := queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
-		sequence, err := queue.enqueueTx(tx, data, order.Priority)
+		sequence, err := queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 		if err != nil {
 			return err
 		}

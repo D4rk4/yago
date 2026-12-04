@@ -109,7 +109,7 @@ func seedTrackedAutomaticDiscovery(
 	var sequence uint64
 	if err := queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
 		var enqueueErr error
-		sequence, enqueueErr = queue.enqueueTx(tx, data, order.Priority)
+		sequence, enqueueErr = queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 		if enqueueErr != nil {
 			return enqueueErr
 		}
@@ -905,7 +905,7 @@ func TestAutomaticDiscoveryLegacyPendingMigrationFailuresPropagate(t *testing.T)
 			order := automaticDiscoveryOrder(target)
 			data := automaticDiscoveryData(t, target)
 			if err := fixture.queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
-				sequence, err := fixture.queue.enqueueTx(tx, data, order.Priority)
+				sequence, err := fixture.queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 				if err != nil {
 					return err
 				}
@@ -982,6 +982,7 @@ func TestAutomaticDiscoveryUntrackedMigrationFailuresPropagate(t *testing.T) {
 					tx,
 					automaticDiscoveryData(t, target),
 					order.Priority,
+					order.Recrawl,
 				)
 
 				return err

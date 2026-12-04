@@ -200,6 +200,7 @@ func (r *crawlRuntime) recrawlSweeper() recrawlSweeper {
 		publisher: r.dispatchQueueOver(
 			outstandingRecrawlOrderQueue{orders: r.broker.Orders},
 		),
+		backlog:                r.broker.Orders,
 		initiator:              r.initiator,
 		mint:                   mintProvenance,
 		now:                    time.Now,

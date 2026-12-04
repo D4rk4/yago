@@ -14,10 +14,15 @@ const (
 	defaultRecrawlSweepInterval   = time.Minute
 	defaultRecrawlSweepBatch      = 256
 	msgRecrawlSweepClaimFailed    = "recrawl sweep claim failed"
+	msgRecrawlSweepDepthFailed    = "recrawl sweep depth failed"
 	msgRecrawlSweepProfileMissing = "recrawl sweep skipped url with unknown profile"
 	msgRecrawlSweepPublishFailed  = "recrawl sweep publish failed"
 	msgRecrawlSwept               = "recrawl sweep re-dispatched due urls"
 )
+
+type recrawlBacklog interface {
+	PendingRecrawls(context.Context) (int, error)
+}
 
 type recrawlPublisher interface {
 	PublishOnce(
@@ -33,6 +38,7 @@ type recrawlPublisher interface {
 type recrawlSweeper struct {
 	frontier               *recrawlfrontier.Frontier
 	publisher              recrawlPublisher
+	backlog                recrawlBacklog
 	initiator              yagomodel.Hash
 	mint                   func() []byte
 	now                    func() time.Time
@@ -63,8 +69,18 @@ func runRecrawlSweepLoop(ctx context.Context, sweeper recrawlSweeper) {
 }
 
 func (s recrawlSweeper) sweepOnce(ctx context.Context) {
+	pending, err := s.backlog.PendingRecrawls(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, msgRecrawlSweepDepthFailed, slog.Any("error", err))
+
+		return
+	}
+	capacity := s.batch - pending
+	if capacity <= 0 {
+		return
+	}
 	now := s.now()
-	due, err := s.frontier.ClaimDue(ctx, now, s.batch)
+	due, err := s.frontier.ClaimDue(ctx, now, capacity)
 	if err != nil {
 		slog.ErrorContext(ctx, msgRecrawlSweepClaimFailed, slog.Any("error", err))
 

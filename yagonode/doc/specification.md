@@ -457,20 +457,32 @@ it is not an assumed deployment dependency.
   transport connection used for ingest payloads.
 * A crawl order MAY carry explicit automatic-discovery priority. The node SHALL
   persist that priority through lease, requeue, and restart without deriving it
-  from a profile name. When discovery priority is enabled, the node SHALL select
-  no more than three automatic-discovery orders before a waiting normal order;
-  when disabled, it SHALL preserve one global FIFO admission order across both
-  priority classes. A current crawler SHALL retain the explicit priority on each
-  frontier run and dispatch no more than three due automatic-discovery pages
-  before a due normal page. This page selection SHALL remain work-conserving,
-  SHALL retain run fairness and value scoring within each class, and SHALL use
-  the existing class-neutral scheduler when priority is disabled.
-  Every pending payload SHALL remain in the established canonical order bucket;
-  secondary priority indexes SHALL contain keys only. An older node SHALL be
-  able to drain the complete queue in global FIFO order, and the current node
-  SHALL reconcile orders admitted during a downgrade and ignore or remove stale
-  index keys for orders already consumed. It SHALL recover the priority of an
-  unsettled lease created by the older node from the retained order payload.
+  from a profile name. The node SHALL select recrawl-index orders first. A
+  recrawl lease SHALL NOT change the automatic-discovery burst counter. When the
+  recrawl index is empty and discovery priority is enabled, the node SHALL select no
+  more than three automatic-discovery orders before a waiting normal order. When
+  disabled, it SHALL preserve FIFO admission order across those two classes. A
+  current crawler SHALL retain the explicit priority on each frontier run and
+  dispatch no more than three due automatic-discovery pages before a due normal
+  page. This page selection SHALL remain work-conserving, SHALL retain run fairness
+  and value scoring within each class, and SHALL use the existing class-neutral
+  scheduler when priority is disabled.
+  Every pending payload SHALL remain in the established canonical order bucket.
+  Secondary priority indexes SHALL contain keys only. A bounded background pass
+  SHALL move existing recrawl keys to the recrawl index. It SHALL retain order keys
+  and payloads unchanged, retry failed pages with a bounded delay, resume after
+  interruption, and not repeat after completion. It SHALL restore a missing recrawl
+  index entry from a pending canonical payload.
+  An older node SHALL NOT lease recrawl-index orders. They SHALL remain pending
+  unless the queue is cleared. A newer node SHALL lease them after roll-forward.
+  Recrawls admitted by an older node after pass completion SHALL remain leaseable
+  in the normal or automatic index without recrawl priority. An older node can
+  leave stale recrawl keys after clearing. A current node SHALL prune them when a
+  crawler requests work. Until then, they MAY reduce recrawl sweep capacity. The
+  node SHALL recover an unsettled lease's priority from its retained order payload.
+* Before it claims due pages, the recrawl sweeper SHALL read the pending recrawl
+  depth. It SHALL claim no more than 256 minus that depth. When no capacity remains,
+  it SHALL leave due pages at their existing due times.
 * Each swarm- or web-discovery maximum-pages setting SHALL cap the complete
   automatic crawl task, including every admitted host. The ordinary crawler
   whole-run maximum MAY reduce that task cap but SHALL NOT increase it. The

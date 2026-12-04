@@ -10,6 +10,8 @@ type orderQueueCollections struct {
 	orders                   *vault.Collection[[]byte]
 	normalOrderIndex         *vault.Collection[[]byte]
 	automaticOrderIndex      *vault.Collection[[]byte]
+	recrawlOrderIndex        *vault.Collection[[]byte]
+	recrawlRelocation        *vault.Collection[uint64]
 	sequence                 *vault.Collection[uint64]
 	idempotencyKeys          *vault.Collection[uint64]
 	activeDiscoveryKeys      *vault.Collection[uint64]
@@ -63,6 +65,22 @@ func registerPendingOrderCollections(storage *vault.Vault) (orderQueueCollection
 	)
 	if err != nil {
 		return orderQueueCollections{}, fmt.Errorf("register automatic crawl order index: %w", err)
+	}
+	collections.recrawlOrderIndex, err = vault.Register(
+		storage,
+		recrawlOrderIndexBucket,
+		orderCodec{},
+	)
+	if err != nil {
+		return orderQueueCollections{}, fmt.Errorf("register recrawl order index: %w", err)
+	}
+	collections.recrawlRelocation, err = vault.Register(
+		storage,
+		recrawlRelocationBucket,
+		sequenceCodec{},
+	)
+	if err != nil {
+		return orderQueueCollections{}, fmt.Errorf("register recrawl relocation: %w", err)
 	}
 	collections.sequence, err = vault.Register(storage, seqBucket, sequenceCodec{})
 	if err != nil {

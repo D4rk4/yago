@@ -17,6 +17,12 @@ type capturingPublisher struct {
 	orders      []yagocrawlcontract.CrawlOrder
 	signal      chan struct{}
 	outstanding bool
+	pending     int
+	depthErr    error
+}
+
+func (p *capturingPublisher) PendingRecrawls(context.Context) (int, error) {
+	return p.pending, p.depthErr
 }
 
 func (p *capturingPublisher) PublishOnce(
@@ -81,6 +87,7 @@ func TestSweepOnceRedispatchesDueURL(t *testing.T) {
 		frontier:    frontier,
 		conditional: conditionalRecrawl{frontier: frontier, documents: scriptedDocumentDirectory{}},
 		publisher:   publisher,
+		backlog:     publisher,
 		initiator:   initiator,
 		mint:        func() []byte { return []byte("prov") },
 		now:         func() time.Time { return dispatchAt },
@@ -121,6 +128,7 @@ func TestSweepOnceSkipsNotYetDueURL(t *testing.T) {
 		frontier:    frontier,
 		conditional: conditionalRecrawl{frontier: frontier, documents: scriptedDocumentDirectory{}},
 		publisher:   publisher,
+		backlog:     publisher,
 		mint:        func() []byte { return []byte("p") },
 		now:         func() time.Time { return sweepBase.Add(30 * time.Minute) },
 		batch:       16,
@@ -150,6 +158,7 @@ func TestRecrawlSweepLoopRunsAndStops(t *testing.T) {
 		frontier:    frontier,
 		conditional: conditionalRecrawl{frontier: frontier, documents: scriptedDocumentDirectory{}},
 		publisher:   publisher,
+		backlog:     publisher,
 		mint:        func() []byte { return []byte("p") },
 		now: func() time.Time {
 			return sweepBase.Add(time.Duration(passes.Add(1)) * time.Hour)

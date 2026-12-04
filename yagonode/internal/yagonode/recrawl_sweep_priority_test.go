@@ -61,6 +61,7 @@ func sweepOneDueURL(
 		frontier:    frontier,
 		conditional: conditionalRecrawl{frontier: frontier, documents: scriptedDocumentDirectory{}},
 		publisher:   publisher,
+		backlog:     publisher,
 		initiator:   yagomodel.Hash("node"),
 		mint:        func() []byte { return []byte("provenance") },
 		now:         func() time.Time { return sweepBase.Add(2 * time.Hour) },

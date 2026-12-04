@@ -129,6 +129,7 @@ func (n *conditionalRecrawlNode) dueRequests(
 	recrawlSweeper{
 		frontier:    n.ingest.frontier,
 		publisher:   publisher,
+		backlog:     publisher,
 		mint:        func() []byte { return []byte("recrawl") },
 		now:         func() time.Time { return now },
 		batch:       8,

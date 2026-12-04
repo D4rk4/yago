@@ -129,7 +129,7 @@ func (q *DurableOrderQueue) completeAutomaticDiscoveryIntent(
 		if err != nil {
 			return fmt.Errorf("decode automatic crawl discovery intent: %w", err)
 		}
-		sequence, err := q.enqueueTx(tx, data, order.Priority)
+		sequence, err := q.enqueueTx(tx, data, order.Priority, order.Recrawl)
 		if err != nil {
 			return err
 		}

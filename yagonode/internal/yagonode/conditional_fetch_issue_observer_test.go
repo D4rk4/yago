@@ -58,6 +58,7 @@ func TestRecrawlSweepObservesOnlyPublishedConditionalFetches(t *testing.T) {
 			recrawlSweeper{
 				frontier:               node.ingest.frontier,
 				publisher:              tc.publisher,
+				backlog:                &capturingPublisher{},
 				mint:                   func() []byte { return []byte("recrawl") },
 				now:                    func() time.Time { return conditionalBase.Add(time.Hour) },
 				batch:                  8,
