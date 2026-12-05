@@ -174,6 +174,9 @@ it is not an assumed deployment dependency.
 * The node SHALL honor the requested peer count in peer-liveness requests and
   select the freshest eligible peers with a stable hash tie-break.
 * The node SHALL receive inbound DHT RWI postings.
+* Sharded vault collection writes SHALL check record presence and stored bytes with one lookup.
+  An identical posting SHALL still update its URL reference projection when needed.
+  Collection lengths, synchronous commit rules, and stored formats SHALL NOT change.
 * Before an accepted RWI posting batch is written, the node SHALL warm its
   posting pages with up to eight background readers. This applies to crawl ingest
   and inbound DHT transfers. A failed warm-up SHALL NOT change the receipt or

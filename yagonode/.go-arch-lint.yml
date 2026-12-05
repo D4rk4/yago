@@ -1109,3 +1109,4 @@ excludeFiles:
   - "test/fixtures"
   - "^.*internal/shardvault/anchor_publication_failure_test\\.go$"
   - "^.*internal/shardvault/inbound_anchor_refresh_commit_test\\.go$"
+  - "^.*internal/shardvault/posting_reference_replay_test\\.go$"

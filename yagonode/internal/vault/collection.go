@@ -47,8 +47,8 @@ func (c *Collection[V]) Put(tx *Txn, key Key, val V) error {
 	}
 
 	bucket := tx.etx.Bucket(c.name)
-	existed := c.Contains(tx, key)
-	if err := bucket.Put(key, raw); err != nil {
+	existed, err := putWithPresence(bucket, key, raw)
+	if err != nil {
 		return fmt.Errorf("store %s: %w", c.name, err)
 	}
 	if existed {

@@ -126,7 +126,8 @@ together, so upgrade a node and its crawlers to the same release.
 - Each new fetch receives a new observation identity. Transport retries retain
   the same payload. The node refuses conflicting payloads for one identity.
 - For crawl ingest and inbound DHT transfers, background readers warm RWI posting
-  pages before the write. Durability, visibility, and recovery do not change.
+  pages before the write. Sharded collection writes use one lookup for presence
+  and byte comparison. Durability, visibility, and recovery do not change.
 - **Format coverage beyond HTML**: PDF, DOCX/XLSX/PPTX, legacy DOC/XLS/PPT,
   ODT/ODS/ODP, RTF, EPUB, plain text/CSV, and Markdown — parsed with
   stdlib-first parsers and validated against real files.
