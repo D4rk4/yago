@@ -423,8 +423,10 @@ swarm-discovery profiles. The crawler intersects those limits with a matching
 automatic order when it compiles the profile and preserves the stored profile
 handle. A reduced limit requests the same graceful restart; checkpoint recovery
 first discards pending pages beyond the current depth and then discards excess
-newest pages beyond the current whole-run ceiling. It retains the oldest
-eligible work, completed totals, visited history, and durable order identity.
+newest pages beyond the current whole-run ceiling. The depth check scans bounded
+batches and does not commit batches without removals. A restart scans pending
+pages again. Recovery retains the oldest eligible work, completed totals,
+visited history, and durable order identity.
 Manual and unmatched profiles keep their recorded page budgets. An older
 policy-capable node that omits these additive limits leaves the order's stored
 profile in force.

@@ -538,9 +538,10 @@ also carried in the crawler runtime policy for both named automatic-discovery
 profiles. Connected crawlers gracefully rebuild their working session and
 recover pending or leased work under the current cap, so a durable task does not
 keep a broader limit merely because it was created before the setting changed.
-Recovery removes already-pending pages beyond the current depth before applying
-the current whole-run page ceiling; new seed requests beyond the compiled depth
-are refused at admission.
+Recovery scans pending pages in bounded batches. It removes pages beyond the
+current depth before it applies the current whole-run page ceiling. Batches
+without removals do not commit. A restart scans pending pages again. The crawler
+refuses new seed requests beyond the compiled depth at admission.
 That tab contains
 separate Crawler, Automatic discovery, and Document formats fieldsets. The
 legacy `/admin/autocrawler` URLs redirect to this tab and do not keep a second

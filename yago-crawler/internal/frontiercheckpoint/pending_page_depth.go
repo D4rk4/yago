@@ -1,11 +1,9 @@
 package frontiercheckpoint
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"fmt"
-
-	bolt "go.etcd.io/bbolt"
 )
 
 func (checkpoint *FrontierCheckpoint) DiscardPendingPagesBeyondDepth(
@@ -20,63 +18,29 @@ func (checkpoint *FrontierCheckpoint) DiscardPendingPagesBeyondDepth(
 	if err != nil {
 		return 0, err
 	}
-	discarded := uint64(0)
-	for {
-		batchDiscarded, complete, err := checkpoint.discardPendingPageDepthBatch(
-			ctx,
-			provenance,
-			prefix,
-			maximumDepth,
-		)
-		discarded += batchDiscarded
-		if err != nil || complete {
-			return discarded, err
-		}
-	}
-}
-
-func (checkpoint *FrontierCheckpoint) discardPendingPageDepthBatch(
-	ctx context.Context,
-	provenance []byte,
-	prefix []byte,
-	maximumDepth int,
-) (uint64, bool, error) {
 	discard := pendingPageDepthDiscard{
 		provenance:   provenance,
 		prefix:       prefix,
 		maximumDepth: maximumDepth,
 	}
-	err := checkpoint.boundedWriteTransaction(ctx, discard.apply)
-
-	return discard.discarded, discard.complete, err
-}
-
-func pendingPageURLsBeyondDepth(
-	bucket *bolt.Bucket,
-	prefix []byte,
-	maximumDepth int,
-) ([]string, bool, error) {
-	pageURLs := make([]string, 0, pendingPageBudgetBatchSize)
-	cursor := bucket.Cursor()
-	for key, encoded := cursor.Seek(prefix); key != nil && bytes.HasPrefix(key, prefix); key, encoded = cursor.Next() {
-		if len(key) != len(prefix)+8 {
-			return nil, false, fmt.Errorf("%w: invalid outstanding page key", ErrCorruptCheckpoint)
-		}
-		var page Page
-		if err := decodeRow("page", encoded, &page); err != nil {
-			return nil, false, err
-		}
-		if err := validatePages([]Page{page}); err != nil {
-			return nil, false, fmt.Errorf("%w: persisted page is invalid", ErrCorruptCheckpoint)
-		}
-		if page.Depth <= maximumDepth {
-			continue
-		}
-		pageURLs = append(pageURLs, page.URL)
-		if len(pageURLs) == pendingPageBudgetBatchSize {
-			return pageURLs, false, nil
+	discarded := uint64(0)
+	for {
+		err := checkpoint.discardPendingPageDepthScan(ctx, &discard)
+		discarded += discard.discarded
+		if err != nil || discard.complete {
+			return discarded, err
 		}
 	}
+}
 
-	return pageURLs, true, nil
+func (checkpoint *FrontierCheckpoint) discardPendingPageDepthScan(
+	ctx context.Context,
+	discard *pendingPageDepthDiscard,
+) error {
+	discard.discarded = 0
+	err := checkpoint.boundedWriteTransaction(ctx, discard.apply)
+	if errors.Is(err, errPendingPageDepthUnchanged) {
+		return nil
+	}
+	return err
 }

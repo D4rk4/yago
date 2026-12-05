@@ -305,20 +305,16 @@ func TestDiscardPendingPagesBeyondDepthResumesAfterBatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("batched depth prefix: %v", err)
 	}
-	discarded, complete, err := first.discardPendingPageDepthBatch(
-		context.Background(),
-		provenance,
-		prefix,
-		1,
-	)
-	if err != nil || discarded != pendingPageBudgetBatchSize || complete {
-		t.Fatalf("first pending depth batch = %d/%v, %v", discarded, complete, err)
+	discard := pendingPageDepthDiscard{provenance: provenance, prefix: prefix, maximumDepth: 1}
+	err = first.discardPendingPageDepthScan(context.Background(), &discard)
+	if err != nil || discard.discarded != pendingPageBudgetBatchSize || discard.complete {
+		t.Fatalf("first pending depth batch = %d/%v, %v", discard.discarded, discard.complete, err)
 	}
 	if err := first.Close(); err != nil {
 		t.Fatalf("close first depth checkpoint: %v", err)
 	}
 	second := openTestCheckpoint(t, path)
-	discarded, err = second.DiscardPendingPagesBeyondDepth(
+	discarded, err := second.DiscardPendingPagesBeyondDepth(
 		context.Background(),
 		provenance,
 		1,
