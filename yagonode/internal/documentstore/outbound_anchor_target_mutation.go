@@ -60,7 +60,7 @@ func (d documentVault) prepareOutboundAnchorTargetMutation(
 	replacement outboundAnchorDocumentReplacement,
 	targetURL string,
 ) (outboundAnchorTargetMutation, error) {
-	document, _, documentFound, err := d.readStoredDocument(tx, targetURL)
+	document, documentFound, err := d.readStoredDocumentInlinks(tx, targetURL)
 	if err != nil {
 		return outboundAnchorTargetMutation{}, fmt.Errorf(
 			"read anchor target document: %w",
