@@ -100,38 +100,20 @@ func (checkpoint *FrontierCheckpoint) LoadRecoveryPageBatch(
 	if limit <= 0 || limit > RecoveryPageBatchSize || after > upper {
 		return RecoveryPageBatch{}, ErrInvalidPage
 	}
+	request := recoveryPageRead{prefix: prefix, after: after, upper: upper, limit: limit}
 	var batch RecoveryPageBatch
+	err = checkpoint.readTransaction(ctx, func(transaction *bolt.Tx) error {
+		var readErr error
+		batch, readErr = loadRecoveryPageBatch(transaction, provenance, request, false)
+		return readErr
+	})
+	if err != nil || !recoveryBatchHasRetiredPages(batch) {
+		return batch, err
+	}
 	err = checkpoint.writeTransaction(ctx, func(transaction *bolt.Tx) error {
-		batch = RecoveryPageBatch{}
-		record, err := requiredRunRecord(transaction, provenance)
-		if err != nil {
-			return err
-		}
-		if upper > record.NextSequence {
-			return fmt.Errorf("%w: recovery boundary exceeds run sequence", ErrCorruptCheckpoint)
-		}
-		buckets, err := loadCheckpointBuckets(transaction)
-		if err != nil {
-			return err
-		}
-		batch, err = readRecoveryPageBatch(recoveryPageRead{
-			buckets:     buckets,
-			prefix:      prefix,
-			after:       after,
-			upper:       upper,
-			limit:       limit,
-			dropRetired: true,
-			record:      &record,
-		})
-		if err != nil {
-			return err
-		}
-		if batch.RetiredPages == 0 {
-			return nil
-		}
-		markCompletion(&record, buckets.pages, prefix)
-
-		return writeRunRecord(transaction, provenance, record)
+		var writeErr error
+		batch, writeErr = loadRecoveryPageBatch(transaction, provenance, request, true)
+		return writeErr
 	})
 
 	return batch, err

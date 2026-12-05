@@ -27,7 +27,7 @@ Non-Linux source builds are not supported by this path.
 
 ## Error limits
 
-The classification uses the diagnostics from pinned bbolt v1.4.3.
+The classification uses the diagnostics from pinned bbolt v1.5.0.
 Its invalid-database error can conceal a read failure.
 A wrapped checksum error can include an unmap failure.
 Neither error permits automatic replacement.

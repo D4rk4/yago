@@ -526,7 +526,8 @@ Bleve v2.6.1 reads the exact v0.0.38 writer generation. Its first startup replac
 that marker with the new generation before Scorch opens and does not rebuild the
 index. The marker transition is fatal on write failure. A current marker is not
 rewritten, while missing, malformed, and unknown evidence still follows the
-rebuild path above.
+rebuild path above. The current Bleve v2.6.3 and zapx v17.2.5 pins retain that
+marker. They do not require a rebuild for an index with that marker.
 
 Bleve v2.6.1 output is not rollback-readable by the v0.0.38 dependency stack.
 After both services are stopped, v0.0.38 safely treats the new marker as unknown

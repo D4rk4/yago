@@ -568,7 +568,9 @@ completion state, terminal outbox, and admission observation identity.
 Seed publication, admission, cancellation, host retirement, and deletion use
 crash-resumable transactions of at most 256 rows. Restart recovery loads at most
 256 persisted pages per run and refills below 128 pages without loading the full
-visited set. Each committed discovered or seed admission extends the durable
+visited set. A recovery batch uses a read transaction when no page belongs to a
+retired host. It opens a write transaction to remove retired pages. Each committed
+discovered or seed admission extends the durable
 sequence boundary and enters the same refill cursor. Candidate admission reads
 exact visited, retired-host, host-total, and run-total state from bbolt; only the
 bounded queued, ready, and in-flight window retains page and host state in memory,
