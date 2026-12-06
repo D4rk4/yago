@@ -1,8 +1,8 @@
 # Posting journal status and storage upgrade
 
-The posting journal is not yet connected to crawl acknowledgment.
+The posting journal is not connected to crawl acknowledgment.
 Crawl ingest still waits for synchronous RWI posting writes.
-The background writer, mutation coordination, shutdown integration, and throughput validation remain incomplete.
+No further work to connect the journal to acknowledgment is planned.
 No production throughput improvement is established for this journal.
 
 ## Observation identity
@@ -22,7 +22,7 @@ Storage startup upgrades shard manifest versions 1 and 2 to version 3.
 The upgrade preserves shard routing and stored records.
 New storage also uses version 3.
 An existing version 3 manifest is validated and synchronized without changing its routing.
-Older binaries refuse this format.
+Binaries that cannot read manifest version 3 refuse this format.
 An empty posting journal does not permit a downgrade.
 
 Startup requires readable storage directories and ancestors through the visible filesystem root.
@@ -43,7 +43,7 @@ The selected vault directory can itself use an operator-provided symbolic-link p
 
 Use the supported backup procedure for the deployment target.
 Preserve existing backups.
-For rollback, restore a compatible stopped backup before starting older binaries.
+For rollback to a binary that cannot read manifest version 3, restore a compatible stopped backup before you start it.
 Do not edit the manifest version to bypass the format check.
 
 ## Failure limits
@@ -52,7 +52,7 @@ The vault does not provide atomic commitment across shards.
 A failed update can leave some shards committed.
 The journal retains intent and conservative accounting after an uncertain attempted mutation.
 Its storage fault refuses further journal appends and replay progress.
-Ingest acknowledgment does not yet consult this fault.
+Ingest acknowledgment does not consult this fault.
 This policy does not cover every independent storage writer.
 It cannot retract an acknowledgment already sent.
 
