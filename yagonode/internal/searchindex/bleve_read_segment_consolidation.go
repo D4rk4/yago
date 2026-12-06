@@ -73,6 +73,9 @@ func (b *BleveDiskIndex) prepareBleveReads(
 		return err
 	}
 	b.warm(ctx)
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("prepare bleve reads: %w", err)
+	}
 
 	return nil
 }

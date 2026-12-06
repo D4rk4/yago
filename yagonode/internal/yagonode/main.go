@@ -14,6 +14,7 @@ import (
 
 	"github.com/D4rk4/yago/yagomodel"
 	"github.com/D4rk4/yago/yagonode/internal/metrics"
+	"github.com/D4rk4/yago/yagonode/internal/operationerror"
 	"github.com/D4rk4/yago/yagonode/internal/rwi"
 	"github.com/D4rk4/yago/yagonode/internal/shardvault"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
@@ -50,6 +51,8 @@ const (
 	shutdownTimeout         = 15 * time.Second
 	shutdownForcedWait      = 5 * time.Second
 	msgVaultCloseSkipped    = "storage close skipped while event persistence remains active"
+	msgNodeStopped          = "node stopped"
+	msgNodeTerminated       = "node terminated"
 )
 
 var buildVersion = "2026.07.16-dev"
@@ -83,7 +86,7 @@ var (
 
 func Main() {
 	err := runNode()
-	if errors.Is(err, errRestartRequested) {
+	if operationerror.Only(err, errRestartRequested) {
 		slog.InfoContext(
 			context.Background(),
 			"restarting to apply settings",
@@ -94,7 +97,7 @@ func Main() {
 		return
 	}
 	if err != nil {
-		slog.ErrorContext(context.Background(), "node terminated", slog.Any("error", err))
+		slog.ErrorContext(context.Background(), msgNodeTerminated, slog.Any("error", err))
 		exitProcess(1)
 	}
 }
@@ -136,13 +139,16 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("open storage: %w", err)
 	}
-	var eventDrain <-chan struct{}
-	defer func() { closeVaultAfterEventDrain(storageVault, eventDrain) }()
-
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	eventDrain, err = bootNodeWithEventDrain(ctx, config, storageVault)
+	eventDrain, err := bootNodeWithEventDrain(ctx, config, storageVault)
+	err = errors.Join(err, closeVaultAfterEventDrain(storageVault, eventDrain))
+	if ctx.Err() != nil && operationerror.Only(err, ctx.Err()) {
+		slog.DebugContext(context.Background(), msgNodeStopped)
+
+		return nil
+	}
 
 	return err
 }
@@ -437,36 +443,31 @@ func closeVault(storage vaultCloser) {
 	}
 }
 
-func closeVaultAfterEventDrain(storage vaultCloser, done <-chan struct{}) {
-	closeVaultAfterEventDrainWithin(storage, done, eventPersistenceShutdownWait)
+func closeVaultAfterEventDrain(storage vaultCloser, done <-chan struct{}) error {
+	return closeVaultAfterEventDrainWithin(storage, done, eventPersistenceShutdownWait)
 }
 
 func closeVaultAfterEventDrainWithin(
 	storage vaultCloser,
 	done <-chan struct{},
 	wait time.Duration,
-) {
-	if done == nil {
-		closeVault(storage)
-
-		return
-	}
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	select {
-	case <-done:
-	case <-timer.C:
+) error {
+	if done != nil {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
 		select {
 		case <-done:
-		default:
-			slog.ErrorContext(
-				context.Background(),
-				msgVaultCloseSkipped,
-				slog.Duration("grace", wait),
-			)
-
-			return
+		case <-timer.C:
+			select {
+			case <-done:
+			default:
+				return fmt.Errorf("%s: grace %s", msgVaultCloseSkipped, wait)
+			}
 		}
 	}
-	closeVault(storage)
+	if err := storage.Close(); err != nil {
+		return fmt.Errorf("close storage after event drain: %w", err)
+	}
+
+	return nil
 }

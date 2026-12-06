@@ -23,7 +23,7 @@ func TestRuntimeFetchesDueRecrawlAheadOfLegacyBacklog(t *testing.T) {
 		t.Fatal(err)
 	}
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatal(err)
 	}

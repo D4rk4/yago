@@ -856,6 +856,14 @@ it is not an assumed deployment dependency.
   remain reclaimable operating-system cache; deployments claiming a cold-search
   latency budget SHALL leave enough memory for active roots and their page
   tables and SHALL validate CPU and cache capacity on their actual corpus.
+* A stop signal during index preparation or outbound RWI recovery SHALL cancel
+  startup at the next cancellation check. Cancellation is cooperative. A held
+  Bleve shard lock or operating-system read can delay the stop until it returns.
+  The node does not promise a bounded stop time. Startup SHALL exit successfully
+  when cancellation is the only failure. If storage setup or node assembly fails,
+  the node SHALL close the opened search index. A close error of that index or
+  of the main storage SHALL remain an error. Other fatal startup failures SHALL
+  also remain errors.
 * The node SHALL generate snippets from the document store where document text is available.
 * The node SHALL support bounded quoted-phrase preference plus ordered and unordered proximity evidence through the local stored-position path.
 * The node SHALL expose machine-readable compatibility status for implemented and missing YaCy surfaces.

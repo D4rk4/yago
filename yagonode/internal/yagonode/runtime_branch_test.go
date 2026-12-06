@@ -754,7 +754,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		openStalenessRanking = func(*vault.Vault) (urlmetastaleness.StalenessRanking, error) {
 			return nil, sentinel
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 			t.Fatalf("open error = %v, want %v", err, sentinel)
 		}
 	})
@@ -767,7 +767,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		) (urlmeta.URLDirectory, urlmeta.URLEvictor, urlmeta.URLReceiver, error) {
 			return nil, nil, nil, sentinel
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 			t.Fatalf("open error = %v, want %v", err, sentinel)
 		}
 	})
@@ -777,7 +777,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		openURLReferences = func(*vault.Vault) (urlreferences.ReferenceProjection, error) {
 			return nil, sentinel
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 			t.Fatalf("open error = %v, want %v", err, sentinel)
 		}
 	})
@@ -792,7 +792,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		) (rwi.PostingIndex, rwi.PostingReceiver, rwi.PostingPurger, error) {
 			return nil, nil, nil, sentinel
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 			t.Fatalf("open error = %v, want %v", err, sentinel)
 		}
 	})
@@ -807,7 +807,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		) (rwi.PostingIndex, rwi.PostingReceiver, rwi.PostingPurger, error) {
 			return postingIndexOnly{}, nil, nil, nil
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); err == nil {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); err == nil {
 			t.Fatal("expected outbound rwi storage error")
 		}
 	})
@@ -822,7 +822,7 @@ func TestOpenNodeStorageReturnsOpenErrors(t *testing.T) {
 		) (rwi.PostingIndex, rwi.PostingReceiver, rwi.PostingPurger, error) {
 			return &outboundPostingStoreScript{recoverErr: sentinel}, nil, nil, nil
 		}
-		if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+		if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 			t.Fatalf("open error = %v, want %v", err, sentinel)
 		}
 	})
@@ -837,7 +837,7 @@ func TestOpenNodeStorageReturnsContentClusterOpenError(t *testing.T) {
 	) (*contentcluster.Index, error) {
 		return nil, sentinel
 	}
-	if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+	if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 		t.Fatalf("open error = %v, want %v", err, sentinel)
 	}
 }
@@ -853,14 +853,14 @@ func TestOpenNodeStorageReturnsSearchIndexOpenError(t *testing.T) {
 	) (searchindex.SearchIndex, error) {
 		return nil, sentinel
 	}
-	if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+	if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 		t.Fatalf("open error = %v, want %v", err, sentinel)
 	}
 }
 
 func TestOpenNodeStorageUsesConfiguredSearchIndexPath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), searchIndexDirName)
-	storage, err := openNodeStorage(openTestVault(t), path)
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), path)
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
@@ -889,7 +889,7 @@ func TestOpenNodeStorageReturnsDocumentOpenError(t *testing.T) {
 	) {
 		return nil, nil, sentinel
 	}
-	if _, err := openNodeStorage(openTestVault(t), ""); !errors.Is(err, sentinel) {
+	if _, err := openNodeStorage(t.Context(), openTestVault(t), ""); !errors.Is(err, sentinel) {
 		t.Fatalf("open error = %v, want %v", err, sentinel)
 	}
 }
@@ -900,6 +900,7 @@ func TestAssembleNodeReturnsSetupErrors(t *testing.T) {
 	t.Run("storage", func(t *testing.T) {
 		restoreAssemblySeams(t)
 		openRuntimeNodeStorage = func(
+			context.Context,
 			*vault.Vault,
 			string,
 			...growthAdmission,

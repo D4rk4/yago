@@ -58,7 +58,7 @@ func TestCrawlQueueDepthSurfacesBrokerError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("memvault: %v", err)
 	}
-	storage, err := openNodeStorage(v, "")
+	storage, err := openNodeStorage(t.Context(), v, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

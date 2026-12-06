@@ -2,7 +2,9 @@ package yagonode
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
@@ -75,10 +77,11 @@ var (
 )
 
 func openNodeStorage(
+	ctx context.Context,
 	vault *vault.Vault,
 	searchIndexPath string,
 	admissions ...growthAdmission,
-) (nodeStorage, error) {
+) (_ nodeStorage, err error) {
 	documentDirectory, documentReceiver, err := openDocuments(vault)
 	if err != nil {
 		return nodeStorage{}, fmt.Errorf("document storage: %w", err)
@@ -89,7 +92,7 @@ func openNodeStorage(
 	}
 
 	searchIndex, err := openSearchIndex(
-		context.Background(),
+		ctx,
 		searchIndexPath,
 		documentDirectory,
 		nodeStorageRebuildAdmission(admissions),
@@ -97,7 +100,8 @@ func openNodeStorage(
 	if err != nil {
 		return nodeStorage{}, fmt.Errorf("search index: %w", err)
 	}
-	searchIndex = searchindex.NewCachedSearchIndex(searchIndex, 0)
+	cachedIndex := searchindex.NewCachedSearchIndex(searchIndex, 0)
+	defer closeIndexOnFailure(cachedIndex, &err)
 
 	staleness, err := openStalenessRanking(vault)
 	if err != nil {
@@ -131,7 +135,7 @@ func openNodeStorage(
 	if !ok {
 		return nodeStorage{}, fmt.Errorf("rwi outbound storage unavailable")
 	}
-	if _, err := outboundPostings.RecoverOutbound(context.Background()); err != nil {
+	if _, err := outboundPostings.RecoverOutbound(ctx); err != nil {
 		return nodeStorage{}, fmt.Errorf("recover outbound rwi: %w", err)
 	}
 	postingPages, _ := postings.(rwi.PostingPageSource)
@@ -139,7 +143,7 @@ func openNodeStorage(
 	return nodeStorage{
 		documentDirectory: documentDirectory,
 		documentReceiver:  documentReceiver,
-		searchIndex:       searchIndex,
+		searchIndex:       cachedIndex,
 		urlDirectory:      urlDirectory,
 		urlMetadataRows:   urlMetadataRows,
 		urlEvictor:        urlEvictor,
@@ -153,6 +157,14 @@ func openNodeStorage(
 		postingPurger:     postingPurger,
 		contentClusters:   contentClusters,
 	}, nil
+}
+
+func closeIndexOnFailure(index searchindex.SearchIndex, err *error) {
+	if *err != nil {
+		if closer, ok := index.(io.Closer); ok {
+			*err = errors.Join(*err, closer.Close())
+		}
+	}
 }
 
 func nodeStorageRebuildAdmission(

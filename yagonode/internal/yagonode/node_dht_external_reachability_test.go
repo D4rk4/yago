@@ -12,7 +12,7 @@ import (
 func TestBuildDHTOutboundRuntimePrefersExternalReachabilityEvidence(t *testing.T) {
 	config := testConfig(t)
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestBuildDHTOutboundRuntimePrefersExternalReachabilityEvidence(t *testing.T
 func TestBuildDHTOutboundRuntimeFallsBackOnlyWhenExternalEvidenceIsUnknown(t *testing.T) {
 	config := testConfig(t)
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}

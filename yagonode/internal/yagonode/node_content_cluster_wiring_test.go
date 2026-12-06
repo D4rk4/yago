@@ -4,7 +4,7 @@ import "testing"
 
 func TestOpenNodeStorageCarriesPersistentContentClusters(t *testing.T) {
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}

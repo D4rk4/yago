@@ -94,7 +94,7 @@ func TestDHTOutboundJournalFinalizesAfterEveryRedundancyCopy(t *testing.T) {
 
 func TestDHTOutboundFeederFinalizesSelectedMetadataOrphan(t *testing.T) {
 	ctx := t.Context()
-	storage, err := openNodeStorage(openTestVault(t), "")
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestDHTOutboundFeederFinalizesSelectedMetadataOrphan(t *testing.T) {
 
 func TestDHTOutboundFeederRestoresPostingWithoutEligibleTarget(t *testing.T) {
 	ctx := t.Context()
-	storage, err := openNodeStorage(openTestVault(t), "")
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -179,7 +179,7 @@ func preparedRedundantDHTSelection(
 ) (nodeStorage, dhtOutboundRWIWords, *dhtexchange.OutboundQueue) {
 	t.Helper()
 
-	storage, err := openNodeStorage(openTestVault(t), "")
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}

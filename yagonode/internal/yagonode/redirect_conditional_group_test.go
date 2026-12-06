@@ -155,7 +155,7 @@ func verifyGroupedRedirectRemoval(t *testing.T, removalNewest, removalFirst bool
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = vault.Close() })
-	storage, err := openNodeStorage(vault, "")
+	storage, err := openNodeStorage(t.Context(), vault, "")
 	if err != nil {
 		t.Fatal(err)
 	}

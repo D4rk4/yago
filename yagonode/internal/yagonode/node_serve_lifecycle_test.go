@@ -85,7 +85,7 @@ func (crawl *drainingRecrawlCrawl) recrawlSweeper() recrawlSweeper {
 func dedicatedCrawlRuntime(t *testing.T, path string) *crawlRuntime {
 	t.Helper()
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

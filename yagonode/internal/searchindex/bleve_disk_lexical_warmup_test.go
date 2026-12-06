@@ -127,8 +127,125 @@ func TestBleveLexicalWarmupHonorsCanceledParentContext(t *testing.T) {
 	index := &BleveDiskIndex{alias: alias}
 	index.warm(ctx)
 
-	if alias.searches != 0 || !strings.Contains(output.String(), "context canceled") {
-		t.Fatalf("canceled warmup = searches %d warning %s", alias.searches, output.String())
+	if alias.searches != 0 || output.Len() != 0 {
+		t.Fatalf("canceled warmup = searches %d log %s", alias.searches, output.String())
+	}
+}
+
+func TestPrepareBleveReadsReturnsCancellationFromLexicalWarmup(t *testing.T) {
+	var output bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	alias := &warmupBleveIndex{cancelOnSearch: cancel, searchErr: context.Canceled}
+	index := &BleveDiskIndex{alias: alias}
+
+	err := index.prepareBleveReads(ctx, "", nil)
+	if !errors.Is(err, context.Canceled) || output.Len() != 0 || alias.searches != 1 {
+		t.Fatalf(
+			"canceled preparation = %v, searches = %d, log = %s",
+			err, alias.searches, output.String(),
+		)
+	}
+}
+
+func TestPrepareBleveReadsWarnsWhenLexicalFailureAndCancellationCoincide(t *testing.T) {
+	var output bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	alias := &warmupBleveIndex{
+		cancelOnSearch: cancel,
+		searchErr:      errors.Join(context.Canceled, errors.New("match-all failed")),
+	}
+	index := &BleveDiskIndex{alias: alias}
+
+	err := index.prepareBleveReads(ctx, "", nil)
+	if !errors.Is(err, context.Canceled) ||
+		!strings.Contains(output.String(), bleveLexicalWarmupIncompleteMessage) ||
+		!strings.Contains(output.String(), "match-all failed") {
+		t.Fatalf("canceled preparation = %v, log = %s", err, output.String())
+	}
+}
+
+func TestBleveLexicalWarmupReportsAliasShardFailure(t *testing.T) {
+	var output bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	first := &bleveDiskSearchShardProbe{
+		name:   "first",
+		result: &bleve.SearchResult{Status: &bleve.SearchStatus{Total: 1, Successful: 1}},
+	}
+	second := &bleveDiskSearchShardProbe{name: "second", err: errors.New("shard warmup failed")}
+	index := &BleveDiskIndex{alias: newBleveDiskSearchAlias([]bleve.Index{first, second})}
+
+	err := index.prepareBleveReads(t.Context(), "", nil)
+	if err != nil || strings.Count(output.String(), "\n") != 1 ||
+		!strings.Contains(output.String(), bleveLexicalWarmupIncompleteMessage) ||
+		!strings.Contains(output.String(), "shard warmup failed") {
+		t.Fatalf("preparation = %v, warning = %s", err, output.String())
+	}
+}
+
+func TestBleveLexicalWarmupClassifiesStatusErrors(t *testing.T) {
+	for _, test := range []struct {
+		name       string
+		searchErr  error
+		cancel     bool
+		wantLogged bool
+	}{
+		{name: "live cancellation", searchErr: context.Canceled, wantLogged: true},
+		{name: "parent cancellation", searchErr: context.Canceled, cancel: true},
+		{
+			name:       "parent cancellation with failure",
+			searchErr:  errors.Join(context.Canceled, errors.New("status failure")),
+			cancel:     true,
+			wantLogged: true,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var output bytes.Buffer
+			previousLogger := slog.Default()
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+			t.Cleanup(func() { slog.SetDefault(previousLogger) })
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			alias := &warmupBleveIndex{searchResult: &bleve.SearchResult{
+				Status: &bleve.SearchStatus{Errors: bleve.IndexErrMap{"shard": test.searchErr}},
+			}}
+			if test.cancel {
+				alias.cancelOnSearch = cancel
+			}
+			index := &BleveDiskIndex{alias: alias}
+			err := index.prepareBleveReads(ctx, "", nil)
+			logged := strings.Contains(output.String(), bleveLexicalWarmupIncompleteMessage)
+			if errors.Is(err, context.Canceled) != test.cancel || logged != test.wantLogged {
+				t.Fatalf("preparation = %v, warning = %s", err, output.String())
+			}
+		})
+	}
+}
+
+func TestPrepareBleveReadsAcceptsLexicalWarmupFailure(t *testing.T) {
+	var output bytes.Buffer
+	previousLogger := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+	t.Cleanup(func() { slog.SetDefault(previousLogger) })
+	alias := &warmupBleveIndex{searchErr: errors.New("match-all failed")}
+	index := &BleveDiskIndex{alias: alias}
+
+	err := index.prepareBleveReads(t.Context(), "", nil)
+	if err != nil || !strings.Contains(output.String(), bleveLexicalWarmupIncompleteMessage) ||
+		alias.searches != 1 {
+		t.Fatalf(
+			"live preparation = %v, searches = %d, log = %s",
+			err, alias.searches, output.String(),
+		)
 	}
 }
 
@@ -142,7 +259,9 @@ type warmupBleveIndex struct {
 	cancelAfter       int
 	searches          int
 	searchRequest     *bleve.SearchRequest
+	searchResult      *bleve.SearchResult
 	searchErr         error
+	cancelOnSearch    context.CancelFunc
 }
 
 func (i *warmupBleveIndex) FieldDict(field string) (bleveindex.FieldDict, error) {
@@ -168,8 +287,11 @@ func (i *warmupBleveIndex) SearchInContext(
 ) (*bleve.SearchResult, error) {
 	i.searches++
 	i.searchRequest = request
+	if i.cancelOnSearch != nil {
+		i.cancelOnSearch()
+	}
 
-	return nil, i.searchErr
+	return i.searchResult, i.searchErr
 }
 
 type warmupFieldDictionary struct {

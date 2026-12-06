@@ -13,7 +13,7 @@ import (
 
 func TestCrawlRuntimeExposesRunRegistry(t *testing.T) {
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
@@ -43,7 +43,7 @@ func TestCrawlRuntimeExposesRunRegistry(t *testing.T) {
 
 func TestCrawlRuntimeDispatchAndConsume(t *testing.T) {
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

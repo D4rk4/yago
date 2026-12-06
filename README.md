@@ -205,6 +205,12 @@ together, so upgrade a node and its crawlers to the same release.
   archive. Manifest and startup-lock symbolic links must use relative paths
   that remain inside the vault directory.
   See [shard startup](yagonode/doc/shard-startup.md) for recovery limits.
+- A stop signal cancels index preparation and outbound RWI recovery. Cancellation
+  is cooperative. A held shard lock or operating-system read can delay the stop.
+  The node does not promise a bounded stop time. Startup exits successfully when
+  cancellation is the only failure. If storage setup or node assembly fails, the
+  node closes the opened search index. A close error of that index or of the main
+  storage remains an error. Other fatal startup failures also remain errors.
 - Outbound traffic is screened in-process at dial time: private networks,
   loopback, link-local, and the cloud metadata range are blocked by default,
   with explicit CIDR allowlists (`YAGO_EGRESS_ALLOW_CIDRS`) when you need them.

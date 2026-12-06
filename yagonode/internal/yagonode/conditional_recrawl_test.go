@@ -40,7 +40,7 @@ func openConditionalRecrawlNode(
 	if err != nil {
 		t.Fatalf("open node vault: %v", err)
 	}
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}

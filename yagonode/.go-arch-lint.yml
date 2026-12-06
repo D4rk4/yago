@@ -174,6 +174,8 @@ components:
     in: internal/searchremote/**
   tracectx:
     in: internal/tracectx/**
+  operationerror:
+    in: internal/operationerror/**
   redirectpurge:
     in: internal/redirectpurge/**
   publicrobots:
@@ -663,6 +665,7 @@ deps:
       - readpriority
   searchindex:
     mayDependOn:
+      - operationerror
       - searchindex
       - sitehost
       - documentstore
@@ -992,6 +995,7 @@ deps:
       - yagoproto
   yagonode:
     mayDependOn:
+      - operationerror
       - contentcluster
       - tracectx
       - redirectpurge
