@@ -1,6 +1,7 @@
 package yagonode
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,9 +68,54 @@ func TestContainerProductVersionRequiresCleanExactTag(t *testing.T) {
 	assertDevelopmentVersion(t, runProductVersion(t, repository))
 }
 
+func TestVersionFixtureIgnoresParentGitDirectory(t *testing.T) {
+	other := t.TempDir()
+	runVersionCommand(t, other, exec.CommandContext(t.Context(), "git", "init", "-q"))
+	config := filepath.Join(other, ".git", "config")
+	before, err := os.ReadFile(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "user.name")
+	t.Setenv("GIT_CONFIG_VALUE_0", "parent value")
+
+	repository := t.TempDir()
+	runVersionCommand(t, repository, exec.CommandContext(t.Context(), "git", "init", "-q"))
+	runVersionCommand(
+		t, repository, exec.CommandContext(t.Context(), "git", "config", "user.name", "YaGo Test"),
+	)
+	after, err := os.ReadFile(config)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatalf("other repository config changed: %v", err)
+	}
+	fixtureConfig, err := os.ReadFile(filepath.Join(repository, ".git", "config"))
+	if err != nil || !bytes.Contains(fixtureConfig, []byte("YaGo Test")) {
+		t.Fatalf("fixture repository config missing identity: %v", err)
+	}
+}
+
+func versionCommandEnvironment(directory string) []string {
+	environment := make([]string, 0, len(os.Environ())+4)
+	for _, variable := range os.Environ() {
+		if !strings.HasPrefix(variable, "GIT_") {
+			environment = append(environment, variable)
+		}
+	}
+
+	return append(environment,
+		"GIT_DIR="+filepath.Join(directory, ".git"),
+		"GIT_WORK_TREE="+directory,
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_NOSYSTEM=1",
+	)
+}
+
 func runVersionCommand(t *testing.T, directory string, command *exec.Cmd) {
 	t.Helper()
 	command.Dir = directory
+	command.Env = versionCommandEnvironment(directory)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("%s: %v: %s", command.String(), err, output)
 	}
@@ -78,11 +124,7 @@ func runVersionCommand(t *testing.T, directory string, command *exec.Cmd) {
 func runProductVersion(t *testing.T, directory string) string {
 	t.Helper()
 	command := exec.CommandContext(t.Context(), "sh", "../../../tools/product-version")
-	command.Env = append(
-		os.Environ(),
-		"GIT_DIR="+filepath.Join(directory, ".git"),
-		"GIT_WORK_TREE="+directory,
-	)
+	command.Env = versionCommandEnvironment(directory)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("product version: %v: %s", err, output)
