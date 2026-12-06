@@ -17,6 +17,10 @@ var cloneBaseTransport = func() *http.Transport {
 	return http.DefaultTransport.(*http.Transport).Clone()
 }
 
+var guardedEgressDial = func(guard yagoegress.Guard) yagoegress.DialContext {
+	return (&net.Dialer{Control: guard.DialControl}).DialContext
+}
+
 func newGuardedEgressClient(guard yagoegress.Guard, config CrawlConfig) *http.Client {
 	return newGuardedEgressClientWithTLS(guard, config, nil)
 }
@@ -63,10 +67,13 @@ func buildEgressClient(
 	tlsConfig *tls.Config,
 	http1Only bool,
 ) *http.Client {
-	dialer := &net.Dialer{Timeout: config.ConnectTimeout, Control: guard.DialControl}
 	transport := cloneBaseTransport()
 	transport.Proxy = nil
-	transport.DialContext = yagoegress.PreferIPv4(nil, dialer.DialContext)
+	transport.DialContext = yagoegress.PreferIPv4Within(
+		config.ConnectTimeout,
+		nil,
+		guardedEgressDial(guard),
+	)
 	transport.TLSHandshakeTimeout = config.TLSTimeout
 	transport.ResponseHeaderTimeout = config.HeaderTimeout
 	if tlsConfig != nil {

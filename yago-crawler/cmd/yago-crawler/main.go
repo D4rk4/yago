@@ -85,6 +85,7 @@ func run(ctx context.Context, cfg ServiceConfig) error {
 		firefoxfetch.BrowserLaunch{
 			UserAgent:        crawl.UserAgent,
 			Timeout:          crawl.RequestTimeout,
+			ConnectTimeout:   crawl.ConnectTimeout,
 			MaxBytes:         crawl.MaxBodyBytes,
 			ExecPath:         crawl.BrowserPath,
 			Sandbox:          crawl.BrowserSandbox,

@@ -174,6 +174,11 @@ the applicable reserve and hysteresis when pressure persists. Use a filesystem
 or project quota, or a quota-capable volume, when an exact aggregate maximum is
 required.
 
+The node allows 30 seconds for dial-time DNS resolution and all connection attempts.
+An earlier deadline passed directly to the dialer takes precedence.
+The HTTP transport detaches its dial context from the request deadline.
+The dial budget therefore runs independently of the HTTP request deadline.
+
 | Variable | Default | Description |
 | --- | --- | --- |
 | `LOG_LEVEL` | `INFO` | Bootstrap log threshold: `DEBUG`, `INFO`, `WARN`, or `ERROR`. Admin key: `logging.level` in Configuration → Monitoring; persisted changes and Reset apply live to the active node logger. |
@@ -679,7 +684,7 @@ them in Admin → Index.
 | `YAGO_CRAWLER_ALLOW_CIDRS` | _(empty)_ | Comma-separated private CIDRs admitted without opening all private space, limited to 64 RFC 1918 or IPv6 ULA subnets. Admin key: `crawler.allow_cidrs`. It cannot widen access to loopback, link-local, metadata, carrier-grade NAT, multicast, or reserved ranges. |
 | `YAGO_CRAWLER_BROWSER_SANDBOX` | `false` | Bootstrap Firefox content-process sandbox policy in both service environments. Admin key: `crawler.browser_sandbox`. A sandbox-only live change lets an active render finish, then retires every pooled Firefox session before that slot's next render. Enable it only when the deployment permits Firefox's required unprivileged namespaces. |
 | `YAGO_CRAWLER_BROWSER_FAILURE_THRESHOLD` | `5` | Consecutive browser launch or render/navigation failures before the slow-path circuit opens (0–1,000; `0` disables the circuit breaker so every browser-eligible fetch may attempt the browser path). Admin key: `crawler.browser_failure_threshold`. |
-| `YAGO_CRAWLER_CONNECT_TIMEOUT` | `5s` | Origin TCP connection timeout from 1 millisecond through 2 minutes. Admin key: `crawler.connect_timeout`. |
+| `YAGO_CRAWLER_CONNECT_TIMEOUT` | `5s` | Total time for dial-time DNS resolution and all connection attempts. Crawler admission lookups use the crawl context, not this timeout. The range is 1 millisecond through 2 minutes. Admin key: `crawler.connect_timeout`. |
 | `YAGO_CRAWLER_CRAWL_DELAY` | `1s` | Default same-host delay from zero through 1 hour when a crawl profile or robots policy does not require a larger delay. Admin key: `crawler.crawl_delay`. |
 | `YAGO_CRAWLER_HEADER_TIMEOUT` | `10s` | Origin response-header timeout from 1 millisecond through 2 minutes. Admin key: `crawler.header_timeout`. |
 | `YAGO_CRAWLER_MAX_DEPTH` | `5` | Hard execution ceiling for link depth in every crawl profile (1–64). The default preserves the shipped depth-five automatic-discovery profiles. Admin key: `crawler.max_depth`. |

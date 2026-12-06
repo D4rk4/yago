@@ -14,6 +14,10 @@ import (
 	"github.com/D4rk4/yago/yagoegress"
 )
 
+var guardedBrowserDial = func(guard yagoegress.Guard) yagoegress.DialContext {
+	return (&net.Dialer{Control: guard.DialControl}).DialContext
+}
+
 const (
 	BrowserContentType = "text/html; charset=utf-8"
 	// Marionette's WebDriver:ExecuteScript wraps each snippet in a function body,
@@ -49,6 +53,7 @@ type BrowserPageFetcher struct {
 type BrowserLaunch struct {
 	UserAgent          string
 	Timeout            time.Duration
+	ConnectTimeout     time.Duration
 	MaxBytes           int64
 	ExecPath           string
 	Sandbox            bool
@@ -81,9 +86,9 @@ func newBrowserPageFetcher(
 		return nil, nil, err
 	}
 	launch.ExecPath = executablePath
-	proxy, err := startGuardedForwardProxy(
-		dialFunc(yagoegress.PreferIPv4(nil, (&net.Dialer{Control: guard.DialControl}).DialContext)),
-	)
+	proxy, err := startGuardedForwardProxy(dialFunc(yagoegress.PreferIPv4Within(
+		launch.ConnectTimeout, nil, guardedBrowserDial(guard),
+	)))
 	if err != nil {
 		return nil, nil, fmt.Errorf("start browser egress proxy: %w", err)
 	}

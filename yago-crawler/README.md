@@ -532,7 +532,10 @@ disable browser rendering keep their single fast-path fetch. This removes a
 global render convoy without launching one browser per crawl worker. The HTTP
 fast path and Firefox fallback follow at most `YAGO_CRAWLER_MAX_REDIRECTS`
 redirect hops and use explicit request, connect, TLS, and response-header timeout
-budgets. The default is 10, zero rejects the first redirect, and the node's
+budgets. The redirect limit defaults to 10. Zero rejects the first redirect.
+The connect timeout covers dial-time DNS resolution and all connection attempts.
+Crawler admission lookups use the crawl context, not the connect timeout.
+The node's
 persisted `crawler.max_redirects` setting applies live after heartbeat. Guarded
 HTTP clients read the new limit immediately; Firefox sessions close and lazily
 relaunch with the new limit before the next render. The persisted

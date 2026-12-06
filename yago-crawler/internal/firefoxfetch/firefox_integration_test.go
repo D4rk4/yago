@@ -29,9 +29,10 @@ func TestFirefoxFetchesRealPagesThroughOneProcess(t *testing.T) {
 	}
 
 	fetcher, closeFetcher, err := NewBrowserPageFetcherWithPoolObservation(BrowserLaunch{
-		UserAgent: "yago-crawler-integration/1.0",
-		Timeout:   60 * time.Second,
-		MaxBytes:  1 << 20,
+		UserAgent:      "yago-crawler-integration/1.0",
+		Timeout:        60 * time.Second,
+		ConnectTimeout: 5 * time.Second,
+		MaxBytes:       1 << 20,
 	}, yagoegress.NewGuard(false), nil)
 	if err != nil {
 		t.Fatalf("new fetcher: %v", err)

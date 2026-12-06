@@ -69,6 +69,7 @@ func TestGuardedEgressClientBlocksNonPublicDial(t *testing.T) {
 
 	client := newGuardedEgressClient(yagoegress.NewGuard(false), CrawlConfig{
 		RequestTimeout: time.Second,
+		ConnectTimeout: time.Second,
 		MaxRedirects:   1,
 	})
 	if err := getThroughClient(t, client, server.URL); !errors.Is(err, yagoegress.ErrBlocked) {
@@ -84,6 +85,7 @@ func TestGuardedEgressClientKeepsBlockingLoopbackWhenPrivateAllowed(t *testing.T
 
 	client := newGuardedEgressClient(yagoegress.NewGuard(true), CrawlConfig{
 		RequestTimeout: time.Second,
+		ConnectTimeout: time.Second,
 		MaxRedirects:   1,
 	})
 	if err := getThroughClient(t, client, server.URL); !errors.Is(err, yagoegress.ErrBlocked) {
@@ -158,6 +160,7 @@ func TestBuildEgressClientHTTP1SynthesizesTLSWhenCloneHasNone(t *testing.T) {
 
 	client := newHTTP1EgressClient(yagoegress.NewGuard(false), CrawlConfig{
 		RequestTimeout: time.Second,
+		ConnectTimeout: time.Second,
 		MaxRedirects:   1,
 	}, nil)
 	transport, ok := client.Transport.(*http.Transport)

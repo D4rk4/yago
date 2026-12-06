@@ -124,11 +124,13 @@ func TestRunClosesBrowserOnSuccess(t *testing.T) {
 	restoreMainSeams(t)
 	closed := false
 	configuredRedirects := -1
+	var configuredConnectTimeout time.Duration
 	newCrawlerBrowserFetcher = func(
 		launch firefoxfetch.BrowserLaunch, _ yagoegress.Guard,
 		_ firefoxfetch.BrowserPoolObserver,
 	) (*firefoxfetch.BrowserPageFetcher, func(), error) {
 		configuredRedirects = launch.MaxRedirects
+		configuredConnectTimeout = launch.ConnectTimeout
 		return &firefoxfetch.BrowserPageFetcher{}, func() { closed = true }, nil
 	}
 	runCrawlerService = func(
@@ -140,7 +142,9 @@ func TestRunClosesBrowserOnSuccess(t *testing.T) {
 		return nil
 	}
 
-	if err := run(context.Background(), minimalServiceConfig(t)); err != nil {
+	config := minimalServiceConfig(t)
+	config.Crawl.ConnectTimeout = 7 * time.Second
+	if err := run(context.Background(), config); err != nil {
 		t.Fatalf("run: %v", err)
 	}
 	if !closed {
@@ -148,6 +152,13 @@ func TestRunClosesBrowserOnSuccess(t *testing.T) {
 	}
 	if configuredRedirects != DefaultMaxRedirects {
 		t.Fatalf("browser redirect limit = %d, want %d", configuredRedirects, DefaultMaxRedirects)
+	}
+	if configuredConnectTimeout != config.Crawl.ConnectTimeout {
+		t.Fatalf(
+			"browser connect timeout = %v, want %v",
+			configuredConnectTimeout,
+			config.Crawl.ConnectTimeout,
+		)
 	}
 }
 

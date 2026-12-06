@@ -9,7 +9,14 @@ import (
 	"github.com/D4rk4/yago/yagoegress"
 )
 
-const outboundRequestTimeout = 30 * time.Second
+const (
+	outboundRequestTimeout = 30 * time.Second
+	outboundConnectTimeout = 30 * time.Second
+)
+
+var guardedEgressDial = func(guard yagoegress.Guard) yagoegress.DialContext {
+	return (&net.Dialer{Control: guard.DialControl}).DialContext
+}
 
 func newRuntimeEgressClient(config nodeConfig) *http.Client {
 	return newGuardedEgressClient(yagoegress.NewGuard(
@@ -35,10 +42,13 @@ func newRuntimePeerProtocolClient(config nodeConfig) *http.Client {
 }
 
 func newGuardedEgressClientWithTLS(guard yagoegress.Guard, tlsConfig *tls.Config) *http.Client {
-	dialer := &net.Dialer{Control: guard.DialControl}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
-	transport.DialContext = yagoegress.PreferIPv4(nil, dialer.DialContext)
+	transport.DialContext = yagoegress.PreferIPv4Within(
+		outboundConnectTimeout,
+		nil,
+		guardedEgressDial(guard),
+	)
 	if tlsConfig != nil {
 		transport.TLSClientConfig = tlsConfig
 	}
