@@ -3,9 +3,13 @@ package crawlbroker
 import (
 	"context"
 	"errors"
+	"log"
+	"log/slog"
 	"net"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
@@ -42,6 +46,69 @@ func TestOpenServesAndCloses(t *testing.T) {
 func TestNilCrawlBrokerCloseIsSafe(t *testing.T) {
 	var broker *CrawlBroker
 	broker.Close()
+}
+
+func TestCrawlBrokerCloseWaitsForLeaseSweep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		set := withClock(t)
+		base := time.Unix(1_000, 0)
+		set(base)
+		queue := memQueue(t)
+		queue.leaseTTL = time.Minute
+		leaseOne(t, queue, "stale", "worker")
+		set(base.Add(2 * time.Minute))
+
+		started := make(chan struct{})
+		release := make(chan struct{})
+		previousHook := afterLeaseRequeueChunk
+		afterLeaseRequeueChunk = func() {
+			close(started)
+			<-release
+		}
+		t.Cleanup(func() { afterLeaseRequeueChunk = previousHook })
+
+		ctx, cancel := context.WithCancel(context.Background())
+		tick := make(chan time.Time)
+		broker := &CrawlBroker{cancel: cancel, sweepDone: startLeaseSweep(ctx, queue, tick)}
+		tick <- base
+		<-started
+		closed := make(chan struct{})
+		go func() {
+			broker.Close()
+			close(closed)
+		}()
+		synctest.Wait()
+		select {
+		case <-closed:
+			close(release)
+			t.Fatal("broker closed while lease sweep was active")
+		default:
+		}
+		close(release)
+		<-closed
+	})
+}
+
+func TestCrawlBrokerCloseStopsIdleLeaseSweep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue := memQueue(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		broker := &CrawlBroker{
+			cancel:    cancel,
+			sweepDone: startLeaseSweep(ctx, queue, make(chan time.Time)),
+		}
+		closed := make(chan struct{})
+		go func() {
+			broker.Close()
+			close(closed)
+		}()
+		synctest.Wait()
+		select {
+		case <-closed:
+		case <-time.After(time.Second):
+			t.Fatal("broker did not close when lease sweep was idle")
+		}
+	})
 }
 
 func TestOpenReturnsListenError(t *testing.T) {
@@ -240,22 +307,139 @@ func TestSweepLeasesReclaimsExpiredOnTick(t *testing.T) {
 }
 
 func TestSweepLeasesLogsSweepError(t *testing.T) {
-	fixture := scriptedQueue(t)
-	fixture.engine.scanErrors[leaseBucket] = errors.New("scan failed")
+	for _, outcome := range []string{"error", "clean", "canceled"} {
+		t.Run(outcome, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				testSweepLeasesLogsSweepError(t, outcome)
+			})
+		})
+	}
+}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	tick := make(chan time.Time)
-	done := make(chan struct{})
-	go func() {
-		sweepLeases(ctx, fixture.queue, tick)
-		close(done)
+func TestSweepLeasesLogsStorageErrorAfterCancellation(t *testing.T) {
+	for _, test := range []struct {
+		name        string
+		failure     error
+		wantWarning bool
+	}{
+		{name: "storage error", failure: errors.New("synthetic lease scan failure"), wantWarning: true},
+		{name: "cancellation", failure: context.Canceled},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				logs := sweepLogsAfterCancellation(t, test.failure)
+				if test.wantWarning {
+					if strings.Count(logs, "\n") != 1 ||
+						!strings.Contains(logs, "level=WARN") ||
+						!strings.Contains(logs, msgSweepFailed) ||
+						!strings.Contains(logs, test.failure.Error()) {
+						t.Fatalf("sweep failure log = %q, want one warning with the error", logs)
+					}
+				} else if logs != "" {
+					t.Fatalf("canceled sweep logged %q, want no log", logs)
+				}
+			})
+		})
+	}
+}
+
+func sweepLogsAfterCancellation(t *testing.T, failure error) string {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	engine := &cancelingLeaseSweepEngine{
+		scriptedEngine: newScriptedEngine(), cancel: cancel, failure: failure,
+	}
+	storage, err := vault.New(engine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	queue, err := newDurableOrderQueue(storage, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := &relocationLogWriter{logged: make(chan struct{}, 1)}
+	logger := slog.Default()
+	previousOutput, previousFlags := log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewTextHandler(output, nil)))
+	defer func() {
+		slog.SetDefault(logger)
+		log.SetOutput(previousOutput)
+		log.SetFlags(previousFlags)
 	}()
+	engine.fail = true
+	tick := make(chan time.Time)
+	done := startLeaseSweep(ctx, queue, tick)
+	tick <- time.Time{}
+	<-done
+	return output.output.String()
+}
 
-	tick <- time.Unix(0, 0)
-	cancel()
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("sweepLeases did not stop after a failing sweep")
+type cancelingLeaseSweepEngine struct {
+	*scriptedEngine
+	cancel  context.CancelFunc
+	failure error
+	fail    bool
+}
+
+func (engine *cancelingLeaseSweepEngine) View(
+	ctx context.Context,
+	read func(vault.EngineTxn) error,
+) error {
+	if engine.fail {
+		engine.cancel()
+		return engine.failure
+	}
+	return engine.scriptedEngine.View(ctx, read)
+}
+
+func testSweepLeasesLogsSweepError(t *testing.T, outcome string) {
+	t.Helper()
+	fixture := scriptedQueue(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	switch outcome {
+	case "error":
+		fixture.engine.scanErrors[leaseBucket] = errors.New("scan failed")
+	case "clean":
+		fixture.engine.afterViewAt = 4
+		fixture.engine.afterView = cancel
+	case "canceled":
+		fixture.engine.afterViewAt = 1
+		fixture.engine.afterView = cancel
+	}
+	output := &relocationLogWriter{logged: make(chan struct{}, 1)}
+	logger := slog.Default()
+	previousOutput, previousFlags := log.Writer(), log.Flags()
+	slog.SetDefault(slog.New(slog.NewTextHandler(output, nil)))
+	defer func() {
+		slog.SetDefault(logger)
+		log.SetOutput(previousOutput)
+		log.SetFlags(previousFlags)
+	}()
+	tick := make(chan time.Time)
+	done := startLeaseSweep(ctx, fixture.queue, tick)
+	tick <- time.Time{}
+	if outcome == "error" {
+		select {
+		case <-output.logged:
+		case <-time.After(time.Second):
+			cancel()
+			<-done
+			t.Fatal("sweep failure was not logged")
+		}
+		cancel()
+	}
+	<-done
+	logs := output.output.String()
+	if outcome == "error" {
+		if strings.Count(logs, "\n") != 1 ||
+			!strings.Contains(logs, "level=WARN") ||
+			!strings.Contains(logs, msgSweepFailed) {
+			t.Fatalf("sweep failure log = %q, want one warning", logs)
+		}
+	} else if logs != "" {
+		t.Fatalf("%s sweep logged %q, want no log", outcome, logs)
 	}
 }

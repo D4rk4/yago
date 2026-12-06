@@ -318,28 +318,18 @@ func serve(
 	servers ...namedServer,
 ) error {
 	defer closeVault(assembled.rosterVault.dedicated)
+	if assembled.crawl != nil {
+		defer assembled.crawl.Close()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	boundServers, err := bindHTTPServers(servers)
 	if err != nil {
-		cancel()
+		stopPeerReputation(cancel, assembled.peerEvents)
+		assembled.peerLifecycle.Close()
 
 		return err
 	}
-	serveListener := serveHTTPListener
-	errs := make(chan error, len(boundServers))
-	for _, binding := range boundServers {
-		go func(binding boundHTTPServer) {
-			slog.InfoContext(
-				ctx,
-				"serving",
-				slog.String("service", binding.name),
-				slog.String("addr", binding.listener.Addr().String()),
-			)
-			err := serveListener(binding.server, binding.listener)
-			_ = binding.listener.Close()
-			errs <- err
-		}(binding)
-	}
+	errs := serveBoundHTTPServers(ctx, boundServers)
 	var background sync.WaitGroup
 	background.Add(3)
 	startPeerPresenceLoops(ctx, &background, assembled)
@@ -356,7 +346,6 @@ func serve(
 	}()
 	startMaintenanceLoops(ctx, &background, assembled)
 	if assembled.crawl != nil {
-		defer assembled.crawl.Close()
 		background.Add(1)
 		go func() {
 			defer background.Done()

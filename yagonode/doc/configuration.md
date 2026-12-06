@@ -102,9 +102,12 @@ does not close outbound DHT distribution.
 
 The node binds every configured peer, operations, and public-search HTTP
 listener before starting its peer-presence loops. If any HTTP bind fails, it
-closes the listeners already opened and starts no announcement work. A first
-outbound greeting therefore cannot classify the node before its advertised peer
-HTTP endpoint is listening.
+closes the listeners already opened and starts no announcement work. It then
+stops the crawl broker and the peer lifecycle workers before it closes storage.
+The node waits for active crawl RPC handlers and broker workers before it closes
+the crawl state. The peer reputation writer gets the same bounded drain time as
+at a normal shutdown. A first outbound greeting therefore cannot classify the node before
+its advertised peer HTTP endpoint is listening.
 
 ### Storage admission
 

@@ -75,6 +75,10 @@ func assembleTestNode(t *testing.T, config nodeConfig, vault *vault.Vault) node 
 	if err != nil {
 		t.Fatalf("assemble: %v", err)
 	}
+	t.Cleanup(func() {
+		assembled.peerEvents.Close()
+		assembled.peerLifecycle.Close()
+	})
 
 	return assembled
 }
