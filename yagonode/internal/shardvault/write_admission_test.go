@@ -1,6 +1,7 @@
 package shardvault
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -362,6 +363,138 @@ func TestContendedUpdateAdmissionHonorsCancellation(t *testing.T) {
 	engine.writeAdmission.leaveConcurrent()
 	if err == nil {
 		t.Fatal("contended update ignored admission cancellation")
+	}
+}
+
+func TestContendedUpdateReturnsWhenLayoutReadCancels(t *testing.T) {
+	engine := &engine{}
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	finished := make(chan struct{})
+	ctx, cancel := context.WithCancel(t.Context())
+	result := make(chan error, 1)
+	var attempts atomic.Int32
+	go func() {
+		result <- engine.Update(ctx, func(vault.EngineTxn) error {
+			if attempts.Add(1) != 1 {
+				return errors.New("contended callback ran after cancellation")
+			}
+			go func() {
+				engine.globalGate.Lock()
+				close(locked)
+				<-release
+				engine.globalGate.Unlock()
+				close(finished)
+			}()
+			<-locked
+			return errShardContended
+		})
+	}()
+	<-locked
+	deadline := time.Now().Add(time.Second)
+	for {
+		engine.writeAdmission.lock.Lock()
+		contended := engine.writeAdmission.contended
+		engine.writeAdmission.lock.Unlock()
+		if contended {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(release)
+			cancel()
+			<-finished
+			<-result
+			t.Fatal("contended update did not reach admission")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	var err error
+	select {
+	case err = <-result:
+	case <-time.After(time.Second):
+		close(release)
+		<-finished
+		<-result
+		t.Fatal("contended update did not return while the layout lock was held")
+	}
+	close(release)
+	<-finished
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("update error = %v, want cancellation", err)
+	}
+	if attempts.Load() != 1 {
+		t.Fatalf("callback attempts = %d, want 1", attempts.Load())
+	}
+}
+
+func TestContendedUpdateCommitsAfterLayoutReadAvailable(t *testing.T) {
+	engine := openTestEngine(t)
+	locked := make(chan struct{})
+	release := make(chan struct{})
+	finished := make(chan struct{})
+	result := make(chan error, 1)
+	var attempts atomic.Int32
+	key := vault.Key("layout-admission")
+	go func() {
+		result <- engine.Update(t.Context(), func(txn vault.EngineTxn) error {
+			if attempts.Add(1) == 1 {
+				go func() {
+					engine.globalGate.Lock()
+					close(locked)
+					<-release
+					engine.globalGate.Unlock()
+					close(finished)
+				}()
+				<-locked
+				return errShardContended
+			}
+			return txn.Bucket(testBucket).Put(key, []byte("committed"))
+		})
+	}()
+	<-locked
+	deadline := time.Now().Add(time.Second)
+	for {
+		engine.writeAdmission.lock.Lock()
+		contended := engine.writeAdmission.contended
+		engine.writeAdmission.lock.Unlock()
+		if contended {
+			break
+		}
+		if time.Now().After(deadline) {
+			close(release)
+			<-finished
+			<-result
+			t.Fatal("contended update did not reach admission")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if attempts.Load() != 1 {
+		close(release)
+		<-finished
+		<-result
+		t.Fatal("contended callback ran while the layout lock was held")
+	}
+	close(release)
+	<-finished
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatalf("contended update: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("contended update did not commit after the layout lock was released")
+	}
+	if attempts.Load() != 2 {
+		t.Fatalf("callback attempts = %d, want 2", attempts.Load())
+	}
+	if err := engine.View(t.Context(), func(txn vault.EngineTxn) error {
+		if got := txn.Bucket(testBucket).Get(key); !bytes.Equal(got, []byte("committed")) {
+			return fmt.Errorf("stored value = %q", got)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("read committed value: %v", err)
 	}
 }
 

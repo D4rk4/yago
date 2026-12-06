@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -92,6 +93,41 @@ func TestPublishedWordFilterCarriesConcurrentSideSet(t *testing.T) {
 	}
 }
 
+func TestWordFilterRebuildDoesNotPublishStaleGeneration(t *testing.T) {
+	e := pendingWordFilterEngine(t)
+	putWord(t, e, "word0001", "url")
+	index := e.route(testBucket, vault.Key("word0001url"))
+	entered, release := blockWordFilterConstruction(t)
+	result := make(chan error, 1)
+	go func() { result <- e.optimizeWordFilter(t.Context(), index) }()
+	waitForConstruction(t, entered, result)
+	e.globalGate.Lock()
+	e.scheduleWordFilterRebuild(index)
+	replacement := e.wordFilters[index]
+	e.globalGate.Unlock()
+	release()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("stale filter construction did not finish")
+	}
+	if e.wordFilters[index] != replacement || !replacement.degraded {
+		t.Fatal("stale construction replaced the conservative generation")
+	}
+	if err := e.optimizeWordFilter(t.Context(), index); err != nil {
+		t.Fatalf("current generation: %v", err)
+	}
+	if e.wordFilters[index] == replacement || e.wordFilters[index].degraded {
+		t.Fatal("current generation was not published")
+	}
+	if err := e.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWordFilterPagesBoundSnapshotWork(t *testing.T) {
 	e := pendingWordFilterEngine(t)
 	writeWordFilterPageFixtures(t, e.shards[0], wordFilterMaintenancePageRecords+1)
@@ -166,12 +202,39 @@ func TestWordFilterPageIgnoresShortKeys(t *testing.T) {
 func TestWordFilterPageHonorsCancellation(t *testing.T) {
 	e := pendingWordFilterEngine(t)
 	writeRawWordFilterFixture(t, e.shards[0], []byte("word0001-url"))
-	ctx := &cancellationRaceContext{Context: t.Context(), cancelAt: 3}
+	ctx := &wordFilterPhaseContext{Context: t.Context(), engine: e, index: 0}
 	if _, err := e.readWordFilterPage(ctx, 0, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("read error = %v, want context cancellation", err)
 	}
 	if err := e.Close(); err != nil {
 		t.Fatalf("close engine: %v", err)
+	}
+}
+
+type wordFilterPhaseContext struct {
+	context.Context
+	engine *engine
+	index  int
+	armed  atomic.Bool
+}
+
+func (ctx *wordFilterPhaseContext) Err() error {
+	ctx.cancelAfterShardAdmission()
+	if ctx.armed.Load() {
+		return context.Canceled
+	}
+	if err := ctx.Context.Err(); err != nil {
+		return fmt.Errorf("observe test context: %w", err)
+	}
+	return nil
+}
+
+func (ctx *wordFilterPhaseContext) cancelAfterShardAdmission() {
+	ctx.engine.shardLeases.lock.Lock()
+	admitted := ctx.engine.shardLeases.shards[ctx.index].readers > 0
+	ctx.engine.shardLeases.lock.Unlock()
+	if admitted {
+		ctx.armed.Store(true)
 	}
 }
 
@@ -220,9 +283,36 @@ func TestWordFilterMaintenanceWaitAcceptsTimeAndRefusesCancellation(t *testing.T
 func TestWordFilterPublicationRefusesCancellationAfterGateAcquisition(t *testing.T) {
 	e := pendingWordFilterEngine(t)
 	putWord(t, e, "word0001", "url")
-	ctx := &cancellationRaceContext{Context: t.Context(), cancelAt: 5}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
 	index := e.route(testBucket, vault.Key("word0001url"))
-	if err := e.optimizeWordFilter(ctx, index); !errors.Is(err, context.Canceled) {
+	acquired := make(chan struct{})
+	release := make(chan struct{})
+	original := lockWordFilterPublication
+	lockWordFilterPublication = func(gate *sync.RWMutex) {
+		gate.Lock()
+		close(acquired)
+		<-release
+	}
+	t.Cleanup(func() { lockWordFilterPublication = original })
+	result := make(chan error, 1)
+	go func() { result <- e.optimizeWordFilter(ctx, index) }()
+	select {
+	case <-acquired:
+	case err := <-result:
+		t.Fatalf("publication did not acquire the gate: %v", err)
+	case <-time.After(time.Second):
+		t.Fatal("publication did not acquire the gate")
+	}
+	cancel()
+	close(release)
+	var err error
+	select {
+	case err = <-result:
+	case <-time.After(time.Second):
+		t.Fatal("cancelled publication did not return")
+	}
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("publication error = %v, want context cancellation", err)
 	}
 	if !e.wordFilters[index].degraded {

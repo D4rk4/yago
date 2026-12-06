@@ -87,32 +87,52 @@ func (b *shardBucket) prepareShardKeySets(
 	ctx context.Context,
 	keys []vault.Key,
 ) ([]shardKeySet, error) {
-	sets := make([]shardKeySet, len(b.txn.engine.shards))
-	for position, key := range keys {
-		shard := b.txn.engine.route(b.name, key)
-		sets[shard].positions = append(sets[shard].positions, shardKeyPosition{
-			key:      key,
-			position: position,
-		})
+	for {
+		routing := b.txn.engine.routingSnapshot()
+		sets := make([]shardKeySet, routing.shardCount())
+		for position, key := range keys {
+			if err := ctx.Err(); err != nil {
+				return nil, fmt.Errorf("context: %w", err)
+			}
+			shard := routing.route(b.name, key)
+			sets[shard].positions = append(sets[shard].positions, shardKeyPosition{
+				key:      key,
+				position: position,
+			})
+		}
+		for shard := range sets {
+			if len(sets[shard].positions) == 0 {
+				continue
+			}
+			if err := b.txn.leaseShardContext(ctx, shard); err != nil {
+				return nil, err
+			}
+		}
+		if routing != b.txn.engine.routingSnapshot() {
+			continue
+		}
+		if err := b.openShardKeySets(sets); err != nil {
+			return nil, err
+		}
+		return sets, nil
 	}
+}
+
+func (b *shardBucket) openShardKeySets(sets []shardKeySet) error {
 	for shard := range sets {
 		if len(sets[shard].positions) == 0 {
 			continue
 		}
-		if err := ctx.Err(); err != nil {
-			return nil, fmt.Errorf("context: %w", err)
-		}
-		tx, err := b.txn.shard(shard)
+		transaction, err := b.txn.shard(shard)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		sets[shard].bucket = tx.Bucket([]byte(b.name))
+		sets[shard].bucket = transaction.Bucket([]byte(b.name))
 		if sets[shard].bucket == nil {
-			return nil, fmt.Errorf("bucket %s not provisioned", b.name)
+			return fmt.Errorf("bucket %s not provisioned", b.name)
 		}
 	}
-
-	return sets, nil
+	return nil
 }
 
 func readShardKeySets[V any](

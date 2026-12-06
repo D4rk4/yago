@@ -39,6 +39,36 @@ The node preserves the original bytes instead of attempting format repair.
 bbolt can also discard cleanup errors after a failed open.
 The node cannot classify errors that bbolt does not return.
 
+## Mapping reserve
+
+Each shard reserves virtual address space when it opens.
+The reserve is twice the shard file size, rounded up to 1 GiB, with a 4 GiB minimum.
+The reserve does not exceed the largest 1 GiB multiple below the bbolt mapping limit.
+bbolt v1.5.0 sets that limit to `0xFFFFFFFFFFFF` bytes on amd64 and arm64.
+Its `internal/common/bolt_amd64.go` and `bolt_arm64.go` define the limit.
+Its `db.go` rejects a larger mapping request.
+After a successful write, the node requests an extension when the starting high-water size is within 2 GiB of the reserve.
+The request can occur one write after the shard crosses that threshold.
+The 2 GiB margin permits this delay unless one write exceeds the remaining margin.
+A write that exceeds the reserve returns a typed error and requests an extension.
+Each extension uses at most four times the file size, rounded up to 1 GiB, with an 8 GiB minimum.
+Plan for a conservative bound of four times the data size plus 8 GiB for each shard.
+For example, a 98 GiB vault with 14 shards can need up to 504 GiB of address space. A 39-bit arm64 kernel gives a process at most 512 GiB.
+The reserve uses virtual address space and does not allocate the same amount of physical memory.
+The process address-space limit and other mappings also reduce the space available for shards.
+A memory reservation refusal returns a typed error with the shard and requested reserve.
+Other open failures are reported as open failures and leave the shard unchanged.
+The node logs an error when the shard reaches its extension limit.
+
+Split and compaction wait for users of the affected shard.
+Point reads, batch reads, and writes that touch only other shards can proceed during that work.
+Batch reads use their context while they wait for a shard in read and write transactions.
+Scans that require all shards can wait for the affected shard.
+Root-record recovery excludes transactions across the vault when recovery work exists.
+If the old shard handle fails to close after compaction publishes its replacement, the node logs a warning and continues.
+The node syncs the replacement file and its parent directories before it publishes a new layout.
+An uncertain publication blocks the affected shard until the node restarts.
+
 ## Operator procedure
 
 Stop all processes that use the affected data directory before storage recovery.

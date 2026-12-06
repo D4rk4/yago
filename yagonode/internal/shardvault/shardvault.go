@@ -116,10 +116,11 @@ func openEngineWithStartupProgress(
 	}
 
 	e := &engine{
-		shards: shards,
-		dir:    dir,
-		level:  manifest.Level,
-		split:  manifest.Split,
+		shards:               shards,
+		dir:                  dir,
+		level:                manifest.Level,
+		split:                manifest.Split,
+		maintenanceAdmission: make(chan struct{}, 1),
 		// Sized to the cap so a split never grows it: a []sync.Mutex cannot be
 		// appended without copying locks. Indices past the live count stay unused
 		// until the pool grows into them (ADR-0037).
@@ -173,12 +174,18 @@ type engine struct {
 	// 2^level + split shards and route reads them to place a record. They change
 	// only under the exclusive globalGate (a split), so a gate-holding reader
 	// always sees a consistent pair.
-	level           int
-	split           int
-	shardLocks      []sync.Mutex
-	globalGate      sync.RWMutex
-	writeAdmission  writeAdmission
-	contendedWrites contendedWriteQueue
+	level                int
+	split                int
+	shardLocks           []sync.Mutex
+	globalGate           sync.RWMutex
+	shardLeases          shardLeaseSet
+	shardFailures        [maxShards]error
+	mappingExtensions    shardMappingExtensions
+	splitAdmission       sync.Mutex
+	maintenanceAdmission chan struct{}
+	lifecycle            sync.RWMutex
+	writeAdmission       writeAdmission
+	contendedWrites      contendedWriteQueue
 	// viewsInFlight counts active read transactions so bulk writes can yield
 	// the disk to interactive reads (IO-PRIO-01): an Update briefly defers
 	// while reads are running, bounded so readers can never starve writers.
@@ -198,10 +205,7 @@ type engine struct {
 	deferFsync atomic.Bool
 	// wordFilters holds one approximate-membership filter per shard over the
 	// configured bucket's term-key prefixes (PERF-READ-01, ADR-0039), so a
-	// fan-out read skips the shards that provably lack a term. It is parallel to
-	// shards (len(wordFilters) == len(shards)) and mutated only under the
-	// exclusive gate; it stays nil when WithWordFilter is not set, which disables
-	// the optimization.
+	// fan-out read skips the shards that provably lack a term.
 	wordFilters []*wordFilter
 	// wordFilterBucket and wordFilterWidth name the filtered collection and its
 	// term-key prefix length, injected by the assembly layer so the engine stays
@@ -228,10 +232,21 @@ func (e *engine) route(bucket vault.Name, key vault.Key) int {
 // wider mask, the rest still use the level mask. With split == 0 this is exactly
 // hash mod 2^level — the pre-ADR-0037 routing — so an unsplit pool is unchanged.
 func (e *engine) locate(sum uint64) int {
-	wide := sum & (uint64(1)<<(e.level+1) - 1)
+	return (layoutManifest{Level: e.level, Split: e.split}).locate(sum)
+}
+
+func (m layoutManifest) route(bucket vault.Name, key vault.Key) int {
+	hash := xxhash.New()
+	_, _ = hash.WriteString(string(bucket))
+	_, _ = hash.Write(key)
+	return m.locate(hash.Sum64())
+}
+
+func (m layoutManifest) locate(sum uint64) int {
+	wide := sum & (uint64(1)<<(m.Level+1) - 1)
 	full := int(wide) //nolint:gosec // wide < 2^(level+1) ≤ 2·maxShards.
-	half := full & (1<<e.level - 1)
-	if half >= e.split {
+	half := full & (1<<m.Level - 1)
+	if half >= m.Split {
 		return half
 	}
 
@@ -239,17 +254,32 @@ func (e *engine) locate(sum uint64) int {
 }
 
 func (e *engine) Provision(name vault.Name) error {
-	e.globalGate.RLock()
-	defer e.globalGate.RUnlock()
+	if name == vault.Name(rootRecordQuarantineBucket) {
+		return &ReservedBucketNameError{Name: name}
+	}
+	e.lifecycle.RLock()
+	defer e.lifecycle.RUnlock()
+	e.splitAdmission.Lock()
+	defer e.splitAdmission.Unlock()
 
-	for i, db := range e.shards {
-		err := db.Update(func(tx *bolt.Tx) error {
+	for i := range e.shardCount() {
+		txn := e.newShardTxn(context.Background(), false, false)
+		read, err := txn.shard(i)
+		if err != nil {
+			txn.release()
+			return fmt.Errorf("provision bucket %s on shard %d: %w", name, i, err)
+		}
+		db := read.DB()
+		_ = read.Rollback()
+		txn.open[i] = nil
+		err = e.updatePublishedShard(i, db, func(tx *bolt.Tx) error {
 			if _, createErr := tx.CreateBucketIfNotExists([]byte(name)); createErr != nil {
 				return fmt.Errorf("create bucket: %w", createErr)
 			}
 
 			return nil
 		})
+		txn.releaseLocks()
 		if err != nil {
 			return fmt.Errorf("provision bucket %s on shard %d: %w", name, i, err)
 		}
@@ -259,41 +289,66 @@ func (e *engine) Provision(name vault.Name) error {
 }
 
 func (e *engine) Update(ctx context.Context, fn func(vault.EngineTxn) error) error {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
+		return err
+	}
+	defer e.lifecycle.RUnlock()
 	e.yieldToReads(ctx)
-	if err := e.writeAdmission.enterConcurrent(ctx); err != nil {
-		return err
+	for {
+		if err := e.writeAdmission.enterConcurrent(ctx); err != nil {
+			return err
+		}
+		if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
+			e.writeAdmission.leaveConcurrent()
+			return err
+		}
+		e.globalGate.RUnlock()
+		var err error
+		func() {
+			defer e.writeAdmission.leaveConcurrent()
+			err = e.runUpdateContext(ctx, fn, true)
+		}()
+		var refusal *ShardMappingLimitError
+		if errors.As(err, &refusal) {
+			return err
+		}
+		var waiting *shardMaintenanceWaitError
+		if errors.As(err, &waiting) {
+			if err := e.waitForShard(ctx, waiting); err != nil {
+				return err
+			}
+			continue
+		}
+		if !errors.Is(err, errShardContended) {
+			return err
+		}
+		return e.updateContended(ctx, fn)
 	}
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
-		e.writeAdmission.leaveConcurrent()
-
-		return err
-	}
-	err := e.runUpdate(fn, true)
-	e.globalGate.RUnlock()
-	e.writeAdmission.leaveConcurrent()
-	if !errors.Is(err, errShardContended) {
-		return err
-	}
-
-	return e.updateContended(ctx, fn)
 }
 
 // runUpdate executes one update attempt; tryLocks selects the fast path that
 // takes per-shard locks and aborts on contention.
 func (e *engine) runUpdate(fn func(vault.EngineTxn) error, tryLocks bool) error {
-	txn := &shardTxn{
-		engine:   e,
-		writable: true,
-		tryLocks: tryLocks,
-		open:     make([]*bolt.Tx, len(e.shards)),
-	}
-	defer txn.releaseLocks()
+	return e.runUpdateContext(context.Background(), fn, tryLocks)
+}
+
+func (e *engine) runUpdateContext(
+	ctx context.Context,
+	fn func(vault.EngineTxn) error,
+	tryLocks bool,
+) error {
+	txn := e.newShardTxn(ctx, true, tryLocks)
+	defer txn.release()
 	err := fn(txn)
 	if txn.accessErr != nil {
 		err = txn.accessErr
 	}
 	if err != nil {
 		txn.rollback()
+		var waiting *shardMaintenanceWaitError
+		if errors.As(err, &waiting) {
+			return waiting
+		}
 		if errors.Is(err, errShardContended) {
 			return errShardContended
 		}
@@ -311,19 +366,21 @@ func (e *engine) runUpdate(fn func(vault.EngineTxn) error, tryLocks bool) error 
 }
 
 func (e *engine) View(ctx context.Context, fn func(vault.EngineTxn) error) error {
-	// Readers hold the gate shared so a compaction swap (exclusive) waits for
-	// in-flight reads to finish and no read starts mid-swap. The rollback defer
-	// is declared last so it runs before the gate is released.
 	if !vault.IsBackgroundRead(ctx) {
 		e.viewsInFlight.Add(1)
 		defer e.viewsInFlight.Add(-1)
 	}
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
+		return err
+	}
+	defer e.lifecycle.RUnlock()
 	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
 		return err
 	}
-	defer e.globalGate.RUnlock()
+	e.globalGate.RUnlock()
 
-	txn := &shardTxn{engine: e, open: make([]*bolt.Tx, len(e.shards))}
+	txn := e.newShardTxn(ctx, false, false)
+	defer txn.releaseLocks()
 	defer txn.rollback()
 	err := fn(txn)
 	if txn.accessErr != nil {
@@ -365,17 +422,21 @@ func (e *engine) yieldToReads(ctx context.Context) {
 // and thrashes. Compaction (the periodic maintenance pass) is what returns the
 // freed pages to the OS and shrinks the files.
 func (e *engine) UsedBytes(ctx context.Context) (int64, error) {
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
 		return 0, err
 	}
-	defer e.globalGate.RUnlock()
-
+	defer e.lifecycle.RUnlock()
+	e.globalGate.RLock()
+	count := len(e.shards)
+	e.globalGate.RUnlock()
 	var total int64
-	for i, db := range e.shards {
-		if err := ctx.Err(); err != nil {
-			return 0, fmt.Errorf("measure shard usage: %w", err)
-		}
-		live, err := liveBytes(db)
+	for i := range count {
+		var live int64
+		err := e.withShard(ctx, i, func(db *bolt.DB) error {
+			var err error
+			live, err = liveBytes(db)
+			return err
+		})
 		if err != nil {
 			return 0, fmt.Errorf("measure shard %d: %w", i, err)
 		}
@@ -430,11 +491,21 @@ func (e *engine) DeferredFsyncEnabled() bool { return e.deferFsync.Load() }
 // before traffic; the setting is restart-required so NoSync is never flipped
 // under a live writer (ADR-0038).
 func (e *engine) SetDeferredFsync(enabled bool) {
-	e.globalGate.RLock()
-	defer e.globalGate.RUnlock()
-
-	for _, db := range e.shards {
-		db.NoSync = enabled
+	e.maintenanceAdmission <- struct{}{}
+	defer func() { <-e.maintenanceAdmission }()
+	e.lifecycle.RLock()
+	defer e.lifecycle.RUnlock()
+	for index := range e.shardCount() {
+		intent := e.shardLeases.intent(index)
+		_ = e.shardLeases.acquireExclusive(context.Background(), index, intent)
+		e.globalGate.RLock()
+		db := e.shards[index]
+		failure := e.shardFailures[index]
+		e.globalGate.RUnlock()
+		if failure == nil {
+			db.NoSync = enabled
+		}
+		e.shardLeases.releaseExclusive(index, intent)
 	}
 	e.deferFsync.Store(enabled)
 }
@@ -450,13 +521,15 @@ var pauseBetweenShardSyncs = sleepWithContext
 
 // SyncShards flushes each shard's deferred writes to disk, pausing briefly
 // between shards so the fsyncs spread across the interval instead of landing as
-// one synchronized storm (ADR-0038). Each shard is flushed under the shared gate
-// so a concurrent split or compaction cannot close it mid-flush; the pause is
-// taken with the gate released. With per-commit fsync on, the writes are already
+// one synchronized storm (ADR-0038). With per-commit fsync on, the writes are already
 // durable and each flush is cheap.
 func (e *engine) SyncShards(ctx context.Context) error {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
+		return err
+	}
+	defer e.lifecycle.RUnlock()
 	for index := 0; ; index++ {
-		last, err := e.syncShard(index)
+		last, err := e.syncShard(ctx, index)
 		if err != nil {
 			return err
 		}
@@ -469,20 +542,16 @@ func (e *engine) SyncShards(ctx context.Context) error {
 	}
 }
 
-// syncShard flushes one shard by index under the shared gate and reports whether
-// it was the last shard. An index past the pool (an empty vault) reports done.
-func (e *engine) syncShard(index int) (last bool, err error) {
-	e.globalGate.RLock()
-	defer e.globalGate.RUnlock()
-
-	if index >= len(e.shards) {
+func (e *engine) syncShard(ctx context.Context, index int) (last bool, err error) {
+	count := e.shardCount()
+	if index >= count {
 		return true, nil
 	}
-	if syncErr := syncDB(e.shards[index]); syncErr != nil {
-		return false, fmt.Errorf("sync shard %d: %w", index, syncErr)
+	if err := e.withShard(ctx, index, syncDB); err != nil {
+		return false, fmt.Errorf("sync shard %d: %w", index, err)
 	}
 
-	return index == len(e.shards)-1, nil
+	return index == count-1, nil
 }
 
 // sleepWithContext waits for d or until ctx is cancelled, whichever comes first.
@@ -507,9 +576,12 @@ func storageAtCapacityError(err error) bool {
 // shardTxn is the lazy multi-shard transaction handed to Engine callers.
 type shardTxn struct {
 	engine    *engine
+	ctx       context.Context
+	sequence  uint64
 	writable  bool
 	tryLocks  bool
 	held      []int
+	leased    []int
 	open      []*bolt.Tx
 	accessErr error
 }
@@ -527,8 +599,11 @@ func (t *shardTxn) latchAccessError(err error) {
 // the attempt with errShardContended instead of risking a lazy-open deadlock
 // against the writer holding it.
 func (t *shardTxn) shard(index int) (*bolt.Tx, error) {
-	if t.open[index] != nil {
+	if index < len(t.open) && t.open[index] != nil {
 		return t.open[index], nil
+	}
+	if err := t.leaseShard(index); err != nil {
+		return nil, err
 	}
 	if t.writable && t.tryLocks {
 		if !t.engine.shardLocks[index].TryLock() {
@@ -536,9 +611,19 @@ func (t *shardTxn) shard(index int) (*bolt.Tx, error) {
 		}
 		t.held = append(t.held, index)
 	}
-	tx, err := t.engine.shards[index].Begin(t.writable)
+	t.engine.globalGate.RLock()
+	database := t.engine.shards[index]
+	failure := t.engine.shardFailures[index]
+	t.engine.globalGate.RUnlock()
+	if failure != nil {
+		return nil, fmt.Errorf("access shard %d: %w", index, failure)
+	}
+	tx, err := database.Begin(t.writable)
 	if err != nil {
 		return nil, fmt.Errorf("begin shard %d: %w", index, err)
+	}
+	if index >= len(t.open) {
+		t.open = append(t.open, make([]*bolt.Tx, index-len(t.open)+1)...)
 	}
 	t.open[index] = tx
 
@@ -551,6 +636,10 @@ func (t *shardTxn) releaseLocks() {
 		t.engine.shardLocks[index].Unlock()
 	}
 	t.held = nil
+	for _, index := range t.leased {
+		t.engine.shardLeases.releaseShared(index)
+	}
+	t.leased = nil
 }
 
 func (t *shardTxn) commit() error {
@@ -565,7 +654,7 @@ func (t *shardTxn) commit() error {
 		}
 	}
 
-	return commitShardTransactions(t.open)
+	return t.engine.completeShardCommits(commitShardTransactions(t.open))
 }
 
 func (t *shardTxn) rollback() {
@@ -577,6 +666,9 @@ func (t *shardTxn) rollback() {
 }
 
 func (t *shardTxn) Bucket(name vault.Name) vault.EngineBucket {
+	if name == vault.Name(rootRecordQuarantineBucket) {
+		t.latchAccessError(&ReservedBucketNameError{Name: name})
+	}
 	return &shardBucket{txn: t, name: name}
 }
 
@@ -588,7 +680,7 @@ type shardBucket struct {
 
 // boltBucketFor resolves the bbolt bucket on the record's shard.
 func (b *shardBucket) boltBucketFor(key vault.Key) (*bolt.Bucket, error) {
-	tx, err := b.txn.shard(b.txn.engine.route(b.name, key))
+	tx, err := b.txn.shardForKey(b.name, key)
 	if err != nil {
 		return nil, err
 	}
@@ -683,8 +775,12 @@ func (b *shardBucket) Scan(prefix vault.Key, fn func(vault.Key, []byte) (bool, e
 
 // openCursors positions one cursor per shard at the scan prefix.
 func (b *shardBucket) openCursors(prefix vault.Key) (scanHeap, error) {
-	cursors := make(scanHeap, 0, len(b.txn.engine.shards))
-	for shardIndex := range b.txn.engine.shards {
+	count, err := b.txn.pinShardSet()
+	if err != nil {
+		return nil, err
+	}
+	cursors := make(scanHeap, 0, count)
+	for shardIndex := range count {
 		if b.txn.engine.canSkipShard(shardIndex, b.name, prefix) {
 			continue
 		}

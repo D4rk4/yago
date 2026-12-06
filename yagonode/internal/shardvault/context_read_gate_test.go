@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	bolt "go.etcd.io/bbolt"
-
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -132,8 +130,17 @@ func TestGlobalReadStopsWhenCancellationRacesRetry(t *testing.T) {
 }
 
 func TestUsedBytesStopsBetweenShardMeasurements(t *testing.T) {
-	engine := &engine{shards: make([]*bolt.DB, 1)}
-	ctx := &cancellationRaceContext{Context: context.Background(), cancelAt: 3}
+	engine := openTestEngine(t)
+	probe := &cancellationRaceContext{Context: context.Background(), cancelAt: 1 << 30}
+	var gate sync.RWMutex
+	if err := acquireGlobalRead(probe, &gate); err != nil {
+		t.Fatal(err)
+	}
+	gate.RUnlock()
+	ctx := &cancellationRaceContext{
+		Context:  context.Background(),
+		cancelAt: probe.calls.Load() + 2,
+	}
 	if _, err := engine.UsedBytes(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want context cancellation", err)
 	}

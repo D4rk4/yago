@@ -4,16 +4,23 @@ import (
 	"context"
 	"fmt"
 	"math"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 func (e *engine) CompactionHeadroom(ctx context.Context) (uint64, error) {
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
 		return 0, err
 	}
-	defer e.globalGate.RUnlock()
+	defer e.lifecycle.RUnlock()
 	var largest int64
-	for shard, database := range e.shards {
-		size, free, err := shardSizeAndFree(database)
+	for shard := range e.shardCount() {
+		var size, free int64
+		err := e.withShard(ctx, shard, func(database *bolt.DB) error {
+			var err error
+			size, free, err = shardSizeAndFree(database)
+			return err
+		})
 		if err != nil {
 			return 0, fmt.Errorf("measure compactable shard %d: %w", shard, err)
 		}
@@ -26,24 +33,32 @@ func (e *engine) CompactionHeadroom(ctx context.Context) (uint64, error) {
 }
 
 func (e *engine) ShardGrowthHeadroom(ctx context.Context) (uint64, error) {
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
 		return 0, err
 	}
-	defer e.globalGate.RUnlock()
+	defer e.lifecycle.RUnlock()
+	e.globalGate.RLock()
+	count, split := len(e.shards), e.split
+	e.globalGate.RUnlock()
 	var used int64
 	var splitSize int64
-	for shard, database := range e.shards {
-		size, free, err := shardSizeAndFree(database)
+	for shard := range count {
+		var size, free int64
+		err := e.withShard(ctx, shard, func(database *bolt.DB) error {
+			var err error
+			size, free, err = shardSizeAndFree(database)
+			return err
+		})
 		if err != nil {
 			return 0, fmt.Errorf("measure shard %d growth headroom: %w", shard, err)
 		}
 		live := max(size-free, 0)
 		used = saturatingShardBytes(used, live)
-		if shard == e.split {
+		if shard == split {
 			splitSize = size
 		}
 	}
-	target := shardStorageTarget(len(e.shards))
+	target := shardStorageTarget(count)
 	if used <= target {
 		return 0, nil
 	}

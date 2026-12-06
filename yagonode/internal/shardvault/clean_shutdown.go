@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 type shardShutdownOperations struct {
@@ -14,7 +15,10 @@ type shardShutdownOperations struct {
 }
 
 func (e *engine) Close() error {
+	e.stopShardMappingExtensions()
 	e.stopWordFilterMaintenance()
+	e.lifecycle.Lock()
+	defer e.lifecycle.Unlock()
 	e.globalGate.Lock()
 	defer e.globalGate.Unlock()
 
@@ -39,6 +43,9 @@ func closeShardDatabases(
 		database.NoSync = false
 		database.NoFreelistSync = false
 		if err := operations.checkpoint(database); err != nil {
+			if errors.Is(err, boltErrors.ErrMaxSizeReached) {
+				err = &ShardMappingLimitError{shard: shard, cause: err}
+			}
 			failures = append(failures, fmt.Errorf("checkpoint shard %d: %w", shard, err))
 			if deferredFsync {
 				if syncErr := operations.sync(database); syncErr != nil {

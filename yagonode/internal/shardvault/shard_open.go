@@ -16,12 +16,12 @@ const (
 )
 
 func openOrQuarantineShard(path string, shard int) (*bolt.DB, error) {
-	database, err := openBolt(path, 0o600, openTimeoutOptions())
+	database, err := openReservedShard(path, shard)
 	if err == nil {
 		return database, nil
 	}
 	if err != boltErrors.ErrChecksum {
-		return nil, fmt.Errorf("open shard %d: %w", shard+1, err)
+		return nil, fmt.Errorf("open shard %d at %s: %w", shard+1, path, err)
 	}
 	if renameErr := unix.Renameat2(
 		unix.AT_FDCWD,
@@ -37,9 +37,9 @@ func openOrQuarantineShard(path string, shard int) (*bolt.DB, error) {
 		slog.String("path", path),
 		slog.Any("error", err),
 	)
-	database, err = openBolt(path, 0o600, openTimeoutOptions())
+	database, err = openReservedShard(path, shard)
 	if err != nil {
-		return nil, fmt.Errorf("recreate quarantined shard %d: %w", shard+1, err)
+		return nil, fmt.Errorf("recreate quarantined shard %d at %s: %w", shard+1, path, err)
 	}
 
 	return database, nil

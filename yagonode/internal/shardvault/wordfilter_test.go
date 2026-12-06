@@ -3,6 +3,7 @@ package shardvault
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -161,6 +162,32 @@ func TestEngineWordFilterSkipsEmptyShardsThenFindsWrites(t *testing.T) {
 	// A different, unwritten word is still skipped everywhere.
 	if got := scanWord(t, e, "word9999"); got != 0 {
 		t.Fatalf("unwritten word scan = %d, want 0", got)
+	}
+}
+
+func TestWordFilterScanDoesNotOpenSkippedShards(t *testing.T) {
+	e := openFilterEngine(t)
+	err := e.Update(t.Context(), func(tx vault.EngineTxn) error {
+		shards := tx.(*shardTxn)
+		if err := tx.Bucket(testBucket).
+			Scan(vault.Key("word0001"), func(vault.Key, []byte) (bool, error) {
+				return true, nil
+			}); err != nil {
+			return fmt.Errorf("scan fixture: %w", err)
+		}
+		for index, opened := range shards.open {
+			if opened != nil {
+				return fmt.Errorf("skipped shard %d has a transaction", index)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("scan skipped shards: %v", err)
+	}
+	putWord(t, e, "word0001", "url")
+	if got := scanWord(t, e, "word0001"); got != 1 {
+		t.Fatalf("scan after write = %d, want 1", got)
 	}
 }
 

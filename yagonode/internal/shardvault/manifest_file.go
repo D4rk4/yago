@@ -8,6 +8,26 @@ import (
 	"path/filepath"
 )
 
+type shardDurabilityError struct {
+	cause error
+}
+
+func (err *shardDurabilityError) Error() string {
+	return fmt.Sprintf("sync published shard: %v", err.cause)
+}
+
+func (err *shardDurabilityError) Unwrap() error { return err.cause }
+
+type manifestDurabilityError struct {
+	cause error
+}
+
+func (err *manifestDurabilityError) Error() string {
+	return fmt.Sprintf("sync published shard manifest: %v", err.cause)
+}
+
+func (err *manifestDurabilityError) Unwrap() error { return err.cause }
+
 type manifestFile interface {
 	io.Writer
 	Name() string
@@ -21,6 +41,7 @@ var (
 	}
 	renameManifestFile = os.Rename
 	syncManifestFile   = (*os.File).Sync
+	syncShardFile      = (*os.File).Sync
 )
 
 func manifestBytes(m layoutManifest) []byte {
@@ -56,6 +77,14 @@ func writeManifestFile(path string, m layoutManifest) (string, error) {
 }
 
 func syncManifestDirectoryAncestry(dir string) error {
+	return syncDirectoryAncestry(dir, syncManifestFile)
+}
+
+func syncShardDirectoryAncestry(dir string) error {
+	return syncDirectoryAncestry(dir, syncShardFile)
+}
+
+func syncDirectoryAncestry(dir string, syncDirectory func(*os.File) error) error {
 	absolute, err := filepath.Abs(dir)
 	if err != nil {
 		return fmt.Errorf("resolve shard manifest directory: %w", err)
@@ -69,7 +98,7 @@ func syncManifestDirectoryAncestry(dir string) error {
 		if err != nil {
 			return fmt.Errorf("open shard manifest directory: %w", err)
 		}
-		syncErr := syncManifestFile(directory)
+		syncErr := syncDirectory(directory)
 		closeErr := directory.Close()
 		if err := errors.Join(syncErr, closeErr); err != nil {
 			return fmt.Errorf("sync shard manifest directory: %w", err)

@@ -4,38 +4,38 @@ import (
 	"context"
 	"fmt"
 
-	bolt "go.etcd.io/bbolt"
-
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
 func (e *engine) BucketProvisioned(ctx context.Context, name vault.Name) (bool, error) {
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
 		return false, err
 	}
-	defer e.globalGate.RUnlock()
+	defer e.lifecycle.RUnlock()
+	txn := e.newShardTxn(ctx, false, false)
+	defer txn.release()
+	count, err := txn.pinShardSet()
+	if err != nil {
+		return false, err
+	}
 	presentShards := 0
-	for shard, database := range e.shards {
-		present := false
-		if err := database.View(func(tx *bolt.Tx) error {
-			present = tx.Bucket([]byte(name)) != nil
-
-			return nil
-		}); err != nil {
-			return false, fmt.Errorf("inspect bucket %s on shard %d: %w", name, shard, err)
+	for shard := range count {
+		read, err := txn.shard(shard)
+		if err != nil {
+			return false, err
 		}
-		if present {
+		if read.Bucket([]byte(name)) != nil {
 			presentShards++
 		}
 	}
-	if presentShards != 0 && presentShards != len(e.shards) {
+	if presentShards != 0 && presentShards != count {
 		return false, fmt.Errorf(
 			"inspect bucket %s: present on %d of %d shards",
 			name,
 			presentShards,
-			len(e.shards),
+			count,
 		)
 	}
 
-	return presentShards == len(e.shards), nil
+	return presentShards == count, nil
 }

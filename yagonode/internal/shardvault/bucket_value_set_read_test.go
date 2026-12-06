@@ -219,7 +219,7 @@ func TestShardKeySetReadRejectsCanceledAndClosedShard(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("presence cancellation=%v", err)
 	}
-	staged := &shardSetCancellationContext{Context: t.Context(), openChecks: 1}
+	staged := &shardSetCancellationContext{Context: t.Context(), openChecks: 2}
 	err = shards.View(t.Context(), func(tx vault.EngineTxn) error {
 		_, err := tx.Bucket(testBucket).(*shardBucket).ReadPresence(
 			staged,

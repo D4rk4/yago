@@ -21,7 +21,10 @@ const (
 	wordFilterMaintenanceFailure     = "vault word filter maintenance failed"
 )
 
-var pauseWordFilterMaintenance = waitWordFilterMaintenance
+var (
+	pauseWordFilterMaintenance = waitWordFilterMaintenance
+	lockWordFilterPublication  = (*sync.RWMutex).Lock
+)
 
 type wordFilterMaintenance struct {
 	lock     sync.Mutex
@@ -176,6 +179,9 @@ func (e *engine) runWordFilterMaintenance(ctx context.Context, done chan struct{
 }
 
 func (e *engine) optimizeWordFilter(ctx context.Context, index int) error {
+	e.globalGate.RLock()
+	generation := e.wordFilters[index]
+	e.globalGate.RUnlock()
 	keys, err := e.collectWordFilterTerms(ctx, index)
 	if err != nil {
 		return err
@@ -191,12 +197,15 @@ func (e *engine) optimizeWordFilter(ctx context.Context, index int) error {
 		return fmt.Errorf("publish shard %d word filter: %w", index+1, err)
 	}
 
-	e.globalGate.Lock()
+	lockWordFilterPublication(&e.globalGate)
 	defer e.globalGate.Unlock()
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("publish shard %d word filter: %w", index+1, err)
 	}
 	current := e.wordFilters[index]
+	if current != generation {
+		return nil
+	}
 	current.mu.Lock()
 	replacement := &wordFilter{static: static, side: current.side}
 	current.mu.Unlock()
@@ -239,45 +248,51 @@ func (e *engine) readWordFilterPage(
 	index int,
 	after []byte,
 ) (wordFilterPage, error) {
-	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
-		return wordFilterPage{}, fmt.Errorf("read word filter page: %w", err)
-	}
-	defer e.globalGate.RUnlock()
 	page := wordFilterPage{terms: make([]uint64, 0, wordFilterMaintenancePageRecords)}
-	err := e.shards[index].View(func(tx *bolt.Tx) error {
-		bucket := tx.Bucket([]byte(e.wordFilterBucket))
-		if bucket == nil {
-			page.complete = true
+	err := e.withShard(ctx, index, func(database *bolt.DB) error {
+		return database.View(func(tx *bolt.Tx) error {
+			bucket := tx.Bucket([]byte(e.wordFilterBucket))
+			if bucket == nil {
+				page.complete = true
 
-			return nil
-		}
-		cursor := bucket.Cursor()
-		key, _ := cursor.First()
-		if len(after) > 0 {
-			key, _ = cursor.Seek(after)
-			if bytes.Equal(key, after) {
-				key, _ = cursor.Next()
+				return nil
 			}
-		}
-		for records := 0; key != nil && records < wordFilterMaintenancePageRecords; records++ {
-			if err := ctx.Err(); err != nil {
-				return fmt.Errorf("observe word filter page context: %w", err)
-			}
-			page.last = append(page.last[:0], key...)
-			if len(key) >= e.wordFilterWidth {
-				page.terms = append(page.terms, xxhash.Sum64(key[:e.wordFilterWidth]))
-			}
-			key, _ = cursor.Next()
-		}
-		page.complete = key == nil
-
-		return nil
+			return e.collectWordFilterPage(ctx, bucket, after, &page)
+		})
 	})
 	if err != nil {
 		return wordFilterPage{}, fmt.Errorf("scan shard %d word keys: %w", index+1, err)
 	}
 
 	return page, nil
+}
+
+func (e *engine) collectWordFilterPage(
+	ctx context.Context,
+	bucket *bolt.Bucket,
+	after []byte,
+	page *wordFilterPage,
+) error {
+	cursor := bucket.Cursor()
+	key, _ := cursor.First()
+	if len(after) > 0 {
+		key, _ = cursor.Seek(after)
+		if bytes.Equal(key, after) {
+			key, _ = cursor.Next()
+		}
+	}
+	for records := 0; key != nil && records < wordFilterMaintenancePageRecords; records++ {
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("observe word filter page context: %w", err)
+		}
+		page.last = append(page.last[:0], key...)
+		if len(key) >= e.wordFilterWidth {
+			page.terms = append(page.terms, xxhash.Sum64(key[:e.wordFilterWidth]))
+		}
+		key, _ = cursor.Next()
+	}
+	page.complete = key == nil
+	return nil
 }
 
 func (e *engine) wordFilterMaintenanceDemand() bool {

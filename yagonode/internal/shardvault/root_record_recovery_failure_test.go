@@ -478,12 +478,13 @@ func TestOpenSplitAndMigrationRejectUnrecoverableRootRecords(t *testing.T) {
 
 type closeShardOnContextCheck struct {
 	context.Context
-	database *bolt.DB
-	closed   bool
+	database  *bolt.DB
+	recovered bool
+	closed    bool
 }
 
 func (ctx *closeShardOnContextCheck) Err() error {
-	if !ctx.closed {
+	if ctx.recovered && !ctx.closed {
 		ctx.closed = true
 		_ = ctx.database.Close()
 	}
@@ -492,16 +493,36 @@ func (ctx *closeShardOnContextCheck) Err() error {
 }
 
 func TestCompactReportsShardFailureAfterRecovery(t *testing.T) {
-	engine := openTestEngine(t)
-	ctx := &closeShardOnContextCheck{Context: context.Background(), database: engine.shards[0]}
-	_, err := engine.Compact(ctx)
+	shardEngine := openTestEngine(t)
+	ctx := &closeShardOnContextCheck{Context: context.Background(), database: shardEngine.shards[0]}
+	putRootRecordQuarantine(t, shardEngine.shards[0], rootRecord{
+		key:    []byte("compaction-phase"),
+		stored: encodeValue([]byte("retained")),
+	})
+	recover := recoverCompactionRootRecords
+	recoverCompactionRootRecords = func(engine *engine, ctx context.Context, logger *slog.Logger) error {
+		err := recover(engine, ctx, logger)
+		if err == nil {
+			ctx.(*closeShardOnContextCheck).recovered = true
+		}
+		return err
+	}
+	t.Cleanup(func() { recoverCompactionRootRecords = recover })
+	_, err := shardEngine.Compact(ctx)
 	assertErrorContains(t, err, "compact shard 0")
+}
+
+func TestCompactSucceedsWithoutShardFailure(t *testing.T) {
+	engine := openTestEngine(t)
+	if _, err := engine.Compact(t.Context()); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
 }
 
 func TestCompactShardReportsMeasureFailure(t *testing.T) {
 	engine := openTestEngine(t)
 	_ = engine.shards[0].Close()
-	_, _, err := engine.compactShard(0)
+	_, _, err := engine.compactShard(t.Context(), 0)
 	assertErrorContains(t, err, "database not open")
 }
 

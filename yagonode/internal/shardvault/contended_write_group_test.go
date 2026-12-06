@@ -11,6 +11,7 @@ import (
 	"time"
 
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
@@ -311,6 +312,165 @@ func TestContendedWriteGroupReportsAFailedCommitToEveryMember(t *testing.T) {
 	}
 	commitTx = savedCommit
 	assertSameRecords(t, map[string]string{}, readAllRecords(t, e))
+}
+
+func TestContendedGroupReserveRefusalIsNotRetried(t *testing.T) {
+	e := openTestEngine(t)
+	keys := keysOnOneShard(e, 2)
+	var callbacks atomic.Int32
+	savedCommit := commitTx
+	t.Cleanup(func() { commitTx = savedCommit })
+	commitTx = func(*bolt.Tx) error { return boltErrors.ErrMaxSizeReached }
+	holdContendedAdmission(t, e)
+	updates := make([]func(vault.EngineTxn) error, 0, len(keys))
+	for _, key := range keys {
+		updates = append(updates, func(tx vault.EngineTxn) error {
+			callbacks.Add(1)
+			return putRecord(key)(tx)
+		})
+	}
+	outcomes := startContendedWrites(t, e, updates)
+	e.writeAdmission.leaveContended()
+	for _, outcome := range outcomes {
+		var refused *ShardMappingLimitError
+		if err := receiveOutcome(t, outcome); !errors.As(err, &refused) ||
+			!errors.Is(err, boltErrors.ErrMaxSizeReached) {
+			t.Fatalf("group refusal = %v", err)
+		}
+	}
+	commitTx = savedCommit
+	e.mappingExtensions.active.Wait()
+	if callbacks.Load() != int32(len(keys)) {
+		t.Fatalf("callback count = %d", callbacks.Load())
+	}
+	assertSameRecords(t, map[string]string{}, readAllRecords(t, e))
+	if err := e.updateContended(t.Context(), putRecord(keys[0])); err != nil {
+		t.Fatalf("write after reserve extension: %v", err)
+	}
+	assertSameRecords(t, recordsFor(keys[0]), readAllRecords(t, e))
+}
+
+func TestContendedRetryReserveRefusalIsNotRetried(t *testing.T) {
+	e := openTestEngine(t)
+	key := keysOnOneShard(e, 1)[0]
+	failure := errors.New("group member refused")
+	var callbacks atomic.Int32
+	savedCommit := commitTx
+	t.Cleanup(func() { commitTx = savedCommit })
+	commitTx = func(*bolt.Tx) error { return boltErrors.ErrMaxSizeReached }
+	holdContendedAdmission(t, e)
+	accepted := make(chan error, 1)
+	go func() {
+		accepted <- e.updateContended(t.Context(), func(tx vault.EngineTxn) error {
+			callbacks.Add(1)
+			return putRecord(key)(tx)
+		})
+	}()
+	waitForQueuedContendedWrites(t, e, 1)
+	refused := make(chan error, 1)
+	go func() {
+		refused <- e.updateContended(t.Context(), func(vault.EngineTxn) error { return failure })
+	}()
+	waitForQueuedContendedWrites(t, e, 2)
+	e.writeAdmission.leaveContended()
+	if err := receiveOutcome(t, refused); !errors.Is(err, failure) {
+		t.Fatalf("member error = %v", err)
+	}
+	var limit *ShardMappingLimitError
+	if err := receiveOutcome(t, accepted); !errors.As(err, &limit) ||
+		!errors.Is(err, boltErrors.ErrMaxSizeReached) {
+		t.Fatalf("retry refusal = %v", err)
+	}
+	commitTx = savedCommit
+	e.mappingExtensions.active.Wait()
+	if callbacks.Load() != 2 {
+		t.Fatalf("callback count = %d, want one group attempt and one retry", callbacks.Load())
+	}
+	assertSameRecords(t, map[string]string{}, readAllRecords(t, e))
+}
+
+type contendedLeaseWaitContext struct {
+	context.Context
+	engine    *engine
+	waiting   chan struct{}
+	callbacks *atomic.Int32
+	once      sync.Once
+}
+
+func (ctx *contendedLeaseWaitContext) Done() <-chan struct{} {
+	ctx.engine.shardLeases.lock.Lock()
+	held := ctx.engine.shardLeases.shards[0].exclusive
+	ctx.engine.shardLeases.lock.Unlock()
+	if held && ctx.callbacks.Load() >= 2 {
+		ctx.once.Do(func() { close(ctx.waiting) })
+	}
+	return ctx.Context.Done()
+}
+
+func TestContendedWriteWaitsForMaintenance(t *testing.T) {
+	for _, cancelWait := range []bool{false, true} {
+		name := "release"
+		if cancelWait {
+			name = "cancel"
+		}
+		t.Run(name, func(t *testing.T) { testContendedWriteMaintenanceWait(t, cancelWait) })
+	}
+}
+
+func testContendedWriteMaintenanceWait(t *testing.T, cancelWait bool) {
+	e := openTestEngine(t)
+	key := keyForShard(t, e, 0)
+	intent := e.shardLeases.intent(0)
+	if err := e.shardLeases.acquireExclusive(t.Context(), 0, intent); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	waiting := make(chan struct{})
+	var callbacks atomic.Int32
+	observed := &contendedLeaseWaitContext{
+		Context: ctx, engine: e, waiting: waiting, callbacks: &callbacks,
+	}
+	result := make(chan error, 1)
+	go func() {
+		result <- e.updateContended(observed, func(tx vault.EngineTxn) error {
+			callbacks.Add(1)
+			return tx.Bucket(testBucket).Put(key, []byte("written"))
+		})
+	}()
+	select {
+	case <-waiting:
+	case err := <-result:
+		e.shardLeases.releaseExclusive(0, intent)
+		t.Fatalf("contended write did not wait: %v", err)
+	case <-time.After(time.Second):
+		cancel()
+		e.shardLeases.releaseExclusive(0, intent)
+		<-result
+		t.Fatal("contended write did not reach the lease wait")
+	}
+	if cancelWait {
+		cancel()
+	} else {
+		e.shardLeases.releaseExclusive(0, intent)
+	}
+	err := receiveOutcome(t, result)
+	if cancelWait {
+		e.shardLeases.releaseExclusive(0, intent)
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("cancelled contended write = %v", err)
+		}
+	} else if err != nil {
+		t.Fatalf("contended write after release = %v", err)
+	}
+	want := map[string]string{}
+	if !cancelWait {
+		want[string(key)] = "written"
+	}
+	if callbacks.Load() < 2 {
+		t.Fatalf("callback count = %d, want the group and individual attempts", callbacks.Load())
+	}
+	assertSameRecords(t, want, readAllRecords(t, e))
 }
 
 func TestContendedWriteCancelledWhileQueuedWritesNothing(t *testing.T) {

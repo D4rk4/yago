@@ -93,6 +93,9 @@ func writeManifest(dir string, m layoutManifest) error {
 
 		return fmt.Errorf("commit shard manifest: %w", err)
 	}
+	if err := syncManifestDirectoryAncestry(dir); err != nil {
+		return &manifestDurabilityError{cause: err}
+	}
 
 	return nil
 }
