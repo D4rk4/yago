@@ -45,8 +45,8 @@ func coalesceIngestDeliveries(deliveries []IngestDelivery) []IngestDelivery {
 }
 
 func ingestDeliverySupersedes(candidate, current IngestDelivery) bool {
-	candidateRecord, candidateErr := observationRecord(candidate.Batch)
-	currentRecord, currentErr := observationRecord(current.Batch)
+	candidateRecord, candidateErr := deliveryObservationRecord(candidate)
+	currentRecord, currentErr := deliveryObservationRecord(current)
 	if candidateErr == nil && currentErr != nil {
 		return true
 	}

@@ -53,6 +53,7 @@ func boundFrontier(t *testing.T) (*Frontier, *ctrlEngine) {
 		context.Background(),
 		validatedPageURL,
 		usableBinding(),
+		testBase, "",
 	); err != nil {
 		t.Fatalf("bind validators: %v", err)
 	}
@@ -119,6 +120,218 @@ func TestScheduleRecordWithoutValidatorsEncodesExactlyAsBefore(t *testing.T) {
 	}
 }
 
+func legacyBoundFrontier(t *testing.T) (*Frontier, *ctrlEngine) {
+	t.Helper()
+	frontier, engine := boundFrontier(t)
+	record := readAdaptiveRecord(t, engine, validatedPageURL)
+	record.ObservedAt = time.Time{}
+	record.ObservationID = ""
+	raw, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.seed(recordBucket, hashKey(t, validatedPageURL), raw)
+	return frontier, engine
+}
+
+func TestEffectiveObservationPrefersStoredWatermark(t *testing.T) {
+	record := scheduleRecord{
+		ValidatorBinding: &ValidatorBinding{ObservedAt: testBase.Add(time.Hour)},
+		ObservedAt:       testBase,
+		ObservationID:    "stored",
+	}
+	if got := record.observation(); !got.ObservedAt.Equal(testBase) ||
+		got.ObservationID != "stored" {
+		t.Fatalf("stored watermark = %+v", got)
+	}
+	record.ObservedAt = time.Time{}
+	if got := record.observation(); !got.ObservedAt.Equal(testBase.Add(time.Hour)) ||
+		got.ObservationID != "" {
+		t.Fatalf("legacy binding watermark = %+v", got)
+	}
+	record.ValidatorBinding = nil
+	if got := record.observation(); !got.ObservedAt.IsZero() || got.ObservationID != "" {
+		t.Fatalf("missing watermark = %+v", got)
+	}
+}
+
+func TestLegacyBindingOrdersNotModifiedObservations(t *testing.T) {
+	frontier, engine := legacyBoundFrontier(t)
+	before := storedScheduleBytes(t, engine)
+	interval := time.Hour
+	page := unchangedPage(testBase.Add(-time.Hour))
+	page.ObservationID = "legacy"
+	page.ProfileInterval = &interval
+	if mustRecordUnchanged(t, frontier, page) {
+		t.Fatal("older legacy observation was confirmed")
+	}
+	if after := storedScheduleBytes(t, engine); !bytes.Equal(after, before) {
+		t.Fatalf("older observation changed schedule: %s", after)
+	}
+	page.ObservedAt = testBase
+	if !mustRecordUnchanged(t, frontier, page) {
+		t.Fatal("equal legacy observation was refused")
+	}
+	if after := storedScheduleBytes(t, engine); !bytes.Equal(after, before) {
+		t.Fatalf("equal observation changed schedule: %s", after)
+	}
+	page.ObservedAt = testBase.Add(time.Hour)
+	if !mustRecordUnchanged(t, frontier, page) {
+		t.Fatal("newer legacy observation was refused")
+	}
+	got := readAdaptiveRecord(t, engine, validatedPageURL)
+	if !got.ObservedAt.Equal(page.ObservedAt) || got.ObservationID != page.ObservationID ||
+		got.Interval != 90*time.Minute || !got.NextDueAt.Equal(page.ObservedAt.Add(90*time.Minute)) {
+		t.Fatalf("newer legacy schedule = %+v", got)
+	}
+}
+
+func TestLegacyBindingRefusesOlderFetch(t *testing.T) {
+	frontier, engine := legacyBoundFrontier(t)
+	before := storedScheduleBytes(t, engine)
+	mustObserve(t, frontier, observation{
+		url: validatedPageURL, handle: "handle-a", interval: time.Hour,
+		at: testBase.Add(-time.Hour),
+	})
+	if after := storedScheduleBytes(t, engine); !bytes.Equal(after, before) {
+		t.Fatalf("older fetch changed schedule: %s", after)
+	}
+}
+
+func TestLegacyBindingRefusesOlderValidatorChanges(t *testing.T) {
+	frontier, engine := legacyBoundFrontier(t)
+	before := storedScheduleBytes(t, engine)
+	older := testBase.Add(-time.Hour)
+	binding := usableBinding()
+	binding.ObservedAt = older
+	binding.Validators.ETag = `"older"`
+	for _, replacement := range []ValidatorBinding{binding, {}} {
+		if err := frontier.BindHTTPValidators(
+			t.Context(), validatedPageURL, replacement, older, "older",
+		); err != nil {
+			t.Fatal(err)
+		}
+		if after := storedScheduleBytes(t, engine); !bytes.Equal(after, before) {
+			t.Fatalf("older validator change modified schedule: %s", after)
+		}
+	}
+}
+
+func TestLegacyBindingAcceptsEqualValidatorClear(t *testing.T) {
+	frontier, engine := legacyBoundFrontier(t)
+	if err := frontier.BindHTTPValidators(
+		t.Context(), validatedPageURL, ValidatorBinding{}, testBase, "",
+	); err != nil {
+		t.Fatal(err)
+	}
+	got := readAdaptiveRecord(t, engine, validatedPageURL)
+	if got.ValidatorBinding != nil || !got.ObservedAt.Equal(testBase) || got.ObservationID != "" {
+		t.Fatalf("equal clear schedule = %+v", got)
+	}
+}
+
+func TestLegacyScheduleWithoutBindingAcceptsOlderFetch(t *testing.T) {
+	frontier, engine := legacyBoundFrontier(t)
+	record := readAdaptiveRecord(t, engine, validatedPageURL)
+	record.ValidatorBinding = nil
+	raw, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.seed(recordBucket, hashKey(t, validatedPageURL), raw)
+	older := testBase.Add(-time.Hour)
+	mustObserve(t, frontier, observation{
+		url: validatedPageURL, handle: "handle-a", interval: 2 * time.Hour, at: older,
+	})
+	got := readAdaptiveRecord(t, engine, validatedPageURL)
+	if !got.ObservedAt.Equal(older) || got.Interval != 2*time.Hour ||
+		!got.NextDueAt.Equal(older.Add(2*time.Hour)) {
+		t.Fatalf("legacy schedule without binding = %+v", got)
+	}
+}
+
+type scheduleRecordBeforeWatermark struct {
+	URL              string
+	ProfileHandle    string
+	Interval         time.Duration
+	NextDueAt        time.Time
+	SourceModifiedAt time.Time
+	ValidatorBinding *ValidatorBinding `json:",omitempty"`
+}
+
+func TestScheduleWatermarkIsDroppedByRollbackWrite(t *testing.T) {
+	frontier, engine := boundFrontier(t)
+	binding := usableBinding()
+	binding.ObservedAt = testBase.Add(time.Hour)
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		binding,
+		binding.ObservedAt,
+		"new",
+	); err != nil {
+		t.Fatal(err)
+	}
+	raw := storedScheduleBytes(t, engine)
+	var older scheduleRecordBeforeWatermark
+	if err := json.Unmarshal(raw, &older); err != nil {
+		t.Fatal(err)
+	}
+	if older.URL != validatedPageURL || older.ValidatorBinding == nil ||
+		*older.ValidatorBinding != binding {
+		t.Fatalf("older reader = %+v", older)
+	}
+	rolledBack, err := json.Marshal(older)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(rolledBack, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, present := fields["ObservedAt"]; present {
+		t.Fatalf("rollback retained observation time: %s", rolledBack)
+	}
+	if _, present := fields["ObservationID"]; present {
+		t.Fatalf("rollback retained observation ID: %s", rolledBack)
+	}
+	engine.seed(recordBucket, hashKey(t, validatedPageURL), rolledBack)
+	restored := readAdaptiveRecord(t, engine, validatedPageURL)
+	if got := restored.observation(); !got.ObservedAt.Equal(binding.ObservedAt) ||
+		got.ObservationID != "" {
+		t.Fatalf("roll-forward watermark = %+v", got)
+	}
+	olderBinding := binding
+	olderBinding.Validators.ETag = `"older"`
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		olderBinding,
+		binding.ObservedAt.Add(-time.Second),
+		"older",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if after := storedScheduleBytes(t, engine); !bytes.Equal(after, rolledBack) {
+		t.Fatalf("older write changed rollback record: %s", after)
+	}
+	newerBinding := binding
+	newerBinding.ObservedAt = binding.ObservedAt.Add(time.Second)
+	newerBinding.Validators.ETag = `"newer"`
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		newerBinding,
+		newerBinding.ObservedAt,
+		"newer",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if got, found := mustBinding(t, frontier); !found || got != newerBinding {
+		t.Fatalf("newer binding = %+v, present = %t", got, found)
+	}
+}
+
 func TestScheduleRecordWithValidatorsStaysReadableByEarlierReleases(t *testing.T) {
 	binding := usableBinding()
 	record := scheduleRecord{
@@ -170,7 +383,7 @@ func TestBindHTTPValidatorsStoresOnlyAUsableBinding(t *testing.T) {
 			tc.change(&binding)
 
 			if err := frontier.BindHTTPValidators(
-				context.Background(), validatedPageURL, binding,
+				context.Background(), validatedPageURL, binding, testBase, "",
 			); err != nil {
 				t.Fatalf("bind validators: %v", err)
 			}
@@ -194,11 +407,82 @@ func TestBindHTTPValidatorsStoresOnlyAUsableBinding(t *testing.T) {
 	}
 }
 
+func TestBindHTTPValidatorsOrdersBindingsAndClearsByObservation(t *testing.T) {
+	frontier, engine := boundFrontier(t)
+	at := testBase.Add(time.Hour)
+	current := usableBinding()
+	current.ObservedAt = at
+	current.Validators.ETag = `"current"`
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		current,
+		at,
+		"middle",
+	); err != nil {
+		t.Fatal(err)
+	}
+	before := storedScheduleBytes(t, engine)
+	older := current
+	older.Validators.ETag = `"older"`
+	for _, identity := range []struct {
+		at time.Time
+		id string
+	}{
+		{at.Add(-time.Second), "z"},
+		{at, "a"},
+	} {
+		for _, binding := range []ValidatorBinding{older, {}} {
+			if err := frontier.BindHTTPValidators(
+				t.Context(),
+				validatedPageURL,
+				binding,
+				identity.at,
+				identity.id,
+			); err != nil {
+				t.Fatal(err)
+			}
+			if after := storedScheduleBytes(t, engine); !bytes.Equal(after, before) {
+				t.Fatalf("older binding changed schedule: %s", after)
+			}
+		}
+	}
+	current.Validators.ETag = `"equal"`
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		current,
+		at,
+		"middle",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if binding, found := mustBinding(t, frontier); !found || binding != current {
+		t.Fatalf("equal binding = %+v, present = %v", binding, found)
+	}
+	if err := frontier.BindHTTPValidators(
+		t.Context(),
+		validatedPageURL,
+		ValidatorBinding{},
+		at,
+		"z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if binding, found := mustBinding(t, frontier); found {
+		t.Fatalf("newer clear kept binding = %+v", binding)
+	}
+	record := readAdaptiveRecord(t, engine, validatedPageURL)
+	if !record.ObservedAt.Equal(at) || record.ObservationID != "z" {
+		t.Fatalf("clear watermark = %+v", record)
+	}
+}
+
 func TestBindHTTPValidatorsNeverCreatesASchedule(t *testing.T) {
 	frontier, engine := openCtrlFrontier(t)
 
 	if err := frontier.BindHTTPValidators(
-		context.Background(), validatedPageURL, usableBinding(),
+		context.Background(), validatedPageURL, usableBinding(), testBase, "",
 	); err != nil {
 		t.Fatalf("bind validators: %v", err)
 	}
@@ -258,7 +542,7 @@ func TestValidatorBindingPersistsAcrossReopen(t *testing.T) {
 		url: validatedPageURL, handle: "handle-a", interval: time.Hour, at: testBase,
 	})
 	if err := frontier.BindHTTPValidators(
-		context.Background(), validatedPageURL, usableBinding(),
+		context.Background(), validatedPageURL, usableBinding(), testBase, "",
 	); err != nil {
 		t.Fatalf("bind validators: %v", err)
 	}

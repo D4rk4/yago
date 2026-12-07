@@ -534,8 +534,8 @@ Automatic swarm crawls are enabled by default at depth 5 and 250 pages per
 task. Web-discovery crawling remains disabled until the operator enables it;
 its ready profile uses the same depth and whole-run page cap. Both automatic paths crawl
 query-bearing URLs, accept untrusted TLS certificate authorities, use the HTTP
-fast path without browser rendering, honor robots.txt, skip links marked
-`rel=nofollow`, and schedule indexed pages for refresh after 30 days. These
+fast path without browser rendering, honor robots.txt, and skip links marked
+`rel=nofollow`. Both paths use a base recrawl interval of 30 days. These
 values are editable under Admin → Configuration → Crawler; runtime overrides
 take precedence over the environment-derived defaults. The three web-discovery
 knobs — `web.fallback.seed_crawl`, `web.fallback.seed_depth`, and
@@ -554,6 +554,28 @@ That tab contains
 separate Crawler, Automatic discovery, and Document formats fieldsets. The
 legacy `/admin/autocrawler` URLs redirect to this tab and do not keep a second
 settings surface.
+
+`autocrawler.crawl.recrawl_interval` sets the base recrawl interval for new automatic crawl profiles.
+Use `30d`, `2w`, or `720h` to set the base interval.
+Use `off` or `0` to disable the schedule.
+An unchanged page increases the learned interval by half.
+An unchanged page has the same body, title, links, metadata, and other stored fields.
+Fetch and index times do not affect this check.
+The node also accepts a matching HTTP 304 as an unchanged page.
+A redirected fetch resets the requested URL's interval to the base interval.
+The learned interval stays between the base interval and eight times that interval.
+Growth stops at 365 days.
+A base interval above 365 days stays unchanged.
+A repeated delivery of the same observation does not increase the interval again.
+A changed page resets the learned interval to the base interval.
+A sitemap `lastmod` value can schedule an earlier fetch.
+HTTP `Last-Modified` is a validator and can affect the stored page date.
+After a setting change, a schedule keeps its learned interval until an observation updates it.
+That observation uses the base interval from its crawl profile.
+An accepted HTTP 304 keeps the learned interval if no crawl profile is available.
+A v0.0.85 or earlier node uses the learned interval to advance each claimed schedule.
+On a v0.0.76 to v0.0.85 node, an accepted HTTP 304 keeps the learned interval.
+On the next full fetch observation, an older node replaces it with the profile interval.
 
 When web-fallback crawl seeding is enabled, every eligible surfaced URL enters
 the bounded background warming path described by `YAGO_WEB_FALLBACK_SEED_CRAWL`.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -29,6 +30,8 @@ type scheduleRecord struct {
 	NextDueAt        time.Time
 	SourceModifiedAt time.Time
 	ValidatorBinding *ValidatorBinding `json:",omitempty"`
+	ObservedAt       time.Time         `json:",omitzero"`
+	ObservationID    string            `json:",omitempty"`
 }
 
 type recordCodec = vault.JSONCodec[scheduleRecord]
@@ -135,14 +138,26 @@ type fetchObservation struct {
 	interval         time.Duration
 	fetchedAt        time.Time
 	sourceModifiedAt time.Time
+	unchanged        bool
+	observation      observationorder.Observation
 }
 
 // observeInTx applies one fetch observation inside the caller's transaction.
 func (f *Frontier) observeInTx(tx *vault.Txn, obs fetchObservation) error {
 	key := scheduleKey(obs.url)
 
-	existing, found, err := f.clearDue(tx, key)
+	existing, found, err := f.records.Get(tx, key)
 	if err != nil {
+		return fmt.Errorf("read recrawl record: %w", err)
+	}
+	identity := obs.observation
+	if identity.ObservedAt.IsZero() {
+		identity.ObservedAt = obs.fetchedAt.UTC()
+	}
+	if obs.interval > 0 && found && identity.Compare(existing.observation()) <= 0 {
+		return nil
+	}
+	if err := f.clearDue(tx, key, existing, found); err != nil {
 		return err
 	}
 	if obs.interval <= 0 {
@@ -153,21 +168,37 @@ func (f *Frontier) observeInTx(tx *vault.Txn, obs fetchObservation) error {
 		return nil
 	}
 
+	interval := learnedRecrawlInterval(existing.Interval, obs.interval, found, obs.unchanged)
 	nextDueAt, sourceModifiedAt := nextRecrawlDue(
 		existing,
 		found,
 		obs.fetchedAt,
 		obs.sourceModifiedAt,
-		obs.interval,
+		interval,
 	)
 
 	return f.schedule(tx, key, scheduleRecord{
 		URL:              obs.url,
 		ProfileHandle:    obs.profileHandle,
-		Interval:         obs.interval,
+		Interval:         interval,
 		NextDueAt:        nextDueAt,
 		SourceModifiedAt: sourceModifiedAt,
+		ObservedAt:       identity.ObservedAt,
+		ObservationID:    identity.ObservationID,
 	})
+}
+
+func (r scheduleRecord) observation() observationorder.Observation {
+	if !r.ObservedAt.IsZero() {
+		return observationorder.Observation{
+			ObservedAt:    r.ObservedAt,
+			ObservationID: r.ObservationID,
+		}
+	}
+	if r.ValidatorBinding != nil {
+		return observationorder.Observation{ObservedAt: r.ValidatorBinding.ObservedAt}
+	}
+	return observationorder.Observation{}
 }
 
 func nextRecrawlDue(
@@ -288,19 +319,17 @@ func (f *Frontier) collectDue(tx *vault.Txn, now time.Time, limit int) ([]dueEnt
 func (f *Frontier) clearDue(
 	tx *vault.Txn,
 	key vault.Key,
-) (scheduleRecord, bool, error) {
-	existing, found, err := f.records.Get(tx, key)
-	if err != nil {
-		return scheduleRecord{}, false, fmt.Errorf("read recrawl record: %w", err)
-	}
+	existing scheduleRecord,
+	found bool,
+) error {
 	if !found {
-		return scheduleRecord{}, false, nil
+		return nil
 	}
 	if _, err := f.due.Delete(tx, dueKey(existing.NextDueAt, string(key))); err != nil {
-		return scheduleRecord{}, false, fmt.Errorf("drop recrawl due entry: %w", err)
+		return fmt.Errorf("drop recrawl due entry: %w", err)
 	}
 
-	return existing, true, nil
+	return nil
 }
 
 func (f *Frontier) schedule(tx *vault.Txn, key vault.Key, record scheduleRecord) error {

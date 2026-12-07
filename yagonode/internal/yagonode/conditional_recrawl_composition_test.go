@@ -98,7 +98,7 @@ func boundConditionalRecrawl(
 			Validators:  *firstValidators(),
 			Revision:    firstRevision(),
 			ObservedAt:  conditionalBase,
-		},
+		}, conditionalBase, "",
 	); err != nil {
 		t.Fatalf("bind validators: %v", err)
 	}
@@ -224,6 +224,9 @@ func TestRedirectReportsUnavailableScheduleWhenClearingBinding(t *testing.T) {
 
 	if err := conditional.RecordResponseValidators(t.Context(), observation); err == nil {
 		t.Fatal("clearing redirect source binding succeeded with an unavailable schedule")
+	}
+	if err := conditional.ClearFailedScheduleValidators(t.Context(), observation); err == nil {
+		t.Fatal("clearing failed schedule validators succeeded with an unavailable schedule")
 	}
 }
 

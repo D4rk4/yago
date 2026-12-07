@@ -295,7 +295,10 @@ func TestConditionalRecrawlConfirmsAnUnchangedPageWithoutRewritingIt(t *testing.
 		t.Fatalf("requests before the advanced due time = %+v", requests)
 	}
 	node = node.restart(t, path)
-	again := soleConditionalFetch(t, node.dueRequests(t, observedAt.Add(time.Hour)))
+	if requests := node.dueRequests(t, observedAt.Add(time.Hour)); len(requests) != 0 {
+		t.Fatalf("requests before learned interval = %+v", requests)
+	}
+	again := soleConditionalFetch(t, node.dueRequests(t, observedAt.Add(90*time.Minute)))
 	if again == nil || !reflect.DeepEqual(*again, *fetch) {
 		t.Fatalf("conditional fetch after restart = %+v, want %+v", again, fetch)
 	}

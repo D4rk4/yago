@@ -162,11 +162,14 @@ Links marked
 `rel=nofollow` are not submitted for frontier expansion or local outlink
 evidence unless the crawl profile opts in.
 A successful unchanged recrawl is still acknowledged and recorded for scheduling.
-The node leaves its stored document and full-text entry untouched when their
-content and evidence have not changed. Stored fetched/indexed dates then remain
-those of the last substantive document revision, rather than the latest recrawl.
+An unchanged page has the same body, title, links, metadata, and other stored fields.
+Fetch and index times do not affect this check.
+The node leaves its stored document and full-text entry untouched when the page is unchanged.
+Stored fetched/indexed dates then remain those of the last substantive document revision.
 The node also skips URL metadata and RWI posting delivery for an unchanged page
 whose earlier ingest completed. A changed page receives the full ingest.
+An unchanged page increases its learned interval by half, within the profile and 365-day limits.
+A redirected fetch resets the requested URL's interval to the base interval.
 
 A recrawl order fetches each requested URL only and does not follow links.
 The node schedules one URL per recrawl order.
@@ -315,9 +318,9 @@ seed modes or URLs, deterministic client responses, and malformed sitemap conten
 terminate the poison order instead of retrying forever. Sitemap `lastmod` values
 are carried through the persistent frontier and ingest boundary into the node's
 durable recrawl scheduler. A valid non-future hint can advance the next fetch
-within the profile cadence; advancing observations can learn a shorter change
-interval, while future, stale, and unchanged values cannot create an immediate
-recrawl loop.
+within the learned interval. Advancing observations can schedule a shorter change
+interval. Future, stale, and unchanged values cannot create an immediate recrawl
+loop.
 
 A sitemap encountered as a normal crawl URL supplies followable URLs and is not
 indexed as searchable text. This applies to future fetches; previously stored
@@ -701,7 +704,7 @@ not open a checkpoint created by a newer crawler with an older binary.
   fetch-start lease schedule provides the fleet-wide fetch-rate ceiling.
 - Sitemap `lastmod` is an untrusted scheduling hint, not proof that content
   changed. A valid non-future hint can advance the next persistent recrawl within
-  the profile cadence, and successive advancing hints can learn a shorter change
+  the learned interval, and successive advancing hints can learn a shorter change
   interval. Future, stale, and unchanged values never create immediate loops.
 - Browser redirect interception is bounded by the same live maximum as the HTTP
   fast path. Public-web admission, timeout budgets, final-URL checks, and the

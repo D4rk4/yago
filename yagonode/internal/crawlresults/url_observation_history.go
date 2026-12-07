@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -148,20 +149,11 @@ func observationRecordWithEncodedBatch(
 }
 
 func compareObservations(candidate, current urlObservationRecord) int {
-	if candidate.ObservedAt.Before(current.ObservedAt) {
-		return -1
-	}
-	if candidate.ObservedAt.After(current.ObservedAt) {
-		return 1
-	}
-	if candidate.ObservationID < current.ObservationID {
-		return -1
-	}
-	if candidate.ObservationID > current.ObservationID {
-		return 1
-	}
-
-	return 0
+	return observationorder.Observation{
+		ObservedAt: candidate.ObservedAt, ObservationID: candidate.ObservationID,
+	}.Compare(observationorder.Observation{
+		ObservedAt: current.ObservedAt, ObservationID: current.ObservationID,
+	})
 }
 
 func observationURLKey(sourceURL string) vault.Key {

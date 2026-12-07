@@ -43,6 +43,8 @@ func (c conditionalRecrawl) RecordResponseValidators(
 			ctx,
 			observation.SourceURL,
 			recrawlfrontier.ValidatorBinding{},
+			observation.ObservedAt,
+			observation.ObservationID,
 		); err != nil {
 			return fmt.Errorf("clear redirect source validators: %w", err)
 		}
@@ -69,10 +71,24 @@ func (c conditionalRecrawl) RecordResponseValidators(
 			Revision:    storedDocumentRevision(stored),
 			ObservedAt:  observation.ObservedAt,
 		},
+		observation.ObservedAt,
+		observation.ObservationID,
 	); err != nil {
 		return fmt.Errorf("record response validators: %w", err)
 	}
 
+	return nil
+}
+
+func (c conditionalRecrawl) ClearFailedScheduleValidators(
+	ctx context.Context,
+	observation crawlresults.ResponseValidatorObservation,
+) error {
+	if err := c.frontier.ClearFailedScheduleValidators(
+		ctx, observation.SourceURL, observation.ObservedAt, observation.ObservationID,
+	); err != nil {
+		return fmt.Errorf("clear failed schedule validators: %w", err)
+	}
 	return nil
 }
 
@@ -90,7 +106,9 @@ func (c conditionalRecrawl) RecordNotModifiedObservation(
 		Revision:         observation.Revision,
 		Validators:       observation.ResponseValidators,
 		ObservedAt:       observation.ObservedAt,
+		ObservationID:    observation.ObservationID,
 		SourceModifiedAt: observation.SourceModifiedAt,
+		ProfileInterval:  observation.ProfileInterval,
 	})
 	if err != nil {
 		return false, fmt.Errorf("record not-modified observation: %w", err)

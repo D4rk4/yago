@@ -37,10 +37,11 @@ func (c *IngestConsumer) recordResponseValidators(
 	deliveries []IngestDelivery,
 ) {
 	for _, delivery := range deliveries {
-		if err := c.conditional.RecordResponseValidators(
-			ctx,
-			responseValidatorObservation(delivery.Batch),
-		); err != nil {
+		observation, err := responseValidatorObservation(delivery)
+		if err == nil {
+			err = c.conditional.RecordResponseValidators(ctx, observation)
+		}
+		if err != nil {
 			slog.WarnContext(ctx, msgResponseValidatorsRecordFailed,
 				slog.String("sourceUrl", delivery.Batch.SourceURL), slog.Any("error", err))
 		}

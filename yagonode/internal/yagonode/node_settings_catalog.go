@@ -305,8 +305,9 @@ func autocrawlerRecrawlDefinition() settingDefinition {
 	return settingDefinition{
 		key:   "autocrawler.crawl.recrawl_interval",
 		title: "Recrawl interval",
-		description: "How old an indexed page may get before the autocrawler " +
-			"re-fetches it (e.g. 30d, 2w, off). off disables recrawling.",
+		description: "Set the base interval, for example 30d. " +
+			"Unchanged pages can increase it to eight times the base, up to 365 days. " +
+			"Redirects reset it. Use off to disable recrawling.",
 		defaultValue: func(config nodeConfig) string {
 			return yagocrawlcontract.FormatRecrawlInterval(config.AutocrawlerCrawl.RecrawlInterval)
 		},

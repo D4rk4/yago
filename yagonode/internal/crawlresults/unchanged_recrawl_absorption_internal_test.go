@@ -109,11 +109,24 @@ func comparingDocuments(receiver documentstore.DocumentReceiver) documentstore.D
 
 func (r *revisionComparisonRun) absorb(t *testing.T, title string, fetchedAt time.Time) {
 	t.Helper()
+	r.absorbWithProfile(t, title, fetchedAt, nil)
+}
+
+func (r *revisionComparisonRun) absorbWithProfile(
+	t *testing.T,
+	title string,
+	fetchedAt time.Time,
+	profile *yagocrawlcontract.CrawlProfile,
+) {
+	t.Helper()
 	const page = "https://example.org/harbor"
 	batch := yagocrawlcontract.IngestBatch{
 		SourceURL:     page,
 		ObservationID: fetchedAt.Format(time.RFC3339Nano),
 		ObservedAt:    fetchedAt,
+	}
+	if profile != nil {
+		batch.ProfileHandle = profile.Handle
 	}
 	if title != "" {
 		batch.Document = yagocrawlcontract.DocumentIngest{
@@ -127,9 +140,10 @@ func (r *revisionComparisonRun) absorb(t *testing.T, title string, fetchedAt tim
 		}
 	}
 	r.consumer.absorb(t.Context(), IngestDelivery{
-		Batch: batch,
-		Ack:   func(context.Context) error { r.acks++; return nil },
-		Nak:   func(context.Context) error { r.naks++; return nil },
+		Batch:        batch,
+		CrawlProfile: profile,
+		Ack:          func(context.Context) error { r.acks++; return nil },
+		Nak:          func(context.Context) error { r.naks++; return nil },
 	})
 }
 

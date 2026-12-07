@@ -142,8 +142,11 @@ together, so upgrade a node and its crawlers to the same release.
   sanitizer for malformed files, per-host adaptive pacing and crawl delays, URL
   canonicalization, and early rejection of unsupported file types. A host that
   fails five times in a row is skipped for the rest of the run.
-- **A living index**: pages are recrawled every 30 days by default, and a page
-  that is permanently gone (404/410) leaves the index — no eternal dead links.
+- **A living index**: the default base recrawl interval is 30 days. An unchanged
+  page has the same body, title, links, metadata, and other stored fields. Fetch
+  and index times do not affect this check. Its interval increases up to 240
+  days by default. A redirected fetch resets the requested URL's interval to
+  the base. A page that returns 404 or 410 leaves the index.
 - Automatic discovery: swarm greedy-learning and opt-in web-discovery seeding
   use a small depth-1, 25-page profile. Their switches, depths, and page caps
   apply live without a restart.

@@ -29,14 +29,30 @@ func (c *IngestConsumer) absorbNotModifiedDeliveries(
 
 func (c *IngestConsumer) recordNotModified(ctx context.Context, delivery IngestDelivery) {
 	sourceURL := delivery.Batch.SourceURL
-	recorded, err := c.conditional.RecordNotModifiedObservation(
-		ctx,
-		notModifiedObservation(delivery.Batch),
-	)
+	observation, err := notModifiedObservation(delivery)
+	if err != nil {
+		c.redeliver(ctx, delivery, sourceURL, "not-modified observation", err)
+		return
+	}
+	if delivery.CrawlProfile != nil &&
+		delivery.CrawlProfile.Handle == delivery.Batch.ProfileHandle {
+		interval := delivery.CrawlProfile.RecrawlIfOlder
+		observation.ProfileInterval = &interval
+	}
+	recorded, err := c.conditional.RecordNotModifiedObservation(ctx, observation)
 	if err != nil {
 		c.redeliver(ctx, delivery, sourceURL, "not-modified observation", err)
 
 		return
+	}
+	if history, tracked := c.observations.(notModifiedObservationHistory); recorded && tracked {
+		if err := history.recordNotModifiedEvidence(
+			ctx,
+			*delivery.observationEvidence,
+		); err != nil {
+			c.redeliver(ctx, delivery, sourceURL, "not-modified history", err)
+			return
+		}
 	}
 	c.observeNotModified(recorded)
 	settle := delivery.Ack

@@ -14,6 +14,7 @@ type ResponseValidatorObservation struct {
 	ContentHash          string
 	ExtractionGeneration uint64
 	ObservedAt           time.Time
+	ObservationID        string
 	ResponseValidators   *yagocrawlcontract.HTTPValidators
 }
 
@@ -21,14 +22,19 @@ type NotModifiedObservation struct {
 	SourceURL          string
 	ProfileHandle      string
 	ObservedAt         time.Time
+	ObservationID      string
 	SourceModifiedAt   time.Time
 	Revision           yagocrawlcontract.DocumentRevision
 	ResponseValidators *yagocrawlcontract.HTTPValidators
+	ProfileInterval    *time.Duration
 }
 
-func responseValidatorObservation(
-	batch yagocrawlcontract.IngestBatch,
-) ResponseValidatorObservation {
+func responseValidatorObservation(delivery IngestDelivery) (ResponseValidatorObservation, error) {
+	batch := delivery.Batch
+	identity, err := deliveryObservation(delivery)
+	if err != nil {
+		return ResponseValidatorObservation{}, err
+	}
 	return ResponseValidatorObservation{
 		SourceURL:            recrawlScheduleURL(batch),
 		Redirected:           redirectObservationURL(batch) != "",
@@ -36,20 +42,27 @@ func responseValidatorObservation(
 		CanonicalURL:         batch.Document.CanonicalURL,
 		ContentHash:          batch.Document.ContentHash,
 		ExtractionGeneration: batch.Document.ExtractionGeneration,
-		ObservedAt:           batch.ObservedAt,
+		ObservedAt:           identity.ObservedAt,
+		ObservationID:        identity.ObservationID,
 		ResponseValidators:   copyHTTPValidators(batch.ResponseValidators),
-	}
+	}, nil
 }
 
-func notModifiedObservation(batch yagocrawlcontract.IngestBatch) NotModifiedObservation {
+func notModifiedObservation(delivery IngestDelivery) (NotModifiedObservation, error) {
+	batch := delivery.Batch
+	identity, err := deliveryObservation(delivery)
+	if err != nil {
+		return NotModifiedObservation{}, err
+	}
 	return NotModifiedObservation{
 		SourceURL:          batch.SourceURL,
 		ProfileHandle:      batch.ProfileHandle,
-		ObservedAt:         batch.ObservedAt,
+		ObservedAt:         identity.ObservedAt,
+		ObservationID:      identity.ObservationID,
 		SourceModifiedAt:   batch.SourceModifiedAt,
 		Revision:           batch.NotModified.Revision,
 		ResponseValidators: copyHTTPValidators(batch.ResponseValidators),
-	}
+	}, nil
 }
 
 func copyHTTPValidators(

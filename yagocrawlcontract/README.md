@@ -201,7 +201,7 @@ requested crawls use the same message shape.
 `lastmod` values. It does not make the crawler trust page freshness by itself;
 the crawler preserves it through checkpoint and ingest, and the node's persistent
 recrawl scheduler accepts only non-future hints. A hint may advance scheduling
-within the profile cadence, but stale or unchanged values do not create an
+within the learned interval, but stale or unchanged values do not create an
 immediate loop.
 
 ## Conditional recrawl
@@ -274,16 +274,23 @@ Otherwise the recrawl is unconditional.
 
 The node answers a not-modified observation as follows:
 
-- It records the observation and sets `not_modified_recorded` when the
-  observation comes from the page's crawl profile, its revision matches the
-  stored document and the kept validators, and it is not older than the last
+- For an enabled profile, it records the observation and sets
+  `not_modified_recorded` when the observation comes from the page's crawl
+  profile, its revision matches the stored document and the kept validators,
+  and it is not older than the last
   observation the node recorded for the page. Recording schedules the page's
   next recrawl from the observation time and any sitemap `lastmod` hint, and
   keeps any newer valid validators.
+  After that, the node ignores an older full fetch or removal of the page.
+  When recrawling is off for the profile, a matching observation removes the
+  schedule instead, even when it is older.
   The stored document, its full-text entry, its postings, and its URL metadata
   stay unchanged.
 - A replayed observation with the same revision and observation time is
   confirmed again without a second change, even when its observation ID is new.
+  If that observation removed the schedule because recrawling is off, the node
+  acknowledges a replay without `not_modified_recorded`. The crawler then makes
+  one unconditional fetch.
 - It acknowledges every other valid not-modified observation without the flag
   and records nothing: a changed or removed page, a page that is no longer
   scheduled for recrawl, a revision the node did not issue, and an observation

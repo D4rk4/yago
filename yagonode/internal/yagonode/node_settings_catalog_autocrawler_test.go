@@ -120,6 +120,12 @@ func TestAutocrawlerRecrawlIntervalSetting(t *testing.T) {
 	if !ok {
 		t.Fatal("autocrawler.crawl.recrawl_interval missing from the catalog")
 	}
+	wantHelp := "Set the base interval, for example 30d. " +
+		"Unchanged pages can increase it to eight times the base, up to 365 days. " +
+		"Redirects reset it. Use off to disable recrawling."
+	if def.description != wantHelp {
+		t.Fatalf("help = %q, want %q", def.description, wantHelp)
+	}
 	if got := def.defaultValue(base); got != "30d" {
 		t.Fatalf("default = %q, want 30d", got)
 	}

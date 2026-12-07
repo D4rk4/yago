@@ -218,7 +218,13 @@ func (r *redirectSubmissionRun) seedBinding(
 	); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.runtime.frontier.BindHTTPValidators(t.Context(), source, binding); err != nil {
+	if err := r.runtime.frontier.BindHTTPValidators(
+		t.Context(),
+		source,
+		binding,
+		binding.ObservedAt,
+		"",
+	); err != nil {
 		t.Fatal(err)
 	}
 }

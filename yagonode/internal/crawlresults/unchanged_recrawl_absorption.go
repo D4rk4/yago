@@ -107,8 +107,7 @@ func (c *IngestConsumer) acknowledgeUnchangedRecrawls(
 	ctx context.Context,
 	unchanged []IngestDelivery,
 ) {
-	c.recordFetchGroup(ctx, unchanged)
-	c.recordResponseValidators(ctx, unchanged)
+	c.recordResponseValidators(ctx, c.recordUnchangedFetchGroup(ctx, unchanged))
 	if !c.completeObservations(ctx, unchanged) {
 		return
 	}

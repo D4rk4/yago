@@ -158,7 +158,10 @@ func TestConditionalRecrawlBindsTheStoredRevisionOfAnUnchangedRefetch(t *testing
 		t.Fatalf("unchanged refetch settlement = %q, want ack", outcome)
 	}
 
-	fetch := soleConditionalFetch(t, node.dueRequests(t, conditionalBase.Add(2*time.Hour)))
+	if requests := node.dueRequests(t, conditionalBase.Add(2*time.Hour)); len(requests) != 0 {
+		t.Fatalf("requests before learned interval = %+v", requests)
+	}
+	fetch := soleConditionalFetch(t, node.dueRequests(t, conditionalBase.Add(150*time.Minute)))
 	if fetch == nil || fetch.Validators != *second || fetch.Revision != firstRevision() {
 		t.Fatalf("conditional fetch = %+v, want the new validators on the stored revision", fetch)
 	}

@@ -2,6 +2,7 @@ package crawlresults
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -102,6 +103,34 @@ func verifyConditionalRecorderValues(t *testing.T, validators *yagocrawlcontract
 	unchanged.Revision.ContentHash = "sha256:changed"
 	if batch.NotModified.Revision != revision {
 		t.Fatalf("input revision changed: %#v", batch.NotModified.Revision)
+	}
+}
+
+func TestConditionalRecorderRefusesUnencodableFallbackIdentity(t *testing.T) {
+	recorder := &capturedConditionalObservation{}
+	consumer := &IngestConsumer{conditional: recorder}
+	batch := yagocrawlcontract.IngestBatch{
+		SourceURL:   "https://example.test/page",
+		NotModified: &yagocrawlcontract.NotModifiedObservation{},
+		Document:    yagocrawlcontract.DocumentIngest{DateConfidence: math.NaN()},
+	}
+	acks, naks := 0, 0
+	delivery := IngestDelivery{
+		Batch: batch,
+		Ack:   func(context.Context) error { acks++; return nil },
+		Nak:   func(context.Context) error { naks++; return nil },
+	}
+	consumer.recordNotModified(t.Context(), delivery)
+	consumer.recordResponseValidators(t.Context(), []IngestDelivery{delivery})
+	if acks != 0 || naks != 1 || recorder.notModified.SourceURL != "" ||
+		recorder.response.SourceURL != "" {
+		t.Fatalf(
+			"acks=%d naks=%d not-modified=%+v response=%+v",
+			acks,
+			naks,
+			recorder.notModified,
+			recorder.response,
+		)
 	}
 }
 

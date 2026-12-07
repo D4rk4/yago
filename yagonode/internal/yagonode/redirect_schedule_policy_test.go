@@ -159,7 +159,7 @@ func TestRedirectSourceRecrawlIsUnconditional(t *testing.T) {
 	}
 }
 
-func TestUnchangedRedirectRecrawlAdvancesRequestedSchedule(t *testing.T) {
+func TestUnchangedRedirectRecrawlResetsRequestedSchedule(t *testing.T) {
 	const source = "https://example.test/requested"
 	const target = "https://example.test/fetched"
 	at := conditionalBase
@@ -352,7 +352,7 @@ func TestGroupedRedirectSourceDoesNotChangeNewerTargetObservation(t *testing.T) 
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.OrderObservations(history)
 	newer := runtimeRedirectBatch(target, "newer", at)
 	newer.RedirectSourceURL = source
@@ -500,7 +500,7 @@ func TestGroupedRedirectSourcesDoNotReplayOlderTargetArtifacts(t *testing.T) {
 	urls := &redirectArtifactURLs{}
 	postings := &redirectArtifactPostings{}
 	consumer := crawlresults.NewIngestConsumer(stream, documents, urls, postings)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.OrderObservations(history)
 	settled := make(chan string, 2)
 	for index, source := range []string{olderSource, newerSource} {
@@ -562,7 +562,7 @@ func TestGroupedOlderRedirectDoesNotRestoreRemovedTarget(t *testing.T) {
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.OrderObservations(history)
 	removed := yagocrawlcontract.IngestBatch{
 		SourceURL:     target,
@@ -623,7 +623,7 @@ func TestGroupedNewerRedirectSurvivesOlderTargetRemoval(t *testing.T) {
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.OrderObservations(history)
 	removed := yagocrawlcontract.IngestBatch{
 		SourceURL:     target,
@@ -752,7 +752,7 @@ func verifyGroupedRedirectSourceSchedules(t *testing.T, newestFirst bool) {
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
 	consumer.OrderObservations(history)
 	profiles := []yagocrawlcontract.CrawlProfile{

@@ -1281,13 +1281,50 @@ it is not an assumed deployment dependency.
   crawl order for that URL is pending or leased. The URL SHALL become due again
   after its recrawl interval. Completion, terminal failure, cancellation, or
   queue clearing of the earlier order SHALL NOT block a later recrawl.
+* The node SHALL increase a successful unchanged fetch interval by half. It
+  SHALL keep that interval between the profile interval and eight times that
+  interval. Growth SHALL stop at 365 days. A profile interval above 365 days
+  SHALL stay unchanged. A changed fetch SHALL reset it to the profile interval.
+  Sitemap and HTTP modification hints MAY schedule an earlier fetch. A full fetch SHALL use its document fetch time for the next due time.
+* Each schedule SHALL keep the latest observation time and ID. A full fetch and
+  a validator bind or clear SHALL order observations by time, then by ID. An
+  older or equal full fetch SHALL NOT change the schedule. An older bind or clear
+  SHALL NOT change it. An equal bind or clear MAY change the binding. An HTTP
+  304 for an enabled profile SHALL compare the observation time only. A 304 at
+  the stored time SHALL be confirmed without changing the schedule or watermark.
+  A 304 before that time SHALL be refused. A legacy schedule without a watermark
+  SHALL use the observation time of its validator binding with an empty ID. A
+  legacy schedule without a watermark or binding SHALL accept an observation.
+  The node SHALL use the fetch time when an observation time is
+  absent. It SHALL use the encoded batch identity when an observation ID is
+  absent.
+* After the node records a not-modified observation, it SHALL also store it in
+  the URL observation history. It SHALL update the requested and the target
+  history of that URL separately, and only when the observation time is later
+  than the stored time. An older full fetch or removal of that URL SHALL then
+  change nothing. A full fetch at the same time with a lower ID SHALL also
+  change nothing. Nothing includes the stored document, postings, URL metadata,
+  schedule, and validators. A history write failure SHALL ask the crawler to
+  retry and SHALL NOT stop other ingest. Until the retry succeeds, an older
+  full fetch or removal MAY apply.
+* A disabled profile SHALL delete its schedule regardless of observation order.
+  This includes an older observation from a lease with recrawl disabled. An
+  older enabled full fetch of the same URL SHALL NOT recreate it after the
+  disabled observation is in the URL observation history. An older enabled full
+  fetch of a redirect target MAY create a schedule for that target. A failed
+  history write MAY also let an older enabled full fetch recreate the schedule.
+  A later accepted disabled observation SHALL delete it. Until then, the sweeper
+  MAY publish a recrawl order with the current disabled profile.
 * The node SHALL keep valid `ETag` and `Last-Modified` validators of an ordinary
   full fetch only after it stores the document. The recrawl schedule SHALL keep
   the validators and the document revision: content hash, extraction generation,
-  and fetch time. A later stored full fetch SHALL replace or clear them. A refused
+  and fetch time. A newer stored full fetch SHALL replace or clear them. A refused
   or failed ingest SHALL leave them unchanged. A page without a recrawl schedule
-  SHALL keep none. A redirected fetch SHALL clear the validator binding of its
-  redirect source. A failed validator write MAY leave the earlier binding.
+  SHALL keep none. A current redirected fetch SHALL clear the validator binding
+  of its redirect source. When a schedule write fails, the node SHALL clear the
+  validator binding of that URL instead of binding new validators. The clear
+  SHALL NOT change the watermark, and it SHALL NOT apply to an older
+  observation. A failed validator write MAY leave the earlier binding.
 * A due recrawl order SHALL carry a conditional fetch only while the stored
   document is present, has the current extraction generation, and has the kept
   revision. Every other due order, including one whose lookup fails, SHALL be
@@ -1296,20 +1333,31 @@ it is not an assumed deployment dependency.
   an owned crawl profile, only when the page's schedule keeps validators for the
   same profile, the echoed revision matches the kept revision and the stored
   document, and the observation is not older than the page's last recorded
-  observation. Recording SHALL, in one storage transaction, advance the page's
-  next due time from the observation time and any sitemap `lastmod` hint and keep
-  newer valid validators. It SHALL NOT change the stored document, its
-  timestamps, its full-text entry, its postings, or its URL metadata.
+  observation. A matching not-modified observation for a disabled profile SHALL
+  delete the schedule regardless of its observation time.
+  Recording a newer observation SHALL, in one storage transaction, set the
+  page's next due time from the observation time and any sitemap `lastmod` hint
+  and keep newer valid validators. It SHALL increase the learned interval by
+  half within the limits above. Without a crawl profile, it SHALL keep the learned interval. A
+  confirmed replay SHALL change neither. Recording SHALL NOT change the stored
+  document, its timestamps, its full-text entry, its postings, or its URL
+  metadata. A URL observation history write failure SHALL ask the crawler to
+  retry.
 * The node SHALL set `not_modified_recorded` only after that record is
   committed. While no newer observation has been recorded, a replayed
   observation with the same revision and observation time SHALL be confirmed
-  again without a second change, whatever its observation ID. Every other valid
-  observation SHALL be acknowledged without the flag, a storage failure SHALL
-  ask the crawler to retry, and a stale lease or replaced session SHALL be
-  refused.
-* Kept validators SHALL be additive fields of the stored schedule record. A
-  record without them SHALL encode exactly as before, and an older binary SHALL
-  read a record with them as an unconditional recrawl.
+  again without a second change, even when its observation ID is new.
+  If that observation removed the schedule because recrawling is off, the node
+  SHALL acknowledge a replay without `not_modified_recorded`. The crawler SHALL
+  then make one unconditional fetch. The node SHALL acknowledge every other
+  valid observation without the flag. A storage failure SHALL ask the crawler
+  to retry. The node SHALL refuse a stale lease or replaced session.
+* Kept validators and the observation watermark SHALL be additive fields of the
+  stored schedule record. A record without them SHALL encode as before. A
+  v0.0.75 or earlier node reads a record with validators as an unconditional
+  recrawl. A v0.0.76 to v0.0.85 node reads the validators and ignores the
+  watermark. A write by such a node drops the watermark. After an upgrade, the
+  node SHALL use the binding time as the watermark of such a record.
 * The node SHALL count a conditional fetch only after its due recrawl order is
   published, and SHALL count each not-modified observation once as recorded or
   refused; an observation whose recording fails SHALL count only as a deferral.

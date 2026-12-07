@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagomodel"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/searchindex"
@@ -151,8 +150,7 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 		return
 	}
 
-	c.recordFetchGroup(ctx, group)
-	c.recordResponseValidators(ctx, group)
+	c.recordResponseValidators(ctx, c.recordFetchGroup(ctx, group))
 	if !c.completeObservations(ctx, group) {
 		return
 	}
@@ -261,68 +259,58 @@ type fetchBatchRecorder interface {
 // recordFetchGroup feeds the recrawl schedule for every real page fetch in the
 // group. Like recordFetch it is best-effort: a failure is logged, never
 // propagated, so it cannot fail an ingest that already stored its data.
-func (c *IngestConsumer) recordFetchGroup(ctx context.Context, group []IngestDelivery) {
+func (c *IngestConsumer) recordFetchGroup(
+	ctx context.Context, group []IngestDelivery,
+) []IngestDelivery {
+	if handled, recorded := c.recordObservedFetches(ctx, group, false); handled {
+		if recorded {
+			return group
+		}
+		return nil
+	}
 	hintedRecorder, hinted := c.recorder.(sourceModifiedFetchBatchRecorder)
 	batchRecorder, batched := c.recorder.(fetchBatchRecorder)
 	profileRecorder, profileBatched := c.recorder.(profileFetchBatchRecorder)
 	if !hinted && !batched && !profileBatched {
-		for _, delivery := range group {
-			c.recordFetch(ctx, delivery)
-		}
-
-		return
+		return c.recordFetchesIndividually(ctx, group)
 	}
-	urls := make([]string, 0, len(group))
-	handles := make([]string, 0, len(group))
-	fetched := make([]time.Time, 0, len(group))
-	modified := make([]time.Time, 0, len(group))
-	profiles := make([]yagocrawlcontract.CrawlProfile, 0, len(group))
-	profilesComplete := true
-	for _, delivery := range group {
-		batch := delivery.Batch
-		if batch.SourceURL == "" ||
-			!hasDocument(batch.Document) ||
-			batch.Document.FetchedAt.IsZero() {
-			continue
-		}
-		urls = append(urls, recrawlScheduleURL(batch))
-		handles = append(handles, batch.ProfileHandle)
-		fetched = append(fetched, batch.Document.FetchedAt)
-		modified = append(modified, batch.SourceModifiedAt)
-		if delivery.CrawlProfile == nil ||
-			delivery.CrawlProfile.Handle != batch.ProfileHandle {
-			profilesComplete = false
-		} else {
-			profiles = append(profiles, *delivery.CrawlProfile)
-		}
-	}
-	if len(urls) == 0 {
-		return
+	fetches := collectRecrawlFetches(group)
+	if len(fetches.urls) == 0 {
+		return group
 	}
 	var err error
 	switch {
-	case profileBatched && profilesComplete:
-		err = profileRecorder.RecordProfileFetches(ctx, urls, profiles, fetched, modified)
+	case profileBatched && len(fetches.profiles) == len(fetches.urls):
+		err = profileRecorder.RecordProfileFetches(
+			ctx, fetches.urls, fetches.profiles, fetches.fetched, fetches.modified,
+		)
 	case hinted:
 		err = hintedRecorder.RecordFetchesWithSourceModified(
-			ctx,
-			urls,
-			handles,
-			fetched,
-			modified,
+			ctx, fetches.urls, fetches.handles, fetches.fetched, fetches.modified,
 		)
 	case batched:
-		err = batchRecorder.RecordFetches(ctx, urls, handles, fetched)
+		err = batchRecorder.RecordFetches(ctx, fetches.urls, fetches.handles, fetches.fetched)
 	default:
-		for _, delivery := range group {
-			c.recordFetch(ctx, delivery)
-		}
-
-		return
+		return c.recordFetchesIndividually(ctx, group)
 	}
 	if err != nil {
 		slog.WarnContext(ctx, msgRecrawlRecordFailed, slog.Any("error", err))
+		c.clearFailedScheduleValidators(ctx, group)
+		return nil
 	}
+	return group
+}
+
+func (c *IngestConsumer) recordFetchesIndividually(
+	ctx context.Context, group []IngestDelivery,
+) []IngestDelivery {
+	recorded := make([]IngestDelivery, 0, len(group))
+	for _, delivery := range group {
+		if c.recordFetch(ctx, delivery) {
+			recorded = append(recorded, delivery)
+		}
+	}
+	return recorded
 }
 
 // storeDocumentGroup persists the documents through one vault Receive and one

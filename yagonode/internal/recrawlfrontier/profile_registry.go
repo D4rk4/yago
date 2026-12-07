@@ -160,25 +160,40 @@ func (f *Frontier) RecordFetchesWithSourceModified(
 	urls, profileHandles []string,
 	fetchedAt, sourceModifiedAt []time.Time,
 ) error {
+	return f.recordFetchesWithSourceModified(
+		ctx,
+		urls,
+		profileHandles,
+		fetchBatchTimes{fetched: fetchedAt, sourceModified: sourceModifiedAt},
+		false,
+	)
+}
+
+func (f *Frontier) recordFetchesWithSourceModified(
+	ctx context.Context,
+	urls, profileHandles []string,
+	times fetchBatchTimes,
+	unchanged bool,
+) error {
 	if err := validateFetchBatchLengths(
 		urls,
 		profileHandles,
-		fetchedAt,
-		sourceModifiedAt,
+		times.fetched,
+		times.sourceModified,
 	); err != nil {
 		return err
+	}
+	if times.observations != nil && len(urls) != len(times.observations) {
+		return fmt.Errorf("record fetches: mismatched observation length")
 	}
 	profiles, err := f.fetchBatchProfiles(ctx, profileHandles)
 	if err != nil {
 		return err
 	}
-	observations := fetchBatchObservations(
-		urls,
-		profileHandles,
-		fetchedAt,
-		sourceModifiedAt,
-		profiles,
-	)
+	observations := fetchBatchObservations(urls, profileHandles, times, profiles)
+	for index := range observations {
+		observations[index].unchanged = unchanged
+	}
 	if err := f.recordFetchBatch(ctx, observations); err != nil {
 		return fmt.Errorf("record fetches: %w", err)
 	}

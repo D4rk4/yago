@@ -166,6 +166,8 @@ components:
     in: internal/rankingmodel/**
   rankingtrain:
     in: internal/rankingtrain/**
+  observationorder:
+    in: internal/observationorder/**
   recrawlfrontier:
     in: internal/recrawlfrontier/**
   remotecrawl:
@@ -751,6 +753,7 @@ deps:
   recrawlfrontier:
     mayDependOn:
       - recrawlfrontier
+      - observationorder
       - vault
       - memvault
       - boltvault
@@ -944,6 +947,7 @@ deps:
   crawlresults:
     mayDependOn:
       - crawlresults
+      - observationorder
       - contentcluster
       - contentprior
       - contentsafety

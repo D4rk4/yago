@@ -12,16 +12,16 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/recrawlfrontier"
 )
 
-func TestGroupedRedirectRecordsEarlierNotModified(t *testing.T) {
+func TestGroupedRedirectClearsEarlierNotModified(t *testing.T) {
 	for _, redirectFirst := range []bool{false, true} {
 		t.Run(
 			map[bool]string{false: "not-modified first", true: "redirect first"}[redirectFirst],
-			func(t *testing.T) { verifyGroupedRedirectRecordsEarlierNotModified(t, redirectFirst) },
+			func(t *testing.T) { verifyGroupedRedirectClearsEarlierNotModified(t, redirectFirst) },
 		)
 	}
 }
 
-func verifyGroupedRedirectRecordsEarlierNotModified(t *testing.T, redirectFirst bool) {
+func verifyGroupedRedirectClearsEarlierNotModified(t *testing.T, redirectFirst bool) {
 	t.Helper()
 	const source = "https://example.test/requested"
 	const target = "https://example.test/fetched"
@@ -53,12 +53,12 @@ func verifyGroupedRedirectRecordsEarlierNotModified(t *testing.T, redirectFirst 
 	consumer := crawlresults.NewIngestConsumer(
 		stream, documents, documentLineageTestURLReceiver{}, documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(frontier)
+	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
 	consumer.OrderObservations(history)
 	settled := make(chan string, 2)
 	revision := seedGroupedConditionalSource(t, stream, consumer, frontier, profile)
-	notModifiedDelivery := groupedNotModifiedDelivery(revision, source, profile.Handle, settled)
+	notModifiedDelivery := groupedNotModifiedDelivery(revision, profile.Handle, settled)
 	redirect := runtimeRedirectBatch(target, "newer", at.Add(2*time.Minute))
 	redirect.RedirectSourceURL = source
 	redirect.ProfileHandle = profile.Handle
@@ -78,10 +78,7 @@ func verifyGroupedRedirectRecordsEarlierNotModified(t *testing.T, redirectFirst 
 	}
 	stop()
 	if outcomes["recorded"] != 1 || outcomes["ack"] != 1 {
-		t.Fatalf(
-			"settlements = %+v, want one recorded 304 and one redirect acknowledgement",
-			outcomes,
-		)
+		t.Fatalf("settlements = %+v, want one recorded and one acknowledgment", outcomes)
 	}
 	if binding, found, err := frontier.ValidatorBinding(t.Context(), source); err != nil || found {
 		t.Fatalf("source binding = %+v, present = %v, error = %v", binding, found, err)
@@ -90,11 +87,11 @@ func verifyGroupedRedirectRecordsEarlierNotModified(t *testing.T, redirectFirst 
 
 func groupedNotModifiedDelivery(
 	revision yagocrawlcontract.DocumentRevision,
-	source, profile string,
+	profile string,
 	settled chan string,
 ) crawlresults.IngestDelivery {
 	batch := notModifiedConditionalPage(revision, conditionalBase.Add(time.Minute), "not-modified")
-	batch.SourceURL = source
+	batch.SourceURL = "https://example.test/requested"
 	batch.ProfileHandle = profile
 	delivery := redirectSettlingDelivery(batch, settled)
 	delivery.AckRecordedNotModified = func(context.Context) error {

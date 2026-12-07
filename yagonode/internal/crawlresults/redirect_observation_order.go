@@ -46,8 +46,9 @@ func observationCompletionCandidates(candidates []observationCandidate) []observ
 }
 
 func (c *IngestConsumer) acknowledgeRedirectSchedule(ctx context.Context, delivery IngestDelivery) {
-	c.recordFetch(ctx, delivery)
-	c.recordResponseValidators(ctx, []IngestDelivery{delivery})
+	if c.recordFetch(ctx, delivery) {
+		c.recordResponseValidators(ctx, []IngestDelivery{delivery})
+	}
 	if c.completeRequestedObservation(ctx, delivery) {
 		c.acknowledgeOrderedObservation(ctx, delivery, observationSuperseded)
 	}

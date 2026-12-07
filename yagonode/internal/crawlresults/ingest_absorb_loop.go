@@ -220,8 +220,9 @@ func (c *IngestConsumer) absorbReservedTail(
 		return
 	}
 
-	c.recordFetch(ctx, delivery)
-	c.recordResponseValidators(ctx, []IngestDelivery{delivery})
+	if c.recordFetch(ctx, delivery) {
+		c.recordResponseValidators(ctx, []IngestDelivery{delivery})
+	}
 	if !c.completeObservations(ctx, []IngestDelivery{delivery}) {
 		return
 	}
@@ -384,12 +385,19 @@ func rejectIngestDelivery(
 // best-effort: a failure is logged, never propagated, so it cannot fail an ingest
 // that already stored its document, metadata, and postings. Only real page fetches
 // (a document with a source URL and a fetch time) are recorded.
-func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDelivery) {
+func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDelivery) bool {
+	if handled, recorded := c.recordObservedFetches(
+		ctx,
+		[]IngestDelivery{delivery},
+		false,
+	); handled {
+		return recorded
+	}
 	batch := delivery.Batch
 	if batch.SourceURL == "" ||
 		!hasDocument(batch.Document) ||
 		batch.Document.FetchedAt.IsZero() {
-		return
+		return true
 	}
 	url := recrawlScheduleURL(batch)
 	var err error
@@ -425,7 +433,9 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 		}
 		slog.WarnContext(ctx, msgRecrawlRecordFailed,
 			slog.String("sourceUrl", batch.SourceURL), slog.Any("error", err))
+		c.clearFailedScheduleValidators(ctx, []IngestDelivery{delivery})
 	}
+	return err == nil
 }
 
 // batchRejectionReason returns why a batch is malformed, or "" when it is well

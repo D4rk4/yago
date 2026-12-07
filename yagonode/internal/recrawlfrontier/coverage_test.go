@@ -301,7 +301,7 @@ func TestObserveClearDueDeleteError(t *testing.T) {
 		t.Fatalf("seed observe: %v", err)
 	}
 	engine.failDel[dueBucket] = true
-	if err := f.Observe(ctx, url, "h", time.Hour, testBase); err == nil {
+	if err := f.Observe(ctx, url, "h", time.Hour, testBase.Add(time.Second)); err == nil {
 		t.Fatal("expected clearDue delete error on rescheduling")
 	}
 }
