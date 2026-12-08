@@ -213,9 +213,16 @@ func TestWordFilterGenerationFailures(t *testing.T) {
 				t.Fatalf("generation failure checkpoint = %t, %v", stamped, err)
 			}
 			if after := shardTransactionIdentity(t, e.shards[0]); after != before+1 {
-				t.Fatalf("transaction identity = %d after %d, want one fallback checkpoint", after, before)
+				t.Fatalf(
+					"transaction identity = %d after %d, want one fallback checkpoint",
+					after,
+					before,
+				)
 			}
-			if identity, err := e.wordFilterIdentity(shardPath(directory, 0), e.shards[0]); err != nil ||
+			if identity, err := e.wordFilterIdentity(
+				shardPath(directory, 0),
+				e.shards[0],
+			); err != nil ||
 				identity.hasGeneration {
 				t.Fatalf("failed stamp left a generation: %v", err)
 			}

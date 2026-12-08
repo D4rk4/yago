@@ -143,7 +143,8 @@ func decodeWordFilterHeader(
 	}
 	fingerprints := binary.LittleEndian.Uint64(header[100:108])
 	sideKeys := binary.LittleEndian.Uint64(header[108:116])
-	if !validWordFilterSegments(static, fingerprints) || !wordFilterSideFits(sideKeys, fingerprints) ||
+	if !validWordFilterSegments(static, fingerprints) ||
+		!wordFilterSideFits(sideKeys, fingerprints) ||
 		size < wordFilterFileHeaderSize+wordFilterFileTrailerSize {
 		return nil, 0, 0, errWordFilterFile
 	}

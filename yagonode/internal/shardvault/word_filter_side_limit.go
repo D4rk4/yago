@@ -42,7 +42,7 @@ func (e *engine) wordFilterSaveEligible(shard int) bool {
 	}
 	slog.WarnContext(context.Background(), wordFilterSaveSkipped,
 		slog.Int("shard", shard+1),
-		slog.Uint64("side_keys", sideKeys),
+		slog.Uint64("sideKeys", sideKeys),
 		slog.Uint64("fingerprints", fingerprints))
 	return false
 }

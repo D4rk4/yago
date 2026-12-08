@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 func observeClosedShardRecoveryWrites(t *testing.T, suffix string) *[]int64 {
@@ -23,7 +25,7 @@ func observeClosedShardRecoveryWrites(t *testing.T, suffix string) *[]int64 {
 		}
 		observer, err := bolt.Open(path, 0o600, freelistObservationOptions())
 		if err != nil {
-			return err
+			return fmt.Errorf("open observed shard: %w", err)
 		}
 		statistics := observer.Stats()
 		*observed = append(*observed, statistics.TxStats.GetWrite())
@@ -80,7 +82,7 @@ func TestSplitTargetPersistsFreelist(t *testing.T) {
 
 func TestCopiedShardCheckpointFailureClosesTarget(t *testing.T) {
 	database := newClosedShard(t)
-	if err := closeCopiedShard(database); !errors.Is(err, bolt.ErrDatabaseNotOpen) {
+	if err := closeCopiedShard(database); !errors.Is(err, boltErrors.ErrDatabaseNotOpen) {
 		t.Fatalf("copied shard checkpoint failure = %v", err)
 	}
 }

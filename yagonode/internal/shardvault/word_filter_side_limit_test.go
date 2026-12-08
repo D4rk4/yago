@@ -47,21 +47,7 @@ func TestWordFilterSaveRefusesSideSetThatRestoreRejects(t *testing.T) {
 			}
 			assertSideLimitWarning(t, output.Bytes(), !test.wantSaved, limit+test.extra, filter)
 			assertFreelistReopensWithoutRecoveryWrite(t, directory)
-			output.Reset()
-			reopened := openRestartFilterEngine(t, directory, &output, WithWordFilter(testBucket, testWordWidth))
-			defer closeRestartEngine(t, reopened)
-			if test.wantSaved {
-				assertRestartState(t, reopened, nil)
-				assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards, 0)
-				for _, key := range uncovered {
-					if !reopened.wordFilters[0].mayContain(key) {
-						t.Fatalf("restored filter lost side key %d", key)
-					}
-				}
-				return
-			}
-			assertRestartState(t, reopened, map[int]bool{0: true})
-			assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards-1, 1)
+			assertSideLimitRestore(t, directory, test.wantSaved, uncovered)
 		})
 	}
 }
@@ -102,6 +88,30 @@ func TestCleanShutdownStampsWordFilterInTheCheckpointTransaction(t *testing.T) {
 	}
 }
 
+func assertSideLimitRestore(t *testing.T, directory string, saved bool, uncovered []uint64) {
+	t.Helper()
+	var output bytes.Buffer
+	reopened := openRestartFilterEngine(
+		t,
+		directory,
+		&output,
+		WithWordFilter(testBucket, testWordWidth),
+	)
+	defer closeRestartEngine(t, reopened)
+	if !saved {
+		assertRestartState(t, reopened, map[int]bool{0: true})
+		assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards-1, 1)
+		return
+	}
+	assertRestartState(t, reopened, nil)
+	assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards, 0)
+	for _, key := range uncovered {
+		if !reopened.wordFilters[0].mayContain(key) {
+			t.Fatalf("restored filter lost side key %d", key)
+		}
+	}
+}
+
 func newSideLimitEngine(t *testing.T, directory string) (*engine, []string) {
 	t.Helper()
 	e := newRestartFilterEngine(t, directory)
@@ -136,7 +146,13 @@ func addUncoveredWordFilterKeys(filter *wordFilter, total uint64) []uint64 {
 	return keys
 }
 
-func assertSideLimitWarning(t *testing.T, raw []byte, want bool, sideKeys uint64, filter *wordFilter) {
+func assertSideLimitWarning(
+	t *testing.T,
+	raw []byte,
+	want bool,
+	sideKeys uint64,
+	filter *wordFilter,
+) {
 	t.Helper()
 	found := false
 	for _, record := range decodeStartupRecords(t, raw) {
@@ -145,7 +161,7 @@ func assertSideLimitWarning(t *testing.T, raw []byte, want bool, sideKeys uint64
 		}
 		found = true
 		if record["level"] != "WARN" || record["shard"] != float64(1) ||
-			record["side_keys"] != float64(sideKeys) ||
+			record["sideKeys"] != float64(sideKeys) ||
 			record["fingerprints"] != float64(wordFilterFingerprints(filter)) {
 			t.Fatalf("save skipped record = %#v", record)
 		}
