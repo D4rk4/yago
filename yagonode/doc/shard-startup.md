@@ -69,6 +69,40 @@ If the old shard handle fails to close after compaction publishes its replacemen
 The node syncs the replacement file and its parent directories before it publishes a new layout.
 An uncertain publication blocks the affected shard until the node restarts.
 
+## Word filter restart
+
+Each shard has an RWI word filter that reduces unnecessary reads.
+A clean stop checkpoints every shard before it saves any filter.
+It saves each eligible filter beside its shard as a `.word-filter` file.
+The file includes terms added after the last filter build.
+The next start checks each file before it serves requests.
+A valid file restores the filter without an RWI bucket scan.
+
+The node binds each file to a random generation in its shard.
+It deletes the generation in a durable transaction before it uses the filter.
+A failed generation delete stops startup. Repair the storage fault before another start.
+A sidecar removal failure logs a warning and does not stop startup.
+A remaining sidecar cannot match a consumed generation.
+The node rejects symbolic links and non-regular files.
+It checks the header format, identity, generation, geometry, side set size, and exact file size before it reads the body.
+It checks the checksum while it reads the body.
+
+A missing, damaged, incompatible, or stale file causes a conservative filter and a background rebuild.
+A side set larger in bytes than the fingerprint array also causes a rebuild.
+A crash, failed checkpoint, uncertain shard publication, or unfinished rebuild causes a rebuild.
+The conservative filter does not skip the shard, so it cannot hide a stored posting.
+The node logs restore totals and duration at INFO level.
+It also logs filter build start and completion at INFO level.
+A build that leaves degraded shards logs a warning.
+
+An older binary ignores the sidecars and does not consume the reserved generation.
+A split can copy or delete a generation key. A copied key cannot match a sidecar
+for a different shard inode. A deleted key causes a rebuild. A split changes the
+source transaction ID. Rollback and in-place backup restore do not permit reuse
+of a stale filter. The `restore.sh` procedure creates new shard inodes, so each
+shard rebuilds once.
+While the node is stopped, an operator can delete the sidecars to cause one rebuild.
+
 ## Operator procedure
 
 Stop all processes that use the affected data directory before storage recovery.

@@ -135,7 +135,10 @@ func openEngineWithStartupProgress(
 
 		return nil, fmt.Errorf("recover vault root records: %w", err)
 	}
-	e.installConservativeWordFilters(progress)
+	if err := e.installConservativeWordFilters(progress); err != nil {
+		closeShards(shards)
+		return nil, fmt.Errorf("restore vault word filters: %w", err)
+	}
 
 	return e, nil
 }
@@ -254,7 +257,7 @@ func (m layoutManifest) locate(sum uint64) int {
 }
 
 func (e *engine) Provision(name vault.Name) error {
-	if name == vault.Name(rootRecordQuarantineBucket) {
+	if reservedBucket(name) {
 		return &ReservedBucketNameError{Name: name}
 	}
 	e.lifecycle.RLock()
@@ -666,7 +669,7 @@ func (t *shardTxn) rollback() {
 }
 
 func (t *shardTxn) Bucket(name vault.Name) vault.EngineBucket {
-	if name == vault.Name(rootRecordQuarantineBucket) {
+	if reservedBucket(name) {
 		t.latchAccessError(&ReservedBucketNameError{Name: name})
 	}
 	return &shardBucket{txn: t, name: name}

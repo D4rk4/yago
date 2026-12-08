@@ -314,9 +314,9 @@ func TestDeferredCheckpointFailureFallsBackToSyncAndClosesEveryShard(t *testing.
 		}
 	}
 	want := []string{
-		"checkpoint-0", "sync-0", "close-0",
-		"checkpoint-1", "sync-1", "close-1",
-		"checkpoint-2", "close-2",
+		"checkpoint-0", "sync-0",
+		"checkpoint-1", "sync-1",
+		"checkpoint-2", "close-0", "close-1", "close-2",
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("shutdown events = %v, want %v", events, want)

@@ -206,7 +206,8 @@ together, so upgrade a node and its crawlers to the same release.
   open failures stop startup without quarantine or replacement. An exact bbolt checksum error
   permits replacement of one shard without replacing an existing quarantine
   archive. Manifest and startup-lock symbolic links must use relative paths
-  that remain inside the vault directory.
+  that remain inside the vault directory. A clean stop saves completed RWI shard
+  filters. The next start restores valid filters before serving and rebuilds the others.
   See [shard startup](yagonode/doc/shard-startup.md) for recovery limits.
 - A stop signal cancels index preparation and outbound RWI recovery. Cancellation
   is cooperative. A held shard lock or operating-system read can delay the stop.

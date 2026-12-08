@@ -59,11 +59,12 @@ func TestOpenReportsStableSequentialShardAndWordFilterProgress(t *testing.T) {
 	}
 
 	records := decodeStartupRecords(t, output.Bytes())
-	if len(records) != minShards*2+2 {
-		t.Fatalf("records = %d, want %d", len(records), minShards*2+2)
+	if len(records) != minShards*2+3 {
+		t.Fatalf("records = %d, want %d", len(records), minShards*2+3)
 	}
 	assertStartupShardRecords(t, records, directory)
-	assertStartupWordFilterRecords(t, records[minShards*2:])
+	assertWordFilterRestoreRecord(t, records[minShards*2], 0, minShards)
+	assertStartupWordFilterRecords(t, records[minShards*2+1:])
 }
 
 func assertStartupShardRecords(t *testing.T, records []map[string]any, directory string) {
@@ -102,19 +103,30 @@ func assertStartupShardRecords(t *testing.T, records []map[string]any, directory
 	}
 }
 
+func assertWordFilterRestoreRecord(t *testing.T, record map[string]any, restored, rebuilding int) {
+	t.Helper()
+	if record["msg"] != wordFilterRestoreCompleted || record["level"] != "INFO" ||
+		record["total"] != float64(
+			restored+rebuilding,
+		) || record["restored"] != float64(restored) ||
+		record["rebuilding"] != float64(rebuilding) {
+		t.Fatalf("word-filter restore record = %#v", record)
+	}
+}
+
 func assertStartupWordFilterRecords(t *testing.T, records []map[string]any) {
 	t.Helper()
 	building := records[0]
 	built := records[1]
 	if building["msg"] != vaultWordFilterBuildingMessage ||
-		building["level"] != "DEBUG" ||
+		building["level"] != "INFO" ||
 		building["total"] != float64(minShards) ||
 		building["completed"] != float64(0) ||
 		building["duration"] != float64(0) {
 		t.Fatalf("word-filter building record = %#v", building)
 	}
 	if built["msg"] != vaultWordFilterCompleteMessage ||
-		built["level"] != "DEBUG" ||
+		built["level"] != "INFO" ||
 		built["total"] != float64(minShards) ||
 		built["completed"] != float64(minShards) ||
 		built["degradedShards"] != float64(0) ||
@@ -173,8 +185,8 @@ func TestOpenAtPublishesRuntimeStartupProgress(t *testing.T) {
 	}
 
 	records := decodeStartupRecords(t, output.Bytes())
-	if len(records) < minShards*2+1 || len(records) > minShards*2+2 {
-		t.Fatalf("records = %d, want %d or %d", len(records), minShards*2+1, minShards*2+2)
+	if len(records) < minShards*2+1 || len(records) > minShards*2+3 {
+		t.Fatalf("records = %d, want %d to %d", len(records), minShards*2+1, minShards*2+3)
 	}
 	assertStartupRecord(
 		t,
@@ -183,12 +195,14 @@ func TestOpenAtPublishesRuntimeStartupProgress(t *testing.T) {
 		0,
 		shardPath(legacyPath+".vault", 0),
 	)
-	if records[minShards*2]["msg"] != vaultWordFilterBuildingMessage {
-		t.Fatalf("word-filter record = %#v", records[minShards*2])
+	assertWordFilterRestoreRecord(t, records[minShards*2], 0, minShards)
+	if len(records) >= minShards*2+2 &&
+		records[minShards*2+1]["msg"] != vaultWordFilterBuildingMessage {
+		t.Fatalf("word-filter building record = %#v", records[minShards*2+1])
 	}
-	if len(records) == minShards*2+2 &&
-		records[minShards*2+1]["msg"] != vaultWordFilterCompleteMessage {
-		t.Fatalf("word-filter completion record = %#v", records[minShards*2+1])
+	if len(records) == minShards*2+3 &&
+		records[minShards*2+2]["msg"] != vaultWordFilterCompleteMessage {
+		t.Fatalf("word-filter completion record = %#v", records[minShards*2+2])
 	}
 }
 

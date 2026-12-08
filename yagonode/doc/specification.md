@@ -907,18 +907,26 @@ it is not an assumed deployment dependency.
   transaction or hand vault close to a goroutine that can outlive process
   return. Startup SHALL open shards sequentially and emit stable INFO records
   before and after each open with human ordinal, completed and total shards,
-  path, byte size, and duration. A configured RWI filter SHALL then install one
-  conservative answer per shard without scanning the RWI bucket and SHALL NOT
-  delay the serving boundary. One owned worker SHALL build one shard at a time
-  after open through bbolt snapshots of at most 4,096 records. It SHALL yield at
-  page boundaries to interactive reads and admitted writes, retain concurrent
-  term writes in the existing side set, and publish a completed filter only
-  under the engine's exclusive gate. Split and compaction SHALL schedule this
-  maintenance rather than scan synchronously. Cancellation, collection failure,
-  construction failure, and close SHALL leave the conservative answer in place;
-  close SHALL cancel and join the worker before closing shards. Worker start and
-  successful completion SHALL use DEBUG; failure SHALL use WARN and include the
-  degraded-shard total.
+  path, byte size, and duration. A configured RWI filter SHALL restore a valid
+  saved filter synchronously before serving. A missing or invalid filter SHALL
+  install a conservative answer without scanning the RWI bucket. The node SHALL
+  durably consume the shard generation before it uses a saved filter. A failed
+  generation delete SHALL stop startup. Sidecar removal failure SHALL log WARN
+  and SHALL NOT stop startup. The node SHALL reject symbolic links and
+  non-regular sidecars. It SHALL check the header format, identity, generation,
+  geometry, side set size, and exact file size before it reads the body. It SHALL
+  check the checksum while it reads the body. A side set larger in bytes than
+  its fingerprint array SHALL cause a rebuild.
+  One owned worker SHALL build one shard at a time after open through bbolt
+  snapshots of at most 4,096 records. It SHALL yield at page boundaries to
+  interactive reads and admitted writes. It SHALL retain concurrent term writes
+  in the side set and publish only under the engine's exclusive gate. Split and
+  compaction SHALL schedule this maintenance rather than scan synchronously.
+  Cancellation, collection failure, construction failure, and close SHALL leave
+  the conservative answer in place. Close SHALL cancel and join the worker before
+  it checkpoints all shards. Only a successful checkpoint permits a filter save.
+  Worker start and successful completion SHALL use INFO. Failure SHALL use WARN
+  and include the degraded-shard total.
 * Every serving-vault bbolt root SHALL contain buckets only. Each application
   update SHALL validate that invariant before committing. Startup, shard split,
   and compaction SHALL atomically move any ordinary root values into a flat

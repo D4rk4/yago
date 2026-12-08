@@ -57,16 +57,33 @@ func newWordFilterMaintenance(progress startupProgress) *wordFilterMaintenance {
 	}
 }
 
-func (e *engine) installConservativeWordFilters(progress startupProgress) {
+func (e *engine) installConservativeWordFilters(progress startupProgress) error {
 	if e.wordFilterBucket == "" {
-		return
+		return nil
 	}
 	e.wordFilters = make([]*wordFilter, len(e.shards))
 	e.wordFilterMaintenance = newWordFilterMaintenance(progress)
+	progress = e.wordFilterMaintenance.progress
+	started := progress.clock()
+	restored := 0
 	for index := range e.wordFilters {
+		filter, err := e.restoreWordFilter(index, progress)
+		if err != nil {
+			return err
+		}
+		if filter != nil {
+			e.wordFilters[index] = filter
+			restored++
+			continue
+		}
 		e.wordFilters[index] = &wordFilter{degraded: true}
 		e.wordFilterMaintenance.schedule(index)
 	}
+	progress.logger.InfoContext(context.Background(), wordFilterRestoreCompleted,
+		slog.Int("total", len(e.wordFilters)), slog.Int("restored", restored),
+		slog.Int("rebuilding", len(e.wordFilters)-restored),
+		slog.Duration("duration", progress.clock().Sub(started)))
+	return nil
 }
 
 func (e *engine) startWordFilterMaintenance() {

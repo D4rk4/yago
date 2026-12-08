@@ -550,26 +550,36 @@ size has been timed on representative storage and the maintenance window covers
 the measured rebuild.
 
 Main-vault startup reports each sequential shard open as stable INFO JSON
-records on standard output, which the service journal captures. It then installs
-conservative RWI word filters without scanning and continues toward listeners.
-One owned worker builds one shard at a time from snapshots of at most 4,096
-records; worker start and successful completion are DEBUG, while a failed shard
-stays conservative and produces WARN evidence. Before that maintenance starts,
-the node also enforces a bucket-only structural
-root in every vault shard. Ordinary root values are moved atomically into an
-internal quarantine; exact RWI rows are replayed to their current shard without
-overwriting conflicts, and unknown or conflicting evidence is retained. A WARN
-record named `vault root record recovery completed` reports the isolated,
-restored, already-present, conflict, and retained totals. A nonzero retained
-total is evidence preservation, not a startup failure; keep the vault and
-existing backups intact when investigating it. No setting or manual migration
-is required. A binary that
-supports clean-shutdown freelist checkpoints must complete one orderly shutdown
-before later planned restarts can load those checkpoints directly. Its first
-start after upgrading from an older binary can therefore still perform the full
-scan, as does every start after an unclean stop. The in-memory word filters are
-rebuilt in the background on every start even when the freelists load directly;
-they cannot delay node readiness. The shipped
+records on standard output. The service journal captures these records. Before
+serving, the node checks saved RWI word filters and restores valid filters without
+an RWI scan. Other shards use conservative filters until background rebuilds
+complete. One worker builds one shard at a time from snapshots of at most 4,096
+records. Restore totals and successful build start and completion use INFO.
+A failed build remains conservative and produces a WARN record.
+
+The node durably consumes each saved shard generation before it uses the filter.
+A failed generation delete stops startup. A sidecar removal failure logs WARN
+and does not stop startup. The node rejects symbolic links and non-regular
+sidecars. It checks the header format, identity, generation, geometry, side set
+size, and exact file size before it reads the body. It checks the checksum while
+it reads the body. A missing, stale, or damaged sidecar causes a rebuild. A side
+set larger in bytes than the fingerprint array also causes a rebuild. The
+`restore.sh` procedure creates new shard inodes, so each shard rebuilds once
+after a restore.
+
+Before filter maintenance, the node enforces a bucket-only structural root in
+every vault shard. It moves ordinary root values into an internal quarantine.
+It replays exact RWI rows to their current shard without overwriting conflicts.
+Unknown or conflicting evidence remains in quarantine. A WARN record named
+`vault root record recovery completed` reports the isolated, restored,
+already-present, conflict, and retained totals. A nonzero retained total is
+evidence preservation, not a startup failure. Keep the vault and existing
+backups intact when investigating it. No setting or manual migration is required.
+
+A binary with clean-shutdown freelist checkpoints must complete one orderly
+shutdown before later restarts can load those checkpoints directly. The first
+start after an upgrade can still scan the freelists. An unclean stop also causes
+that scan. The shipped
 Compose and systemd definitions allow up to 15 minutes for the node to finish
 draining event persistence and checkpointing its shards; ordinary exits return
 sooner. Event persistence gets five seconds to drain and five more seconds to

@@ -4,7 +4,7 @@ Date: 2026-08-17
 
 ## Status
 
-Accepted
+Accepted. [ADR-0093](0093-persist-rwi-shard-filters-across-clean-restarts.md) amends the persistence decision.
 
 ## Context
 
