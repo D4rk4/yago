@@ -937,6 +937,7 @@ it is not an assumed deployment dependency.
   currently routed `rwi` bucket before deleting quarantine evidence, SHALL NOT
   overwrite a different live value, SHALL change collection length only for a
   missing insertion, and SHALL converge after interruption at either commit.
+  A replay that inserts no row SHALL commit no shard change.
   Invalid, malformed, and conflicting evidence SHALL remain verbatim in
   quarantine. Split, compaction, commit, and retained legacy migration SHALL
   return an error for an unresolved structural-root record rather than panic.

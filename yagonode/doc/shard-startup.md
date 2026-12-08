@@ -92,6 +92,9 @@ It checks the checksum while it reads the body.
 A missing, damaged, incompatible, or stale file causes a conservative filter and a background rebuild.
 A side set larger in bytes than the fingerprint array also causes a rebuild.
 A crash, failed checkpoint, uncertain shard publication, or unfinished rebuild causes a rebuild.
+Root record recovery runs before the filter restore.
+It changes a shard only when it restores a row, and that shard then rebuilds its filter.
+Conflicting rows that stay in quarantine do not change a shard, so they do not cause a rebuild.
 The conservative filter does not skip the shard, so it cannot hide a stored posting.
 The node logs restore totals and duration at INFO level.
 It also logs filter build start and completion at INFO level.

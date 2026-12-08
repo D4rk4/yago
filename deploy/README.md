@@ -570,7 +570,8 @@ after a restore.
 Before filter maintenance, the node enforces a bucket-only structural root in
 every vault shard. It moves ordinary root values into an internal quarantine.
 It replays exact RWI rows to their current shard without overwriting conflicts.
-Unknown or conflicting evidence remains in quarantine. A WARN record named
+Unknown or conflicting evidence remains in quarantine. A replay that restores
+no row does not change a shard, so the saved filters stay valid. A WARN record named
 `vault root record recovery completed` reports the isolated, restored,
 already-present, conflict, and retained totals. A nonzero retained total is
 evidence preservation, not a startup failure. Keep the vault and existing

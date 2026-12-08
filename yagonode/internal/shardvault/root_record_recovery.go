@@ -21,7 +21,10 @@ const (
 	rootRecordRecoveryMessage  = "vault root record recovery completed"
 )
 
-var errStructuralRootRecord = errors.New("vault structural root contains a record")
+var (
+	errStructuralRootRecord            = errors.New("vault structural root contains a record")
+	errRootRecordReplayRestoredNothing = errors.New("root record replay restored no record")
+)
 
 var (
 	deleteStructuralRootRecord  = (*bolt.Cursor).Delete
@@ -351,31 +354,19 @@ func (engine *engine) replayRootRecords(
 				alreadyPresent++
 			}
 		}
-		if err := addRecoveredCollectionLength(
-			tx,
-			engine.rootRecordRecovery.destination,
-			restored,
-		); err != nil {
-			return err
+		if restored == 0 {
+			return errRootRecordReplayRestoredNothing
 		}
 
-		return nil
+		return applyCollectionLengthChanges(tx, engine.rootRecordRecovery.destination, restored, 0)
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, errRootRecordReplayRestoredNothing) {
 		return 0, 0, 0, fmt.Errorf("commit recovered root records: %w", err)
 	}
 	if err := syncRecoveryDatabase(database); err != nil {
 		return 0, 0, 0, err
 	}
 	return restored, alreadyPresent, uint64(len(records)) - restored - alreadyPresent, nil
-}
-
-func addRecoveredCollectionLength(tx *bolt.Tx, collection vault.Name, count uint64) error {
-	if count == 0 {
-		return nil
-	}
-
-	return applyCollectionLengthChanges(tx, collection, count, 0)
 }
 
 func (engine *engine) releaseResolvedRootRecords() error {
