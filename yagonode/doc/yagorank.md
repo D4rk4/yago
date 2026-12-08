@@ -157,6 +157,15 @@ Admin deletion, quota eviction, redirect purge, and crawl tombstones share one
 lineage cleanup that removes the source's anchors and cluster membership, then
 refreshes any surviving representative in storage and search.
 
+The redirect purge reads the stored corpus in batches of at most 100 documents.
+It releases the scan admission between batches. It keeps a versioned checkpoint
+in the node vault and records its position every 10 batches. A complete pass
+without a failed removal records completion for the current rule. Later boots
+skip the scan until the rule changes. An interrupted pass resumes from the last
+recorded position. A failed removal keeps the earlier position, so the next
+boot tries that document again. A failed corpus read clears the position, and
+the next boot starts a new pass.
+
 Content quality is computed during ingest as signed evidence in `[-1,1]`.
 Unknown, short, or unsupported-script evidence is neutral. It never receives a
 maximum-quality bonus.

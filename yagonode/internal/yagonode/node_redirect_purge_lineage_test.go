@@ -69,6 +69,28 @@ func (s *redirectPurgeMetadataScript) Purge(
 	return urlmeta.PurgeResult{URLsDeleted: len(urls)}, nil
 }
 
+type redirectPurgeBatchScript struct {
+	docs []documentstore.Document
+}
+
+func (s redirectPurgeBatchScript) ReadStoredDocumentBatch(
+	context.Context,
+	string,
+	int,
+) (documentstore.StoredDocumentBatch, error) {
+	return documentstore.StoredDocumentBatch{Documents: s.docs, Complete: true}, nil
+}
+
+func openRedirectPurgeCheckpoints(t *testing.T) *redirectpurge.SweepCheckpointRepository {
+	t.Helper()
+	checkpoints, err := redirectpurge.OpenSweepCheckpoints(openTestVault(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return checkpoints
+}
+
 type redirectPurgeClusterScript struct {
 	durableLineageClusterScript
 	transitions int
@@ -109,7 +131,8 @@ func TestRedirectPurgeUsesOneCompleteDocumentLineageOwner(t *testing.T) {
 		nil,
 	)
 	redirectpurge.New(
-		fakeStoredDocuments{docs: []documentstore.Document{{NormalizedURL: sourceURL}}},
+		redirectPurgeBatchScript{docs: []documentstore.Document{{NormalizedURL: sourceURL}}},
+		openRedirectPurgeCheckpoints(t),
 		purger.PurgeResolved,
 	).Run(t.Context())
 
@@ -156,7 +179,8 @@ func TestRedirectPurgeKeepsRWIAndMetadataAfterLineageFailure(t *testing.T) {
 		nil,
 	)
 	redirectpurge.New(
-		fakeStoredDocuments{docs: []documentstore.Document{{NormalizedURL: sourceURL}}},
+		redirectPurgeBatchScript{docs: []documentstore.Document{{NormalizedURL: sourceURL}}},
+		openRedirectPurgeCheckpoints(t),
 		purger.PurgeResolved,
 	).Run(t.Context())
 
@@ -179,5 +203,19 @@ func TestRedirectPurgeKeepsRWIAndMetadataAfterLineageFailure(t *testing.T) {
 func TestNewNodeRedirectPurgeRejectsIncompleteStorage(t *testing.T) {
 	if newNodeRedirectPurge(nodeStorage{}, nil) != nil {
 		t.Fatal("incomplete redirect purge storage was enabled")
+	}
+}
+
+func TestNewNodeRedirectPurgeRequiresItsCheckpointBucket(t *testing.T) {
+	storageVault := openTestVault(t)
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
+	if err != nil {
+		t.Fatalf("open node storage: %v", err)
+	}
+	if newNodeRedirectPurge(storage, storageVault) == nil {
+		t.Fatal("complete redirect purge storage was disabled")
+	}
+	if newNodeRedirectPurge(storage, storageVault) != nil {
+		t.Fatal("redirect purge enabled without its own checkpoint bucket")
 	}
 }

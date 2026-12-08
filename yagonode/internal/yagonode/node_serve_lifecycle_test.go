@@ -31,14 +31,15 @@ type blockingCorpus struct {
 	release chan struct{}
 }
 
-func (b blockingCorpus) StoredDocuments(
+func (b blockingCorpus) ReadStoredDocumentBatch(
 	context.Context,
-	func(documentstore.Document) (bool, error),
-) error {
+	string,
+	int,
+) (documentstore.StoredDocumentBatch, error) {
 	close(b.started)
 	<-b.release
 
-	return nil
+	return documentstore.StoredDocumentBatch{Complete: true}, nil
 }
 
 func noopLineagePurge(context.Context, []string, []yagomodel.Hash) error { return nil }
@@ -395,7 +396,7 @@ func TestStartRedirectPurgeJoinsBeforeWaitGroupReleases(t *testing.T) {
 	defer cancel()
 	var background sync.WaitGroup
 	startRedirectPurge(ctx, &background, node{
-		redirectPurge: redirectpurge.New(corpus, noopLineagePurge),
+		redirectPurge: redirectpurge.New(corpus, openRedirectPurgeCheckpoints(t), noopLineagePurge),
 	})
 	<-corpus.started
 	waited := make(chan struct{})

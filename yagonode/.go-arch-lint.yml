@@ -793,6 +793,9 @@ deps:
     mayDependOn:
       - redirectpurge
       - documentstore
+      - vault
+      - memvault
+      - boltvault
     canUse:
       - yagomodel
   searchremote:
