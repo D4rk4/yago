@@ -34,20 +34,19 @@ func rerankMarginalRelevance(results []Result) []Result {
 	}
 
 	picked := make([]Result, 0, window)
-	pickedTokens := make([]map[string]bool, 0, window)
+	closestPicked := make([]float64, window)
 	remaining := make([]int, window)
 	for i := range remaining {
 		remaining[i] = i
 	}
 	for len(remaining) > 0 {
 		best := 0
-		bestValue := mmrValue(top, tokens, pickedTokens, remaining[0], scale)
+		bestValue := mmrValue(top[remaining[0]], closestPicked[remaining[0]], scale)
 		for i := 1; i < len(remaining); i++ {
+			candidate := remaining[i]
 			if value := mmrValue(
-				top,
-				tokens,
-				pickedTokens,
-				remaining[i],
+				top[candidate],
+				closestPicked[candidate],
 				scale,
 			); value > bestValue {
 				best = i
@@ -56,27 +55,22 @@ func rerankMarginalRelevance(results []Result) []Result {
 		}
 		index := remaining[best]
 		picked = append(picked, top[index])
-		pickedTokens = append(pickedTokens, tokens[index])
 		remaining = append(remaining[:best], remaining[best+1:]...)
+		for _, candidate := range remaining {
+			if similarity := jaccard(
+				tokens[candidate],
+				tokens[index],
+			); similarity > closestPicked[candidate] {
+				closestPicked[candidate] = similarity
+			}
+		}
 	}
 
 	return append(picked, results[window:]...)
 }
 
-func mmrValue(
-	top []Result,
-	tokens []map[string]bool,
-	picked []map[string]bool,
-	index int,
-	scale float64,
-) float64 {
-	relevance := resultDiversityRelevance(top[index]) / scale
-	maxSimilarity := 0.0
-	for _, chosen := range picked {
-		if similarity := jaccard(tokens[index], chosen); similarity > maxSimilarity {
-			maxSimilarity = similarity
-		}
-	}
+func mmrValue(result Result, maxSimilarity float64, scale float64) float64 {
+	relevance := resultDiversityRelevance(result) / scale
 
 	return mmrLambda*relevance - (1-mmrLambda)*maxSimilarity
 }
