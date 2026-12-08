@@ -196,7 +196,7 @@ func TestCachedSearchIndexEvictsOldestBeyondCapacity(t *testing.T) {
 	}
 }
 
-func TestCachedSearchIndexPropagatesErrorsAndSkipsInvalidation(t *testing.T) {
+func TestCachedSearchIndexPropagatesErrorsAndInvalidatesUnprovenWrites(t *testing.T) {
 	sentinel := errors.New("boom")
 	inner := &countingIndex{searchErr: sentinel, writeErr: sentinel}
 	cache := NewCachedSearchIndex(inner, 4)
@@ -210,8 +210,8 @@ func TestCachedSearchIndexPropagatesErrorsAndSkipsInvalidation(t *testing.T) {
 	if err := cache.Delete(t.Context(), "u"); !errors.Is(err, sentinel) {
 		t.Fatalf("delete error = %v, want sentinel", err)
 	}
-	if cache.generation != 0 {
-		t.Fatalf("generation = %d, want 0 (failed writes do not invalidate)", cache.generation)
+	if cache.generation != 2 {
+		t.Fatalf("generation = %d, want 2 (unversioned failed writes invalidate)", cache.generation)
 	}
 }
 

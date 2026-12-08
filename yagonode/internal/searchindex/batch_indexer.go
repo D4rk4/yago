@@ -72,6 +72,7 @@ func (b *BleveDiskIndex) IndexBatch(
 	if len(staged) == 0 {
 		return nil
 	}
+	b.recordWriteAttempt()
 	err := commitBleveShardBatches(b.shards, batches)
 	b.unconfirmedWrites.recordBatches(batches, err)
 	if err != nil {
@@ -92,7 +93,7 @@ func (c *CachedSearchIndex) IndexBatch(
 	if len(docs) == 0 {
 		return nil
 	}
-	defer c.invalidate()
+	defer c.invalidateAfterChange(c.innerChangeVersion())
 	if bulk, ok := c.inner.(BatchIndexer); ok {
 		if err := bulk.IndexBatch(ctx, docs); err != nil {
 			return fmt.Errorf("cached index batch: %w", err)
