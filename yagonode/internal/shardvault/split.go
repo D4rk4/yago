@@ -167,7 +167,7 @@ func (e *engine) buildSplitShard(
 
 		return nil, err
 	}
-	if err := closeDB(dst); err != nil {
+	if err := closeCopiedShard(dst); err != nil {
 		_ = os.Remove(tmp)
 
 		return nil, fmt.Errorf("close split target: %w", err)

@@ -201,11 +201,11 @@ func TestWordFilterDegradedAndCheckpointFailureDoNotSave(t *testing.T) {
 		buildRestartFilters(t, e)
 		checkpointError := errors.New("checkpoint refused")
 		err := closeShardDatabases(e.shards, false, shardShutdownOperations{
-			checkpoint: func(database *bolt.DB) error {
-				if database == e.shards[0] {
-					return checkpointError
+			checkpoint: func(shard int, database *bolt.DB) (bool, error) {
+				if shard == 0 {
+					return false, checkpointError
 				}
-				return checkpointShardFreelist(database)
+				return e.checkpointShutdownShard(shard, database)
 			},
 			saveWordFilter: e.saveWordFilter,
 			sync:           syncDB,

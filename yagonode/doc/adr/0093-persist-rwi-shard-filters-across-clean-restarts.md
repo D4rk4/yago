@@ -72,3 +72,12 @@ creates new inodes, so every shard rebuilds once after a restore. An operator ca
 delete sidecars while the node is stopped to request a rebuild. Sidecars do not
 replace vault backups. The YaCy wire protocol and deployment settings do not
 change.
+
+## Correction (2026-12-08)
+
+The node checks the side set size limit before the shutdown checkpoint. A filter
+that exceeds the limit is not stamped or saved, and the node logs a warning. The
+generation commit is now the shutdown checkpoint transaction. Each eligible shard
+gets one transaction, not an empty checkpoint and a second generation commit. A
+failed generation commit logs a warning, and the node then writes the empty
+checkpoint without a filter save.

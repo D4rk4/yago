@@ -202,7 +202,10 @@ func TestEngineWordFilterBuildsStaticOnReopen(t *testing.T) {
 		t.Fatalf("close: %v", err)
 	}
 	for shard := range minShards {
-		removeRestartFile(t, shardPath(dir, shard)+wordFilterFileSuffix)
+		err := os.Remove(shardPath(dir, shard) + wordFilterFileSuffix)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
 	}
 
 	reopened := openFilterEngineAt(t, dir)
@@ -222,7 +225,7 @@ func TestEngineWordFilterDegradesOnBuildError(t *testing.T) {
 	if err := e.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-	removeRestartFile(t, shardPath(dir, shard)+wordFilterFileSuffix)
+	assertNoRestartFile(t, dir, shard)
 
 	restore := buildFuse
 	buildFuse = func([]uint64) (*xorfilter.BinaryFuse[uint8], error) {

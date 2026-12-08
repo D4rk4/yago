@@ -149,7 +149,7 @@ func compactInto(ctx context.Context, src *bolt.DB, tmp string) error {
 
 		return fmt.Errorf("compact: %w", err)
 	}
-	if err := closeDB(dst); err != nil {
+	if err := closeCopiedShard(dst); err != nil {
 		_ = os.Remove(tmp)
 
 		return fmt.Errorf("close compaction target: %w", err)

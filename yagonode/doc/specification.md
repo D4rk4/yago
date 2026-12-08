@@ -891,11 +891,20 @@ it is not an assumed deployment dependency.
   process ownership across inode-replacing compaction.
 * A shard reopened after compaction or split SHALL keep the vault's current
   deferred-fsync mode.
+* Shard mapping extension SHALL run for at most one shard at a time. A waiting
+  extension SHALL stop on cancellation and release its pending request. Before
+  the node closes a shard for extension, and before it closes a new compaction
+  or split file, it SHALL persist the bbolt freelist with one synchronized empty
+  transaction. A failed checkpoint before extension SHALL log WARN and SHALL NOT
+  stop the reopen. A failed checkpoint of a new file SHALL fail that maintenance
+  step.
 * The serving sharded vault SHALL keep bbolt freelist persistence disabled on
   ordinary write transactions. A clean close SHALL take exclusive storage
   quiescence, force transaction synchronization and freelist persistence for
-  each shard, commit exactly one empty checkpoint transaction, and close every
-  shard even when an earlier checkpoint or close fails. A successful durable
+  each shard, commit exactly one checkpoint transaction, and close every
+  shard even when an earlier checkpoint or close fails. For a shard with an
+  eligible RWI filter, that transaction SHALL also store the new filter
+  generation. Otherwise, or after a failed generation commit, it SHALL be empty. A successful durable
   checkpoint SHALL NOT issue a redundant explicit sync. After a checkpoint
   failure on a shard that used deferred fsync, close SHALL attempt one
   best-effort explicit sync and SHALL return every checkpoint, sync, and close
@@ -924,7 +933,10 @@ it is not an assumed deployment dependency.
   compaction SHALL schedule this maintenance rather than scan synchronously.
   Cancellation, collection failure, construction failure, and close SHALL leave
   the conservative answer in place. Close SHALL cancel and join the worker before
-  it checkpoints all shards. Only a successful checkpoint permits a filter save.
+  it checkpoints all shards. Only a successful generation checkpoint permits a
+  filter save. The node SHALL check the side set size limit before the
+  checkpoint. It SHALL NOT stamp or save a filter that exceeds the limit, and it
+  SHALL log WARN.
   Worker start and successful completion SHALL use INFO. Failure SHALL use WARN
   and include the degraded-shard total.
 * Every serving-vault bbolt root SHALL contain buckets only. Each application

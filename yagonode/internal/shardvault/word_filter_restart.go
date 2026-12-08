@@ -25,21 +25,14 @@ var (
 )
 
 func (e *engine) saveWordFilter(shard int, database *bolt.DB) {
-	if e.wordFilterBucket == "" || e.wordFilters[shard].degraded || e.shardFailures[shard] != nil {
-		return
-	}
 	path := shardPath(e.dir, shard)
-	err := saveWordFilterGeneration(database)
+	identity, err := e.wordFilterIdentity(path, database)
 	if err == nil {
-		var identity wordFilterIdentity
-		identity, err = e.wordFilterIdentity(path, database)
-		if err == nil {
-			err = writeWordFilterFile(
-				path+wordFilterFileSuffix,
-				encodeWordFilterFile(identity, e.wordFilters[shard]),
-				0o600,
-			)
-		}
+		err = writeWordFilterFile(
+			path+wordFilterFileSuffix,
+			encodeWordFilterFile(identity, e.wordFilters[shard]),
+			0o600,
+		)
 	}
 	if err != nil {
 		_ = removeWordFilterFile(path + wordFilterFileSuffix)

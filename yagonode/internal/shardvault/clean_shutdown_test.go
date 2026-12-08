@@ -272,19 +272,21 @@ func TestDeferredCheckpointFailureFallsBackToSyncAndClosesEveryShard(t *testing.
 	closeZero := errors.New("close zero")
 	events := make([]string, 0)
 	operations := shardShutdownOperations{
-		checkpoint: func(database *bolt.DB) error {
-			shard := shards[database]
+		checkpoint: func(shard int, database *bolt.DB) (bool, error) {
+			if shards[database] != shard {
+				t.Fatalf("checkpoint received shard %d for database %d", shard, shards[database])
+			}
 			events = append(events, fmt.Sprintf("checkpoint-%d", shard))
 			if database.NoSync || database.NoFreelistSync {
 				t.Fatalf("shard %d checkpoint retained hot-path flags", shard)
 			}
 			switch shard {
 			case 0:
-				return checkpointZero
+				return true, checkpointZero
 			case 1:
-				return checkpointOne
+				return false, checkpointOne
 			default:
-				return nil
+				return false, nil
 			}
 		},
 		sync: func(database *bolt.DB) error {
@@ -327,8 +329,8 @@ func TestCloseReportsMappingLimitForCheckpoint(t *testing.T) {
 	database := &bolt.DB{}
 	closed := false
 	err := closeShardDatabases([]*bolt.DB{database}, false, shardShutdownOperations{
-		checkpoint: func(*bolt.DB) error {
-			return fmt.Errorf("checkpoint: %w", boltErrors.ErrMaxSizeReached)
+		checkpoint: func(int, *bolt.DB) (bool, error) {
+			return false, fmt.Errorf("checkpoint: %w", boltErrors.ErrMaxSizeReached)
 		},
 		sync: func(*bolt.DB) error { return nil },
 		close: func(*bolt.DB) error {
@@ -352,7 +354,7 @@ func TestDurableCheckpointFailureDoesNotRequestFallbackSync(t *testing.T) {
 		[]*bolt.DB{database},
 		false,
 		shardShutdownOperations{
-			checkpoint: func(*bolt.DB) error { return checkpointFailure },
+			checkpoint: func(int, *bolt.DB) (bool, error) { return false, checkpointFailure },
 			sync: func(*bolt.DB) error {
 				synced = true
 

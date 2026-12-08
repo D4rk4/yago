@@ -289,12 +289,12 @@ func TestWordFilterAllCheckpointsPrecedeSaves(t *testing.T) {
 	closed := 0
 	var saved []int
 	err := closeShardDatabases(databases, true, shardShutdownOperations{
-		checkpoint: func(database *bolt.DB) error {
+		checkpoint: func(_ int, database *bolt.DB) (bool, error) {
 			checkpoints++
 			if database == databases[1] {
-				return checkpointFailure
+				return true, checkpointFailure
 			}
-			return nil
+			return true, nil
 		},
 		sync: func(*bolt.DB) error { return nil },
 		saveWordFilter: func(shard int, _ *bolt.DB) {

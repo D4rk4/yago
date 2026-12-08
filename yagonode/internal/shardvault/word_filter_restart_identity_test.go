@@ -176,7 +176,7 @@ func TestWordFilterSaveFollowsSuccessfulCheckpoint(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			saved := false
 			err := closeShardDatabases([]*bolt.DB{database}, false, shardShutdownOperations{
-				checkpoint: func(*bolt.DB) error { return test.checkpoint },
+				checkpoint: func(int, *bolt.DB) (bool, error) { return true, test.checkpoint },
 				saveWordFilter: func(shard int, got *bolt.DB) {
 					if shard != 0 || got != database {
 						t.Fatal("save received wrong shard")

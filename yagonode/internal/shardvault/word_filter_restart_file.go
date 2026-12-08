@@ -7,7 +7,6 @@ import (
 	"io"
 	"math"
 	"math/bits"
-	"slices"
 
 	"github.com/FastFilter/xorfilter"
 	"github.com/cespare/xxhash/v2"
@@ -38,13 +37,7 @@ func encodeWordFilterFile(identity wordFilterIdentity, filter *wordFilter) []byt
 	if filter.static != nil {
 		static = *filter.static
 	}
-	side := make([]uint64, 0, len(filter.side))
-	for key := range filter.side {
-		if filter.static == nil || !filter.static.Contains(key) {
-			side = append(side, key)
-		}
-	}
-	slices.Sort(side)
+	side := uncoveredWordFilterSide(filter)
 	data := make(
 		[]byte,
 		0,
@@ -150,7 +143,7 @@ func decodeWordFilterHeader(
 	}
 	fingerprints := binary.LittleEndian.Uint64(header[100:108])
 	sideKeys := binary.LittleEndian.Uint64(header[108:116])
-	if !validWordFilterSegments(static, fingerprints) || sideKeys > fingerprints/8 ||
+	if !validWordFilterSegments(static, fingerprints) || !wordFilterSideFits(sideKeys, fingerprints) ||
 		size < wordFilterFileHeaderSize+wordFilterFileTrailerSize {
 		return nil, 0, 0, errWordFilterFile
 	}

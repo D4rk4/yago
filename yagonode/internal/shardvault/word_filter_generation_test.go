@@ -203,17 +203,22 @@ func TestWordFilterGenerationFailures(t *testing.T) {
 	for _, name := range []string{"random", "create", "put", "commit"} {
 		t.Run(name, func(t *testing.T) {
 			forceGenerationFailure(t, name, failure)
-			if err := os.WriteFile(
-				shardPath(directory, 0)+wordFilterFileSuffix, []byte("old"), 0o600,
-			); err != nil {
-				t.Fatal(err)
-			}
+			before := shardTransactionIdentity(t, e.shards[0])
 			var output bytes.Buffer
 			previous := slog.Default()
 			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
-			e.saveWordFilter(0, e.shards[0])
+			stamped, err := e.checkpointShutdownShard(0, e.shards[0])
 			slog.SetDefault(previous)
-			assertNoRestartFile(t, directory, 0)
+			if stamped || err != nil {
+				t.Fatalf("generation failure checkpoint = %t, %v", stamped, err)
+			}
+			if after := shardTransactionIdentity(t, e.shards[0]); after != before+1 {
+				t.Fatalf("transaction identity = %d after %d, want one fallback checkpoint", after, before)
+			}
+			if identity, err := e.wordFilterIdentity(shardPath(directory, 0), e.shards[0]); err != nil ||
+				identity.hasGeneration {
+				t.Fatalf("failed stamp left a generation: %v", err)
+			}
 			assertRestartWarning(t, output.Bytes(), wordFilterSaveFailure, true)
 		})
 	}

@@ -59,6 +59,11 @@ The process address-space limit and other mappings also reduce the space availab
 A memory reservation refusal returns a typed error with the shard and requested reserve.
 Other open failures are reported as open failures and leave the shard unchanged.
 The node logs an error when the shard reaches its extension limit.
+The node extends one shard mapping at a time, and other extension requests wait.
+Before it closes a shard for an extension, the node saves the shard free page list.
+The reopen then does not scan the shard file to find free pages.
+If that save fails, the node logs a warning and continues the extension.
+Split and compaction also save the free page list of each new shard file.
 
 Split and compaction wait for users of the affected shard.
 When the node stops, the shard copy stops before its next record and the split cleanup stops before its next delete batch.
@@ -74,8 +79,9 @@ An uncertain publication blocks the affected shard until the node restarts.
 ## Word filter restart
 
 Each shard has an RWI word filter that reduces unnecessary reads.
-A clean stop checkpoints every shard before it saves any filter.
-It saves each eligible filter beside its shard as a `.word-filter` file.
+A clean stop writes one checkpoint transaction for each shard.
+For an eligible filter, that transaction also stores a new filter generation.
+After the node closes the shards, it saves each stamped filter beside its shard as a `.word-filter` file.
 The file includes terms added after the last filter build.
 The next start checks each file before it serves requests.
 A valid file restores the filter without an RWI bucket scan.
@@ -91,6 +97,8 @@ It checks the checksum while it reads the body.
 
 A missing, damaged, incompatible, or stale file causes a conservative filter and a background rebuild.
 A side set larger in bytes than the fingerprint array also causes a rebuild.
+The node checks this limit before the stop checkpoint.
+A filter that exceeds the limit is not saved, and the node logs a warning.
 A crash, failed checkpoint, uncertain shard publication, or unfinished rebuild causes a rebuild.
 Root record recovery runs before the filter restore.
 It changes a shard only when it restores a row, and that shard then rebuilds its filter.

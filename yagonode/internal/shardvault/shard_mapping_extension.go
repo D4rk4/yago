@@ -41,6 +41,7 @@ type shardMappingExtensions struct {
 	cancel  context.CancelFunc
 	active  sync.WaitGroup
 	logged  [maxShards]time.Time
+	slots   chan struct{}
 }
 
 func (e *engine) requestShardMappingExtension(index int) {
@@ -150,6 +151,11 @@ func nextShardMapping(current, size int64) int64 {
 }
 
 func (e *engine) extendShardMapping(ctx context.Context, index int) error {
+	if err := e.mappingExtensions.acquireSlot(ctx); err != nil {
+		e.finishShardMappingExtension(index)
+		return err
+	}
+	defer e.mappingExtensions.releaseSlot()
 	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
 		e.finishShardMappingExtension(index)
 		return err
@@ -189,6 +195,8 @@ func (e *engine) reopenShardMapping(
 	path string,
 	current, next int64,
 ) error {
+	noSync := database.NoSync
+	checkpointShardBeforeReopen(index, database)
 	if closeErr := closeDB(database); closeErr != nil {
 		failure := fmt.Errorf("close shard before mapping extension: %w", closeErr)
 		e.globalGate.Lock()
@@ -211,7 +219,7 @@ func (e *engine) reopenShardMapping(
 			return failure
 		}
 	}
-	reopened.NoSync = database.NoSync
+	reopened.NoSync = noSync
 	e.globalGate.Lock()
 	e.shards[index] = reopened
 	e.globalGate.Unlock()
