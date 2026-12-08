@@ -195,6 +195,7 @@ func TestRootRecordGuardRefusesMaintenanceAndCommit(t *testing.T) {
 		t.Fatalf("copy moved records = %v", err)
 	}
 	if err := compactInto(
+		context.Background(),
 		database,
 		filepath.Join(t.TempDir(), "compact.db"),
 	); !errors.Is(

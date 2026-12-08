@@ -15,13 +15,13 @@ import (
 
 const splittingSuffix = ".splitting"
 
-// splitTxMaxBytes bounds one write transaction of the split copy and cleanup so
-// moving a full shard does not build a single giant transaction (mirrors
-// compactTxMaxSize). It is a var so a test can lower it to exercise batching.
+// splitTxMaxBytes bounds one write transaction of the shard copy and the split
+// cleanup so moving a full shard does not build a single giant transaction. It
+// is a var so a test can lower it to exercise batching.
 var splitTxMaxBytes = int64(16) << 20
 
-// createBucketIfNotExists is a seam so a test can exercise the split copier's
-// bucket-creation failure path.
+// createBucketIfNotExists is a seam so a test can exercise the shard record
+// copier's bucket-creation failure path.
 var (
 	createBucketIfNotExists = (*bolt.Tx).CreateBucketIfNotExists
 	writeSplitManifest      = writeManifest
@@ -230,106 +230,16 @@ func movesDuringSplit(name vault.Name, key vault.Key, level, n int) bool {
 // record) so a later write routing there finds it provisioned. The destination
 // commits in bounded batches so a large shard does not build one transaction.
 func copyMovedRecords(ctx context.Context, src, dst *bolt.DB, level, n int) error {
-	copier, err := newSplitCopier(dst)
-	if err != nil {
-		return err
-	}
-	err = src.View(func(tx *bolt.Tx) error {
-		return tx.ForEach(func(name []byte, sb *bolt.Bucket) error {
-			if sb == nil {
-				return fmt.Errorf("%w: key %x", errStructuralRootRecord, name)
-			}
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return fmt.Errorf("context: %w", ctxErr)
-			}
-			if startErr := copier.startBucket(name); startErr != nil {
-				return startErr
-			}
-
-			return sb.ForEach(func(k, v []byte) error {
-				if !movesDuringSplit(vault.Name(name), k, level, n) {
-					return nil
-				}
-
-				return copier.put(k, v)
-			})
-		})
-	})
-	if err != nil {
-		copier.abort()
-
+	if err := copyShardRecords(ctx, src, dst, shardRecordSelection{
+		keeps: func(bucket, key []byte) bool {
+			return movesDuringSplit(vault.Name(bucket), key, level, n)
+		},
+		fillPercent: bolt.DefaultFillPercent,
+	}); err != nil {
 		return fmt.Errorf("copy split records: %w", err)
 	}
 
-	return copier.commit()
-}
-
-// splitCopier streams records into the new shard, cycling its write transaction
-// every splitTxMaxBytes and re-provisioning the current bucket in each fresh
-// transaction.
-type splitCopier struct {
-	dst     *bolt.DB
-	tx      *bolt.Tx
-	bucket  *bolt.Bucket
-	name    []byte
-	pending int64
-}
-
-func newSplitCopier(dst *bolt.DB) (*splitCopier, error) {
-	tx, err := dst.Begin(true)
-	if err != nil {
-		return nil, fmt.Errorf("begin split write: %w", err)
-	}
-
-	return &splitCopier{dst: dst, tx: tx}, nil
-}
-
-func (c *splitCopier) startBucket(name []byte) error {
-	bucket, err := createBucketIfNotExists(c.tx, name)
-	if err != nil {
-		return fmt.Errorf("create split bucket: %w", err)
-	}
-	c.bucket = bucket
-	c.name = append(c.name[:0], name...)
-
 	return nil
-}
-
-func (c *splitCopier) put(key, value []byte) error {
-	if err := c.bucket.Put(key, value); err != nil {
-		return fmt.Errorf("split put: %w", err)
-	}
-	c.pending += int64(len(key) + len(value))
-	if c.pending < splitTxMaxBytes {
-		return nil
-	}
-	name := append([]byte{}, c.name...)
-	if err := commitTx(c.tx); err != nil {
-		return fmt.Errorf("commit split batch: %w", err)
-	}
-	c.pending = 0
-	tx, err := c.dst.Begin(true)
-	if err != nil {
-		return fmt.Errorf("begin split write: %w", err)
-	}
-	c.tx = tx
-
-	return c.startBucket(name)
-}
-
-func (c *splitCopier) commit() error {
-	if err := commitTx(c.tx); err != nil {
-		return fmt.Errorf("commit split: %w", err)
-	}
-	c.tx = nil
-
-	return nil
-}
-
-func (c *splitCopier) abort() {
-	if c.tx != nil {
-		_ = c.tx.Rollback()
-	}
 }
 
 // deleteMovedRecords removes, from the source shard, the records that the split
@@ -341,10 +251,7 @@ func (e *engine) deleteMovedRecords(ctx context.Context, src *bolt.DB, shard, le
 	}
 	route := splitRoute{level: level, destination: n}
 	for _, name := range names {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return fmt.Errorf("context: %w", ctxErr)
-		}
-		if err := e.deleteMovedFromBucket(src, shard, name, route); err != nil {
+		if err := e.deleteMovedFromBucket(ctx, src, shard, name, route); err != nil {
 			return err
 		}
 	}
@@ -360,10 +267,13 @@ type splitRoute struct {
 // deleteMovedFromBucket deletes one bucket's moved records, cycling the write
 // transaction every splitTxMaxBytes and resuming past the last key each round.
 func (e *engine) deleteMovedFromBucket(
-	src *bolt.DB, shard int, name []byte, route splitRoute,
+	ctx context.Context, src *bolt.DB, shard int, name []byte, route splitRoute,
 ) error {
 	var seek []byte
 	for {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("context: %w", ctxErr)
+		}
 		next, err := e.deleteMovedBatch(src, shard, name, route, seek)
 		if err != nil {
 			return err

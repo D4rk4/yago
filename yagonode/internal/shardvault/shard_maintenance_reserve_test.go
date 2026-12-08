@@ -43,7 +43,7 @@ func TestMaintenancePublishesReservedDestinations(t *testing.T) {
 
 	t.Run("compaction", func(t *testing.T) {
 		path := sourcePath + compactingSuffix
-		if err := compactInto(source, path); err != nil {
+		if err := compactInto(context.Background(), source, path); err != nil {
 			t.Fatal(err)
 		}
 		if err := source.Close(); err != nil {
@@ -146,7 +146,7 @@ func testMaintenanceOpenFailure(t *testing.T, maintenance string, cause error) {
 	if maintenance == "split" {
 		path = shardPath(e.dir, 8) + splittingSuffix
 		shard = 8
-	} else if err := compactInto(source, path); err != nil {
+	} else if err := compactInto(context.Background(), source, path); err != nil {
 		t.Fatal(err)
 	}
 	savedOpen := openBolt

@@ -322,7 +322,7 @@ func TestCopyMovedRecordsStartBucketError(t *testing.T) {
 }
 
 func TestSplitCopierPutEmptyKey(t *testing.T) {
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestSplitCopierPutEmptyKey(t *testing.T) {
 func TestSplitCopierPutCommitError(t *testing.T) {
 	smallSplitTx(t)
 	swapCommitTx(t, func(*bolt.Tx) error { return errCov })
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -357,7 +357,7 @@ func TestSplitCopierPutBeginError(t *testing.T) {
 
 		return nil
 	})
-	copier, err := newSplitCopier(dst)
+	copier, err := newShardRecordCopier(dst, bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -369,7 +369,7 @@ func TestSplitCopierPutBeginError(t *testing.T) {
 
 func TestSplitCopierCommitError(t *testing.T) {
 	swapCommitTx(t, func(*bolt.Tx) error { return errCov })
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}

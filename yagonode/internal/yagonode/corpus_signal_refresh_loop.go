@@ -65,8 +65,8 @@ func runCorpusSignalRefreshLoop(ctx context.Context, refresh *corpusSignalRefres
 	}
 	for ctx.Err() == nil {
 		started := refresh.currentTime()
-		refresh.scanAndPublish(ctx)
-		rest := corpusSignalRefreshRest(refresh.currentTime().Sub(started))
+		paced := refresh.scanAndPublish(ctx)
+		rest := corpusSignalRefreshRest(refresh.currentTime().Sub(started) - paced)
 		if !refresh.waitFor(ctx, rest) {
 			return
 		}
@@ -96,11 +96,21 @@ func (r *corpusSignalRefresh) waitFor(ctx context.Context, interval time.Duratio
 	}
 }
 
-func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
+func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) time.Duration {
 	if r.documents == nil {
-		return
+		return 0
 	}
 
+	pacing := newCorpusSignalScanPacing(r.currentTime)
+	r.publishCorpusScan(ctx, pacing)
+
+	return pacing.rested
+}
+
+func (r *corpusSignalRefresh) publishCorpusScan(
+	ctx context.Context,
+	pacing *corpusSignalScanPacing,
+) {
 	citationSample := hostrank.NewCitationSample()
 	spellFrequency := spellcheck.NewFrequencySynopsis(spellVocabularyTerms)
 	var wordFormsFrequency *spellcheck.FrequencySynopsis
@@ -111,6 +121,7 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
 	err := scanCorpusSignalDocuments(
 		ctx,
 		r.documents,
+		pacing,
 		func(doc documentstore.Document) (bool, error) {
 			visitDocumentAuthorityCitations(doc, func(citation hostrank.Citation) {
 				citationSample.Add(citation)

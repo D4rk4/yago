@@ -25,10 +25,8 @@ var (
 )
 
 const (
-	// compactTxMaxSize bounds bolt.Compact's per-transaction copy so a large
-	// shard does not build one giant write transaction.
-	compactTxMaxSize                 = int64(16) << 20
 	compactingSuffix                 = ".compacting"
+	compactedFillPercent             = 1.0
 	compactedShardSourceCloseMessage = "compacted shard source close failed"
 )
 
@@ -92,7 +90,7 @@ func (e *engine) compactShard(ctx context.Context, index int) (int64, bool, erro
 	tmp := path + compactingSuffix
 	// Compact into a fresh file while the original stays open; any failure here
 	// leaves e.shards[index] untouched and serving.
-	if err := compactInto(db, tmp); err != nil {
+	if err := compactInto(ctx, db, tmp); err != nil {
 		return 0, false, err
 	}
 
@@ -130,7 +128,7 @@ func worthCompacting(size, free int64) bool {
 
 // compactInto copies the live pages of src into a fresh temporary file at tmp,
 // clearing any stale leftover first. It does not touch src beyond reading it.
-func compactInto(src *bolt.DB, tmp string) error {
+func compactInto(ctx context.Context, src *bolt.DB, tmp string) error {
 	if err := validateStructuralRoot(src); err != nil {
 		return err
 	}
@@ -142,7 +140,10 @@ func compactInto(src *bolt.DB, tmp string) error {
 	if err != nil {
 		return fmt.Errorf("open compaction target: %w", err)
 	}
-	if err := bolt.Compact(dst, src, compactTxMaxSize); err != nil {
+	if err := copyShardRecords(ctx, src, dst, shardRecordSelection{
+		keeps:       func([]byte, []byte) bool { return true },
+		fillPercent: compactedFillPercent,
+	}); err != nil {
 		_ = dst.Close()
 		_ = os.Remove(tmp)
 

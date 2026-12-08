@@ -531,7 +531,11 @@ func TestCompactIntoReportsCopyFailureAfterRootValidation(t *testing.T) {
 	swapOpenBolt(t, func(string, os.FileMode, *bolt.Options) (*bolt.DB, error) {
 		return closed, nil
 	})
-	err := compactInto(newSourceShard(t), filepath.Join(t.TempDir(), "compact.db"))
+	err := compactInto(
+		context.Background(),
+		newSourceShard(t),
+		filepath.Join(t.TempDir(), "compact.db"),
+	)
 	assertErrorContains(t, err, "compact")
 }
 

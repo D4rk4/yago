@@ -121,7 +121,7 @@ func crashDuringCompactionRename(e *engine, dir string) error {
 	source := e.shards[0]
 	path := shardPath(dir, 0)
 	tmp := path + compactingSuffix
-	if err := compactInto(source, tmp); err != nil {
+	if err := compactInto(context.Background(), source, tmp); err != nil {
 		return err
 	}
 	saved := syncShardFile

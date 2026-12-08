@@ -61,6 +61,8 @@ Other open failures are reported as open failures and leave the shard unchanged.
 The node logs an error when the shard reaches its extension limit.
 
 Split and compaction wait for users of the affected shard.
+When the node stops, the shard copy stops before its next record and the split cleanup stops before its next delete batch.
+A stopped compaction removes its partial file and keeps the original shard in service.
 Point reads, batch reads, and writes that touch only other shards can proceed during that work.
 Batch reads use their context while they wait for a shard in read and write transactions.
 Scans that require all shards can wait for the affected shard.

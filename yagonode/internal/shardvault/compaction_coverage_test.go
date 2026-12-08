@@ -256,18 +256,26 @@ func assertCompactionCloseWarnings(t *testing.T, logs *bytes.Buffer, failure err
 func TestCompactIntoStaleTmpError(t *testing.T) {
 	tmp := filepath.Join(t.TempDir(), "stale"+compactingSuffix)
 	mustNonEmptyDir(t, tmp)
-	assertErr(t, compactInto(newSourceShard(t), tmp), "clear stale compaction file")
+	assertErr(
+		t,
+		compactInto(context.Background(), newSourceShard(t), tmp),
+		"clear stale compaction file",
+	)
 }
 
 func TestCompactIntoCompactError(t *testing.T) {
 	tmp := filepath.Join(t.TempDir(), "x"+compactingSuffix)
-	assertErr(t, compactInto(newClosedShard(t), tmp), "compact closed src")
+	assertErr(t, compactInto(context.Background(), newClosedShard(t), tmp), "compact closed src")
 }
 
 func TestCompactIntoCloseError(t *testing.T) {
 	tmp := filepath.Join(t.TempDir(), "x"+compactingSuffix)
 	swapCloseDB(t, func(*bolt.DB) error { return errCov })
-	assertErr(t, compactInto(newSourceShard(t), tmp), "close compaction target")
+	assertErr(
+		t,
+		compactInto(context.Background(), newSourceShard(t), tmp),
+		"close compaction target",
+	)
 }
 
 func TestSwapShardMissingTargetPreservesSource(t *testing.T) {
@@ -296,7 +304,7 @@ func TestSwapShardRenameFailurePreservesSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	tmp := sourcePath + compactingSuffix
-	if err := compactInto(source, tmp); err != nil {
+	if err := compactInto(context.Background(), source, tmp); err != nil {
 		t.Fatal(err)
 	}
 	destination := filepath.Join(t.TempDir(), "occupied")
