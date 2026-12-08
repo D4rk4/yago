@@ -148,9 +148,16 @@ func testShardMappingGrowth(t *testing.T, limited bool, mapping int64) {
 		t.Fatal(err)
 	}
 	writer := make(chan error, 1)
+	released := make(chan struct{})
 	go func() {
 		payload := make([]byte, 1<<20)
 		for index := 0; index < 128; index++ {
+			select {
+			case <-released:
+				writer <- nil
+				return
+			default:
+			}
 			err := database.Update(func(tx *bolt.Tx) error {
 				return tx.Bucket([]byte("fixture")).
 					Put([]byte(fmt.Sprintf("record-%03d", index)), payload)
@@ -170,6 +177,7 @@ func testShardMappingGrowth(t *testing.T, limited bool, mapping int64) {
 		_ = reader.Rollback()
 		t.Fatal(err)
 	}
+	close(released)
 	if err := reader.Rollback(); err != nil {
 		t.Fatal(err)
 	}
