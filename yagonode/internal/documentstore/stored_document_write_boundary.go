@@ -7,11 +7,12 @@ import (
 )
 
 type storedDocumentWriteBoundary struct {
-	mutex          sync.Mutex
-	changed        chan struct{}
-	activeWrites   int
-	waitingScans   int
-	scanInProgress bool
+	mutex           sync.Mutex
+	changed         chan struct{}
+	activeWrites    int
+	completedWrites uint64
+	waitingScans    int
+	scanInProgress  bool
 }
 
 func newStoredDocumentWriteBoundary() *storedDocumentWriteBoundary {
@@ -38,6 +39,7 @@ func (b *storedDocumentWriteBoundary) enterWrite(
 				released.Do(func() {
 					b.mutex.Lock()
 					b.activeWrites--
+					b.completedWrites++
 					b.broadcast()
 					b.mutex.Unlock()
 				})

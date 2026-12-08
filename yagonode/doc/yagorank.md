@@ -137,7 +137,10 @@ completion-relative background pass. Its full-document view does not claim the
 interactive-read preference that briefly defers ingest writes. The next pass
 starts ten minutes after the previous pass finishes, so slow scans cannot form a
 continuous backlog. A trust-policy change recomputes authority from the retained
-citation sample and does not rescan the corpus.
+citation sample and does not rescan the corpus. A due pass does not scan when
+no document write has completed since the last successful pass started. The
+first pass after a node start always scans. A failed or cancelled pass does not
+count as a successful pass.
 
 The last successfully completed pass is stored as one atomic vault checkpoint.
 It contains the bounded authority table, citation sample, spelling vocabulary,
