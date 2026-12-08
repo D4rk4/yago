@@ -18,7 +18,7 @@ type searchFlight struct {
 }
 
 func (c *CachedSearchIndex) joinSearchFlightLocked(key searchFlightKey) (*searchFlight, bool) {
-	if flight, ok := c.flights[key]; ok {
+	if flight := c.flights[key]; flight != nil {
 		flight.followers++
 
 		return flight, false
