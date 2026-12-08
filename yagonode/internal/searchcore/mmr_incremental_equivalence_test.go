@@ -2,13 +2,12 @@ package searchcore
 
 import (
 	"fmt"
-	"math/rand/v2"
 	"slices"
 	"testing"
 )
 
 func TestMarginalRelevanceMatchesFullPickedSetComparison(t *testing.T) {
-	random := rand.New(rand.NewPCG(278, 91))
+	random := &diversitySequence{state: 27891}
 	for trial := range 900 {
 		results := randomDiversityResults(random, 3+random.IntN(mmrWindow+8))
 		want := fullComparisonMarginalRelevance(slices.Clone(results))
@@ -24,7 +23,7 @@ func TestMarginalRelevanceMatchesFullPickedSetComparison(t *testing.T) {
 }
 
 func BenchmarkMarginalRelevanceWindow(b *testing.B) {
-	random := rand.New(rand.NewPCG(278, 93))
+	random := &diversitySequence{state: 27893}
 	results := randomDiversityResults(random, mmrWindow)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -32,7 +31,28 @@ func BenchmarkMarginalRelevanceWindow(b *testing.B) {
 	}
 }
 
-func randomDiversityResults(random *rand.Rand, size int) []Result {
+type diversitySequence struct {
+	state uint64
+}
+
+func (sequence *diversitySequence) next() uint64 {
+	sequence.state += 0x9e3779b97f4a7c15
+	mixed := sequence.state
+	mixed = (mixed ^ mixed>>30) * 0xbf58476d1ce4e5b9
+	mixed = (mixed ^ mixed>>27) * 0x94d049bb133111eb
+
+	return mixed ^ mixed>>31
+}
+
+func (sequence *diversitySequence) IntN(limit int) int {
+	return int(sequence.next() % uint64(limit))
+}
+
+func (sequence *diversitySequence) Float64() float64 {
+	return float64(sequence.next()>>11) / (1 << 53)
+}
+
+func randomDiversityResults(random *diversitySequence, size int) []Result {
 	vocabulary := make([]string, 24)
 	for index := range vocabulary {
 		vocabulary[index] = fmt.Sprintf("term%02d", index)
@@ -54,7 +74,7 @@ func randomDiversityResults(random *rand.Rand, size int) []Result {
 	return results
 }
 
-func randomDiversityText(random *rand.Rand, vocabulary []string, words int) string {
+func randomDiversityText(random *diversitySequence, vocabulary []string, words int) string {
 	text := ""
 	for range words {
 		text += vocabulary[random.IntN(len(vocabulary))] + " "
