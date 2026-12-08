@@ -153,6 +153,10 @@ func Open(v *vault.Vault) (DocumentDirectory, DocumentReceiver, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	inlinkSummaries, err := registerStoredInlinkSummaries(v)
+	if err != nil {
+		return nil, nil, err
+	}
 	admissionKeys, err := openStoredDocumentAdmissionKeys(
 		v,
 		documentAdmissions,
@@ -170,6 +174,7 @@ func Open(v *vault.Vault) (DocumentDirectory, DocumentReceiver, error) {
 		outboundTargets:        outboundTargets,
 		outboundPublications:   outboundPublications,
 		inboundAnchorRefreshes: inboundAnchorRefreshes,
+		inlinkSummaries:        inlinkSummaries,
 		scanAdmission:          make(chan struct{}, 1),
 		writeBoundary:          newStoredDocumentWriteBoundary(),
 		admissionKeys:          admissionKeys,

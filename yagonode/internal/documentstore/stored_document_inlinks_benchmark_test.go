@@ -26,6 +26,9 @@ func BenchmarkStoredDocumentInlinksRead(b *testing.B) {
 			b.Run("inlinks", func(b *testing.B) {
 				benchmarkInlinksDocumentRead(b, storage, documents, targetURL)
 			})
+			b.Run("summary", func(b *testing.B) {
+				benchmarkInlinkSummaryRead(b, storage, documents, targetURL)
+			})
 		})
 	}
 }
@@ -83,9 +86,33 @@ func benchmarkInlinksDocumentRead(
 		b.ReportAllocs()
 		b.ResetTimer()
 		for range b.N {
-			result, found, readErr := documents.readStoredDocumentInlinks(tx, targetURL)
+			result, found, readErr := documents.readStoredDocumentInlinkProjection(tx, targetURL)
 			if readErr != nil || !found {
 				b.Fatalf("inlinks read found=%t error=%v", found, readErr)
+			}
+			benchmarkStoredDocumentInlinks = result
+		}
+		return nil
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+}
+
+func benchmarkInlinkSummaryRead(
+	b *testing.B,
+	storage *vault.Vault,
+	documents documentVault,
+	targetURL string,
+) {
+	b.Helper()
+	err := storage.View(context.Background(), func(tx *vault.Txn) error {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for range b.N {
+			result, repair, found, readErr := documents.readStoredDocumentInlinks(tx, targetURL)
+			if readErr != nil || !found || repair != nil {
+				b.Fatalf("summary read found=%t repair=%t error=%v", found, repair != nil, readErr)
 			}
 			benchmarkStoredDocumentInlinks = result
 		}

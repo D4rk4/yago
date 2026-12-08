@@ -54,7 +54,7 @@ func (document storedDocumentInlinks) storedNormalizedURL() string {
 	return document.NormalizedURL
 }
 
-func (d documentVault) readStoredDocumentInlinks(
+func (d documentVault) readStoredDocumentInlinkProjection(
 	tx *vault.Txn,
 	normalizedURL string,
 ) (storedDocumentInlinks, bool, error) {

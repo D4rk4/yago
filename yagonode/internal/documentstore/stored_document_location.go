@@ -126,7 +126,7 @@ func (d documentVault) putStoredDocument(
 			return fmt.Errorf("store legacy document: %w", err)
 		}
 
-		return nil
+		return d.storeCurrentInlinkSummary(tx, location, document)
 	}
 	key, err := orderedDocumentKey(location.admission, document.NormalizedURL)
 	if err != nil {
@@ -136,5 +136,5 @@ func (d documentVault) putStoredDocument(
 		return fmt.Errorf("store ordered document: %w", err)
 	}
 
-	return nil
+	return d.storeCurrentInlinkSummary(tx, location, document)
 }

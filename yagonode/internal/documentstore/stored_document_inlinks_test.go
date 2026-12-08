@@ -122,7 +122,7 @@ func assertStoredInlinksReadParity(
 	t.Helper()
 	err := documents.vault.View(t.Context(), func(tx *vault.Txn) error {
 		full, _, fullFound, fullErr := documents.readStoredDocument(tx, targetURL)
-		projection, found, projectionErr := documents.readStoredDocumentInlinks(tx, targetURL)
+		projection, _, found, projectionErr := documents.readStoredDocumentInlinks(tx, targetURL)
 		if fullFound != wantFound || found != fullFound ||
 			(fullErr == nil) != (projectionErr == nil) {
 			t.Fatalf(
@@ -171,7 +171,7 @@ func TestStoredDocumentInlinksReadErrors(t *testing.T) {
 			engine.readErrors[bucket] = failure
 			err := documents.vault.View(t.Context(), func(tx *vault.Txn) error {
 				_, _, fullFound, fullErr := documents.readStoredDocument(tx, targetURL)
-				_, found, projectionErr := documents.readStoredDocumentInlinks(tx, targetURL)
+				_, _, found, projectionErr := documents.readStoredDocumentInlinks(tx, targetURL)
 				if fullFound || found || !errors.Is(fullErr, failure) ||
 					!errors.Is(projectionErr, failure) {
 					t.Fatalf(
@@ -209,7 +209,12 @@ func TestStoredDocumentInlinksTargetMutationPreservesRecord(t *testing.T) {
 			if !slices.Equal(oldMutation.anchors, newMutation.anchors) ||
 				oldMutation.storeAnchors != newMutation.storeAnchors ||
 				oldMutation.deleteAnchors != newMutation.deleteAnchors ||
-				oldMutation.encodedBytes != newMutation.encodedBytes ||
+				oldMutation.encodedBytes+storedInlinkSummaryEncodedBytes(
+					newMutation.targetURL,
+					newMutation.inlinkSummary,
+				) != newMutation.encodedBytes ||
+				newMutation.inlinkSummary == nil ||
+				len(newMutation.inlinkSummary.Inlinks) != 2 ||
 				oldMutation.refresh == nil || newMutation.refresh == nil ||
 				!slices.Equal(
 					oldMutation.refresh.ReplacedSources,

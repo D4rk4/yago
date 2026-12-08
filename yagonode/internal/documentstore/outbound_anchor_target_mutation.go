@@ -21,6 +21,7 @@ type outboundAnchorTargetMutation struct {
 	document         Document
 	documentLocation storedDocumentLocation
 	encodedBytes     int
+	inlinkSummary    *storedInlinkSummary
 	refresh          *inboundAnchorRefresh
 	storeAnchors     bool
 	storeDocument    bool
@@ -60,7 +61,7 @@ func (d documentVault) prepareOutboundAnchorTargetMutation(
 	replacement outboundAnchorDocumentReplacement,
 	targetURL string,
 ) (outboundAnchorTargetMutation, error) {
-	document, documentFound, err := d.readStoredDocumentInlinks(tx, targetURL)
+	document, inlinkSummary, documentFound, err := d.readStoredDocumentInlinks(tx, targetURL)
 	if err != nil {
 		return outboundAnchorTargetMutation{}, fmt.Errorf(
 			"read anchor target document: %w",
@@ -94,6 +95,7 @@ func (d documentVault) prepareOutboundAnchorTargetMutation(
 		refresh := pending.merged(*inboundAnchorRefreshFor(replacement.sources))
 		mutation.refresh = &refresh
 	}
+	mutation.inlinkSummary = inlinkSummary
 	mutation.encodedBytes = outboundAnchorTargetMutationEncodedBytes(mutation)
 
 	return mutation, nil
@@ -114,6 +116,7 @@ func outboundAnchorTargetMutationEncodedBytes(
 		encodedBytes += len(mutation.targetURL) + len(raw)
 	}
 	encodedBytes += mutation.refresh.encodedBytes(mutation.targetURL)
+	encodedBytes += storedInlinkSummaryEncodedBytes(mutation.targetURL, mutation.inlinkSummary)
 	if mutation.storeDocument {
 		keyBytes := len(mutation.targetURL)
 		if mutation.documentLocation.admission > 0 {
@@ -121,6 +124,7 @@ func outboundAnchorTargetMutationEncodedBytes(
 		}
 		raw, _ := (documentCodec{}).Encode(mutation.document)
 		encodedBytes += keyBytes + len(raw)
+		encodedBytes += writtenInlinkSummaryEncodedByteCeiling(mutation.document)
 	}
 
 	return encodedBytes
@@ -156,6 +160,14 @@ func (d documentVault) storeOutboundAnchorTargetMutation(
 		}
 	}
 
+	if err := d.storeStoredInlinkSummary(
+		tx,
+		mutation.targetURL,
+		mutation.inlinkSummary,
+	); err != nil {
+		return err
+	}
+
 	return d.storeInboundAnchorRefresh(tx, mutation.targetURL, mutation.refresh)
 }
 
@@ -171,9 +183,12 @@ func (mutation outboundAnchorTargetMutation) storageRows() int {
 		rows++
 	}
 	if mutation.storeDocument {
-		rows++
+		rows += 2
 	}
 	if mutation.refresh != nil {
+		rows++
+	}
+	if mutation.inlinkSummary != nil {
 		rows++
 	}
 
