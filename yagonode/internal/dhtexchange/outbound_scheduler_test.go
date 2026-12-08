@@ -24,7 +24,7 @@ type feedScript struct {
 	calls   int
 }
 
-func (s *feedScript) Feed(context.Context) (OutboundFeedReceipt, error) {
+func (s *feedScript) Feed(context.Context, OutboundPeerReady) (OutboundFeedReceipt, error) {
 	s.calls++
 
 	return s.receipt, s.err
@@ -37,7 +37,7 @@ type queueFeedScript struct {
 	calls    int
 }
 
-func (s *queueFeedScript) Feed(context.Context) (OutboundFeedReceipt, error) {
+func (s *queueFeedScript) Feed(context.Context, OutboundPeerReady) (OutboundFeedReceipt, error) {
 	s.calls++
 	if s.queue.Len() != 0 {
 		return OutboundFeedReceipt{State: OutboundFeedSkipped}, nil

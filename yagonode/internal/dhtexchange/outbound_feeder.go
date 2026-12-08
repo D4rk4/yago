@@ -32,7 +32,7 @@ type OutboundWordSource interface {
 type PeerSnapshot func(context.Context) []yagomodel.Seed
 
 type OutboundQueueFeeder interface {
-	Feed(context.Context) (OutboundFeedReceipt, error)
+	Feed(context.Context, OutboundPeerReady) (OutboundFeedReceipt, error)
 }
 
 type OutboundFeederConfig struct {
@@ -86,16 +86,17 @@ func NewOutboundFeeder(
 	}
 }
 
-func (f OutboundFeeder) Feed(ctx context.Context) (OutboundFeedReceipt, error) {
-	if f.queue.Len() > 0 {
+func (f OutboundFeeder) Feed(
+	ctx context.Context,
+	ready OutboundPeerReady,
+) (OutboundFeedReceipt, error) {
+	extent := f.queue.extent()
+	capacity := extent.refillCapacity(ready, f.config.MaxPostings)
+	if capacity <= 0 {
 		return OutboundFeedReceipt{State: OutboundFeedSkipped}, nil
 	}
 
-	words, err := f.source.SelectOutboundWords(
-		ctx,
-		f.config.MaxWords,
-		f.config.MaxPostings,
-	)
+	words, err := f.source.SelectOutboundWords(ctx, f.config.MaxWords, capacity)
 	receipt := OutboundFeedReceipt{
 		State:            OutboundFeedEmpty,
 		SelectedPostings: wordPostingCount(words),
@@ -124,7 +125,13 @@ func (f OutboundFeeder) Feed(ctx context.Context) (OutboundFeedReceipt, error) {
 		)
 		receipt.Enqueue = addEnqueueReceipts(receipt.Enqueue, enqueued)
 		if err != nil {
-			return f.restore(ctx, words, receipt, fmt.Errorf("enqueue outbound rwi: %w", err))
+			return f.restore(
+				ctx,
+				extent,
+				words,
+				receipt,
+				fmt.Errorf("enqueue outbound rwi: %w", err),
+			)
 		}
 		restorable = appendOutboundRestorable(restorable, word.WordHash, enqueued.acceptedRows)
 	}
@@ -134,6 +141,7 @@ func (f OutboundFeeder) Feed(ctx context.Context) (OutboundFeedReceipt, error) {
 		if err != nil {
 			return f.restore(
 				ctx,
+				extent,
 				words,
 				receipt,
 				fmt.Errorf("finalize outbound orphan rwi: %w", err),
@@ -152,16 +160,17 @@ func (f OutboundFeeder) Feed(ctx context.Context) (OutboundFeedReceipt, error) {
 		return receipt, nil
 	}
 
-	return f.restore(ctx, restorable, receipt, nil)
+	return f.restore(ctx, extent, restorable, receipt, nil)
 }
 
 func (f OutboundFeeder) restore(
 	ctx context.Context,
+	extent outboundQueueExtent,
 	words []yagomodel.WordPostings,
 	receipt OutboundFeedReceipt,
 	cause error,
 ) (OutboundFeedReceipt, error) {
-	f.queue.Clear()
+	f.queue.rewindTo(extent)
 	restored, err := f.source.RestoreOutboundWords(ctx, words)
 	receipt.State = OutboundFeedRestored
 	receipt.RestoredPostings = restored

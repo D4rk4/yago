@@ -416,8 +416,12 @@ Before transfer, YaCy splits a word's RWI rows by the URL hash's vertical DHT
 partition, accumulates each partition into the chunk for its primary target,
 drops rows without local URL metadata, caps a chunk at 1000 RWI rows, and
 dequeues the largest buffered chunk first. The Go exchange queue preserves that
-batch shape. The runtime scheduler feeds an empty outbound queue from stored RWI
-selections. A two-local-Go-node integration test covers stored RWI selection,
+batch shape. The runtime scheduler feeds the outbound queue from stored RWI
+selections when no queued chunk belongs to a ready peer. Chunks of peers in
+retry delay or quarantine do not stop the feed. The fresh selection fits in the
+free space of the fullest delayed chunk. A failed feed returns each delayed
+chunk to its earlier length and restores only the fresh selection. A
+two-local-Go-node integration test covers stored RWI selection,
 `transferRWI.html`, `unknownURL`, `transferURL.html`, sender deletion, and
 receiver durability. Live stock-Java tests additionally prove Java-to-Yago
 transfer, Yago-to-Java two-phase distribution, and Java global search of a

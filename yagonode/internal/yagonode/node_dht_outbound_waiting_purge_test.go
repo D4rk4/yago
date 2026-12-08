@@ -136,7 +136,7 @@ func distributeSingleDHTSelection(
 		storage.urlDirectory,
 		func(context.Context) []yagomodel.Seed { return []yagomodel.Seed{peer} },
 		dhtexchange.OutboundFeederConfig{Redundancy: 1, MinimumPeerAgeDays: -1},
-	).Feed(ctx)
+	).Feed(ctx, nil)
 	if err != nil || feed.State != dhtexchange.OutboundFeedEnqueued {
 		t.Fatalf("Feed = %#v, %v", feed, err)
 	}

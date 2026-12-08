@@ -59,12 +59,13 @@ func (s OutboundScheduler) RunOnce(
 	ctx context.Context,
 ) (ScheduledDistributionReceipt, error) {
 	at := s.config.Now()
+	ready := func(peer yagomodel.Hash) bool { return s.retry.Ready(peer, at) }
 	state := s.gates(ctx)
 	var feed OutboundFeedReceipt
 	if s.config.Feed != nil && EvaluateGates(state, s.config.Gates).Open &&
 		!s.distributor.queue.localCompletionPending() {
 		var err error
-		feed, err = s.config.Feed.Feed(ctx)
+		feed, err = s.config.Feed.Feed(ctx, ready)
 		if err != nil {
 			return ScheduledDistributionReceipt{Feed: feed}, fmt.Errorf(
 				"feed outbound queue: %w",
@@ -72,12 +73,7 @@ func (s OutboundScheduler) RunOnce(
 			)
 		}
 	}
-	receipt, err := s.distributor.DistributeReady(
-		ctx,
-		state,
-		s.config.Gates,
-		func(peer yagomodel.Hash) bool { return s.retry.Ready(peer, at) },
-	)
+	receipt, err := s.distributor.DistributeReady(ctx, state, s.config.Gates, ready)
 	retry := s.retry.Observe(receipt, at)
 	if receipt.State == DistributionHandoffFailed &&
 		retry.Status == OutboundRetryQuarantined {

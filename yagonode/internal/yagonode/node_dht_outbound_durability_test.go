@@ -114,7 +114,7 @@ func TestDHTOutboundFeederFinalizesSelectedMetadataOrphan(t *testing.T) {
 		storage.urlDirectory,
 		func(context.Context) []yagomodel.Seed { return []yagomodel.Seed{peer} },
 		dhtexchange.OutboundFeederConfig{Redundancy: 1, MinimumPeerAgeDays: -1},
-	).Feed(ctx)
+	).Feed(ctx, nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestDHTOutboundFeederRestoresPostingWithoutEligibleTarget(t *testing.T) {
 		storage.urlDirectory,
 		func(context.Context) []yagomodel.Seed { return nil },
 		dhtexchange.OutboundFeederConfig{Redundancy: 1},
-	).Feed(ctx)
+	).Feed(ctx, nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -199,7 +199,7 @@ func preparedRedundantDHTSelection(
 		dhtexchange.OutboundFeederConfig{
 			Redundancy: 2, MinimumPeerAgeDays: -1,
 		},
-	).Feed(ctx)
+	).Feed(ctx, nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}

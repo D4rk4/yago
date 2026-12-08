@@ -79,7 +79,7 @@ func TestOutboundFeederSkipsWhenQueueAlreadyHasWork(t *testing.T) {
 		&URLSet{},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestOutboundFeederSelectsAndEnqueuesWords(t *testing.T) {
 			MinimumPeerAgeDays: -1,
 			Now:                func() time.Time { return time.Date(2026, 7, 2, 0, 0, 0, 0, time.UTC) },
 		},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestOutboundFeederDropsRowsWithoutLocalURLMetadata(t *testing.T) {
 			return []yagomodel.Seed{queueSeed(t, "AAAAAAAAAAAA")}
 		},
 		OutboundFeederConfig{Redundancy: 1, MinimumPeerAgeDays: -1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestOutboundFeederRestoresWhenNoTargetAcceptsRows(t *testing.T) {
 		&URLSet{},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{Redundancy: 1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -216,7 +216,7 @@ func TestOutboundFeederRestoresSelectionWhenOrphanFinalizationFails(t *testing.T
 			return []yagomodel.Seed{queueSeed(t, "AAAAAAAAAAAA")}
 		},
 		OutboundFeederConfig{Redundancy: 1, MinimumPeerAgeDays: -1},
-	).Feed(t.Context())
+	).Feed(t.Context(), nil)
 	if !errors.Is(err, finalizeErr) || receipt.State != OutboundFeedRestored ||
 		receipt.RestoredPostings != 2 || receipt.FinalizedPostings != 0 ||
 		source.restoreCalls != 1 || len(source.restoredWords) != 1 ||
@@ -251,7 +251,7 @@ func TestOutboundFeederKeepsMissingURLRowsDroppedDuringRestore(t *testing.T) {
 		&URLSet{missing: map[yagomodel.Hash]struct{}{missing: {}}},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{Redundancy: 1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
@@ -293,7 +293,7 @@ func TestOutboundFeederRestoresAndReturnsEnqueueErrors(t *testing.T) {
 			return []yagomodel.Seed{queueSeed(t, "AAAAAAAAAAAA")}
 		},
 		OutboundFeederConfig{Redundancy: 1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err == nil {
 		t.Fatal("expected enqueue error")
 	}
@@ -313,7 +313,7 @@ func TestOutboundFeederReportsSelectAndRestoreErrors(t *testing.T) {
 		&URLSet{},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err == nil {
 		t.Fatal("expected select error")
 	}
@@ -333,7 +333,7 @@ func TestOutboundFeederReportsSelectAndRestoreErrors(t *testing.T) {
 		&URLSet{},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{Redundancy: 1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err == nil {
 		t.Fatal("expected restore error")
 	}
@@ -349,7 +349,7 @@ func TestOutboundFeederReportsEmptySelectionAndNormalizesConfig(t *testing.T) {
 		&URLSet{},
 		func(context.Context) []yagomodel.Seed { return nil },
 		OutboundFeederConfig{MaxPostings: MaxChunkPostings + 1},
-	).Feed(context.Background())
+	).Feed(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("Feed: %v", err)
 	}
