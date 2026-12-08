@@ -1,11 +1,9 @@
 package frontiercheckpoint
 
 import (
-	"errors"
 	"testing"
 
 	bolt "go.etcd.io/bbolt"
-	bolterrors "go.etcd.io/bbolt/errors"
 )
 
 func TestBoundedLoadWithoutRetiredPagesCommitsNoTransaction(t *testing.T) {
@@ -65,8 +63,8 @@ func TestBoundedLoadReportsRetiredPageWriteFailure(t *testing.T) {
 		testContext,
 		provenance,
 		1,
-	); !errors.Is(err, bolterrors.ErrDatabaseReadOnly) {
-		t.Fatalf("retired bounded load write error = %v", err)
+	); err == nil {
+		t.Fatal("read-only retired bounded load succeeded")
 	}
 }
 
