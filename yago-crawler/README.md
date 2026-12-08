@@ -516,7 +516,10 @@ waiting orders do not activate another frontier or periodic progress reporter.
 Outbound fetches, including the headless browser, are screened in-process at dial
 time against the connected IP address, so no external forward proxy is required;
 the browser routes through a loopback-bound guarded proxy that resolves and dials
-targets under the same policy. Before robots.txt or browser navigation starts, the
+targets under the same policy. The guarded proxy keeps at most 16 idle upstream
+connections, with at most 4 for each host. It closes an idle upstream connection
+after 30 seconds. When a browser session closes, the proxy closes all of its idle
+upstream connections. Before robots.txt or browser navigation starts, the
 crawler also rejects non-HTTP(S), loopback, private, link-local, multicast,
 unspecified, documentation/test, and metadata-local destinations. The final
 rendered URL is checked against the same public-web policy. Each fetched
@@ -576,8 +579,10 @@ completion state, terminal outbox, and admission observation identity.
 Seed publication, admission, cancellation, host retirement, and deletion use
 crash-resumable transactions of at most 256 rows. Restart recovery loads at most
 256 persisted pages per run and refills below 128 pages without loading the full
-visited set. A recovery batch uses a read transaction when no page belongs to a
-retired host. It opens a write transaction to remove retired pages. Each committed
+visited set. The first recovery batch and each later recovery batch use a read
+transaction when no page belongs to a retired host. A batch opens a write
+transaction only to remove retired pages. The write transaction reads the batch
+again before it changes the frontier. Each committed
 discovered or seed admission extends the durable
 sequence boundary and enters the same refill cursor. Candidate admission reads
 exact visited, retired-host, host-total, and run-total state from bbolt; only the
@@ -643,6 +648,11 @@ then finishes normally, while a multi-host run continues its healthy hosts. A
 operator cancellation, or permanent egress-policy rejection never retires a
 healthy host. Expected URL-specific, robots, and unsupported-format outcomes log
 at debug; actionable failures remain warnings.
+If a restart interrupts host retirement, the crawler completes it when the
+frontier opens. One pass over the outstanding pages of a run removes the pages of
+all interrupted retired hosts. The pass reads at most 256 pages in each
+transaction. It commits a transaction only when that transaction removes pages or
+records the end of the pass.
 
 When `YAGO_CRAWLER_METRICS_ADDR` is set to a loopback IP-literal listener (for
 example `127.0.0.1:9101` or `[::1]:9101`), the crawler serves

@@ -321,8 +321,8 @@ func TestHostRetirementTransitionRejectsCorruptState(t *testing.T) {
 				}
 				return writeRunRecord(transaction, provenance, record)
 			})
-			if _, err := checkpoint.resumeRetiredHostTransitionChunk(
-				testContext, provenance, prefix, page.Host,
+			if _, err := resumeRetiredHostTestChunk(
+				testContext, checkpoint, provenance, prefix, page.Host,
 			); !errors.Is(err, ErrCorruptCheckpoint) {
 				t.Fatalf("retirement transition error = %v", err)
 			}
@@ -335,7 +335,12 @@ func TestRetiredHostPageChunkRejectsOverflowAndCorruptRows(t *testing.T) {
 	prefix, _ := provenancePrefix(provenance)
 	if err := checkpoint.readTransaction(testContext, func(transaction *bolt.Tx) error {
 		pages := transaction.Bucket(pagesBucket)
-		urls, cursor, done, err := retiredHostPageChunk(pages, prefix, page.Host, math.MaxUint64)
+		urls, cursor, done, err := retiredHostPageChunk(
+			pages,
+			prefix,
+			map[string]hostRecord{page.Host: {}},
+			math.MaxUint64,
+		)
 		if err != nil || !done || cursor != math.MaxUint64 || len(urls) != 0 {
 			t.Fatalf("maximum retirement cursor = %v, %d, %v, %v", urls, cursor, done, err)
 		}
@@ -350,7 +355,12 @@ func TestRetiredHostPageChunkRejectsOverflowAndCorruptRows(t *testing.T) {
 		return transaction.Bucket(pagesBucket).Put(childRowKey(prefix, "bad"), []byte("{}"))
 	})
 	if err := checkpoint.readTransaction(testContext, func(transaction *bolt.Tx) error {
-		_, _, _, err := retiredHostPageChunk(transaction.Bucket(pagesBucket), prefix, page.Host, 0)
+		_, _, _, err := retiredHostPageChunk(
+			transaction.Bucket(pagesBucket),
+			prefix,
+			map[string]hostRecord{page.Host: {}},
+			0,
+		)
 		return err
 	}); !errors.Is(err, ErrCorruptCheckpoint) {
 		t.Fatalf("corrupt retirement page key error = %v", err)

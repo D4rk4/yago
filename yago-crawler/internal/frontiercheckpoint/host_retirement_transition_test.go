@@ -81,8 +81,9 @@ func TestHostRetirementResumesAfterReopen(t *testing.T) {
 		t.Fatalf("mark resumable host retirement: %v", err)
 	}
 	prefix, _ := provenancePrefix(provenance)
-	done, err := checkpoint.resumeRetiredHostTransitionChunk(
+	done, err := resumeRetiredHostTestChunk(
 		testContext,
+		checkpoint,
 		provenance,
 		prefix,
 		"resume-retired.example",
@@ -211,8 +212,9 @@ func TestHostRetirementReverseCompletionKeepsRecoveryCursor(t *testing.T) {
 		t.Fatalf("mark reverse retirement: %v", err)
 	}
 	prefix, _ := provenancePrefix(provenance)
-	if done, err := checkpoint.resumeRetiredHostTransitionChunk(
+	if done, err := resumeRetiredHostTestChunk(
 		testContext,
+		checkpoint,
 		provenance,
 		prefix,
 		"reverse-retired.example",

@@ -10,8 +10,11 @@ import (
 )
 
 const (
-	browserProxyReadHeaderTimeout = 10 * time.Second
-	browserProxyShutdownTimeout   = 5 * time.Second
+	browserProxyReadHeaderTimeout         = 10 * time.Second
+	browserProxyShutdownTimeout           = 5 * time.Second
+	browserProxyMaxIdleConnections        = 16
+	browserProxyMaxIdleConnectionsPerHost = 4
+	browserProxyIdleConnectionTimeout     = 30 * time.Second
 )
 
 var listenBrowserProxy = func() (net.Listener, error) {
@@ -25,8 +28,9 @@ type dialFunc func(ctx context.Context, network, address string) (net.Conn, erro
 // guard as the crawler's HTTP paths (the SSRF boundary). Firefox is pointed at
 // it through the profile's network.proxy prefs.
 type guardedForwardProxy struct {
-	server *http.Server
-	url    string
+	server   *http.Server
+	upstream *http.Transport
+	url      string
 }
 
 func startGuardedForwardProxy(dial dialFunc) (*guardedForwardProxy, error) {
@@ -34,15 +38,22 @@ func startGuardedForwardProxy(dial dialFunc) (*guardedForwardProxy, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen browser proxy: %w", err)
 	}
+	upstream := &http.Transport{
+		DialContext:         dial,
+		MaxIdleConns:        browserProxyMaxIdleConnections,
+		MaxIdleConnsPerHost: browserProxyMaxIdleConnectionsPerHost,
+		IdleConnTimeout:     browserProxyIdleConnectionTimeout,
+	}
 	proxy := &guardedForwardProxy{
 		server: &http.Server{
 			Handler: &forwardProxyHandler{
 				dial:      dial,
-				transport: &http.Transport{DialContext: dial},
+				transport: upstream,
 			},
 			ReadHeaderTimeout: browserProxyReadHeaderTimeout,
 		},
-		url: "http://" + listener.Addr().String(),
+		upstream: upstream,
+		url:      "http://" + listener.Addr().String(),
 	}
 	go func() { _ = proxy.server.Serve(listener) }()
 
@@ -53,6 +64,7 @@ func (p *guardedForwardProxy) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), browserProxyShutdownTimeout)
 	defer cancel()
 	_ = p.server.Shutdown(ctx)
+	p.upstream.CloseIdleConnections()
 }
 
 type forwardProxyHandler struct {

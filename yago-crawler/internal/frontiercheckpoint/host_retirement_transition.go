@@ -3,9 +3,7 @@ package frontiercheckpoint
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"fmt"
-	"math"
 
 	bolt "go.etcd.io/bbolt"
 )
@@ -15,7 +13,7 @@ const retirementPagesPerTransaction = 256
 type retiredHostTransition struct {
 	provenance []byte
 	prefix     []byte
-	host       string
+	hosts      []string
 }
 
 type hostPageRemoval struct {
@@ -149,19 +147,8 @@ func (checkpoint *FrontierCheckpoint) resumeRetiredHostTransitions(ctx context.C
 		return err
 	}
 	for _, transition := range transitions {
-		for {
-			done, err := checkpoint.resumeRetiredHostTransitionChunk(
-				ctx,
-				transition.provenance,
-				transition.prefix,
-				transition.host,
-			)
-			if err != nil || done {
-				if err != nil {
-					return err
-				}
-				break
-			}
+		if err := checkpoint.resumeRetiredHostTransition(ctx, transition); err != nil {
+			return err
 		}
 	}
 
@@ -224,7 +211,7 @@ func retiredHostTransitionsForRun(
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid run provenance", ErrCorruptCheckpoint)
 	}
-	transitions := make([]retiredHostTransition, 0)
+	retiredHosts := make([]string, 0)
 	cursor := hosts.Cursor()
 	for key, value := cursor.Seek(prefix); key != nil && bytes.HasPrefix(key, prefix); key, value = cursor.Next() {
 		if len(key) == len(prefix) {
@@ -235,135 +222,16 @@ func retiredHostTransitionsForRun(
 			return nil, err
 		}
 		if hostState.Retired && !hostState.RetirementScanned {
-			transitions = append(transitions, retiredHostTransition{
-				provenance: bytes.Clone(provenance),
-				prefix:     bytes.Clone(prefix),
-				host:       string(key[len(prefix):]),
-			})
+			retiredHosts = append(retiredHosts, string(key[len(prefix):]))
 		}
 	}
-
-	return transitions, nil
-}
-
-func (checkpoint *FrontierCheckpoint) resumeRetiredHostTransitionChunk(
-	ctx context.Context,
-	provenance []byte,
-	prefix []byte,
-	host string,
-) (bool, error) {
-	done := false
-	err := checkpoint.boundedWriteTransaction(ctx, func(transaction *bolt.Tx) error {
-		var transitionErr error
-		done, transitionErr = resumeRetiredHostTransition(
-			transaction,
-			provenance,
-			prefix,
-			host,
-		)
-
-		return transitionErr
-	})
-
-	return done, err
-}
-
-func resumeRetiredHostTransition(
-	transaction *bolt.Tx,
-	provenance []byte,
-	prefix []byte,
-	host string,
-) (bool, error) {
-	record, found, err := readRunRecord(transaction, provenance)
-	if err != nil {
-		return false, err
-	}
-	if !found || record.Completed || record.Cancelled || record.Deleting {
-		return true, nil
-	}
-	buckets, err := loadCheckpointBuckets(transaction)
-	if err != nil {
-		return false, err
-	}
-	hostState, err := readHostRecord(buckets.hosts, prefix, host)
-	if err != nil {
-		return false, err
-	}
-	if !hostState.Retired || hostState.RetirementScanned {
-		return true, nil
-	}
-	if hostState.RetirementCursor > record.NextSequence {
-		return false, fmt.Errorf(
-			"%w: host retirement cursor exceeds run sequence",
-			ErrCorruptCheckpoint,
-		)
-	}
-	pageURLs, cursor, atEnd, err := retiredHostPageChunk(
-		buckets.pages,
-		prefix,
-		host,
-		hostState.RetirementCursor,
-	)
-	if err != nil {
-		return false, err
-	}
-	removed, err := removeHostPages(buckets, prefix, host, pageURLs)
-	if err != nil {
-		return false, err
-	}
-	if removed > record.Pending {
-		return false, fmt.Errorf(
-			"%w: retired host pages exceed pending total",
-			ErrCorruptCheckpoint,
-		)
-	}
-	record.Pending -= removed
-	hostState.RetirementCursor = cursor
-	hostState.RetirementScanned = atEnd
-	if err := writeHostRecord(buckets.hosts, prefix, host, hostState); err != nil {
-		return false, err
-	}
-	markCompletion(&record, buckets.pages, prefix)
-
-	return atEnd, writeRunRecord(transaction, provenance, record)
-}
-
-func retiredHostPageChunk(
-	pages *bolt.Bucket,
-	prefix []byte,
-	host string,
-	after uint64,
-) ([]string, uint64, bool, error) {
-	if after == math.MaxUint64 {
-		return nil, after, true, nil
-	}
-	start := sequenceRowKey(prefix, after+1)
-	cursor := pages.Cursor()
-	key, encoded := cursor.Seek(start)
-	pageURLs := make([]string, 0, retirementPagesPerTransaction)
-	last := after
-	scanned := 0
-	for key != nil && bytes.HasPrefix(key, prefix) && scanned < retirementPagesPerTransaction {
-		if len(key) != len(prefix)+8 {
-			return nil, 0, false, fmt.Errorf(
-				"%w: invalid outstanding page key",
-				ErrCorruptCheckpoint,
-			)
-		}
-		var page Page
-		if err := decodeRow("page", encoded, &page); err != nil {
-			return nil, 0, false, err
-		}
-		if err := validatePages([]Page{page}); err != nil {
-			return nil, 0, false, fmt.Errorf("%w: persisted page is invalid", ErrCorruptCheckpoint)
-		}
-		last = binary.BigEndian.Uint64(key[len(prefix):])
-		if page.Host == host {
-			pageURLs = append(pageURLs, page.URL)
-		}
-		scanned++
-		key, encoded = cursor.Next()
+	if len(retiredHosts) == 0 {
+		return nil, nil
 	}
 
-	return pageURLs, last, key == nil || !bytes.HasPrefix(key, prefix), nil
+	return []retiredHostTransition{{
+		provenance: bytes.Clone(provenance),
+		prefix:     bytes.Clone(prefix),
+		hosts:      retiredHosts,
+	}}, nil
 }

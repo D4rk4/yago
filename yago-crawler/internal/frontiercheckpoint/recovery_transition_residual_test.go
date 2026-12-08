@@ -206,8 +206,8 @@ func TestResumeRetiredHostTransitionHandlesTerminalAndCorruptRuns(t *testing.T) 
 		t.Run(testCase.name, func(t *testing.T) {
 			testCase.prepare(t, checkpoint, testCase.provenance)
 			prefix, _ := provenancePrefix(testCase.provenance)
-			done, err := checkpoint.resumeRetiredHostTransitionChunk(
-				testContext, testCase.provenance, prefix, "host.example",
+			done, err := resumeRetiredHostTestChunk(
+				testContext, checkpoint, testCase.provenance, prefix, "host.example",
 			)
 			if done != testCase.wantDone || !errors.Is(err, testCase.wantErr) {
 				t.Fatalf("retired terminal transition = %v, %v", done, err)
@@ -221,8 +221,8 @@ func TestResumeRetiredHostTransitionRejectsMissingBucketAndIgnoresCurrentHost(t 
 		checkpoint, provenance, page := admittedCheckpoint(t)
 		prefix, _ := provenancePrefix(provenance)
 		deleteSchemaBucket(t, checkpoint, visitedBucket)
-		if _, err := checkpoint.resumeRetiredHostTransitionChunk(
-			testContext, provenance, prefix, page.Host,
+		if _, err := resumeRetiredHostTestChunk(
+			testContext, checkpoint, provenance, prefix, page.Host,
 		); !errors.Is(err, ErrCorruptCheckpoint) {
 			t.Fatalf("missing retirement bucket error = %v", err)
 		}
@@ -230,8 +230,8 @@ func TestResumeRetiredHostTransitionRejectsMissingBucketAndIgnoresCurrentHost(t 
 	t.Run("current host", func(t *testing.T) {
 		checkpoint, provenance, page := admittedCheckpoint(t)
 		prefix, _ := provenancePrefix(provenance)
-		done, err := checkpoint.resumeRetiredHostTransitionChunk(
-			testContext, provenance, prefix, page.Host,
+		done, err := resumeRetiredHostTestChunk(
+			testContext, checkpoint, provenance, prefix, page.Host,
 		)
 		if err != nil || !done {
 			t.Fatalf("current host transition = %v, %v", done, err)
@@ -252,7 +252,7 @@ func TestReadOnlyRetirementTransitionPropagatesRemovalAndHostWrites(t *testing.T
 			return writeHostRecord(transaction.Bucket(hostsBucket), prefix, page.Host, host)
 		})
 		if err := checkpoint.readTransaction(testContext, func(transaction *bolt.Tx) error {
-			_, err := resumeRetiredHostTransition(transaction, provenance, prefix, page.Host)
+			err := retiredHostTestPass(provenance, prefix, page.Host).apply(transaction)
 			return err
 		}); err == nil {
 			t.Fatal("read-only retirement removal succeeded")
@@ -269,7 +269,7 @@ func TestReadOnlyRetirementTransitionPropagatesRemovalAndHostWrites(t *testing.T
 			)
 		})
 		if err := checkpoint.readTransaction(testContext, func(transaction *bolt.Tx) error {
-			_, err := resumeRetiredHostTransition(transaction, provenance, prefix, "empty.example")
+			err := retiredHostTestPass(provenance, prefix, "empty.example").apply(transaction)
 			return err
 		}); err == nil {
 			t.Fatal("read-only retirement host write succeeded")
@@ -287,7 +287,7 @@ func TestRetiredHostPageChunkRejectsInvalidPersistedPage(t *testing.T) {
 	})
 	if err := checkpoint.readTransaction(testContext, func(transaction *bolt.Tx) error {
 		_, _, _, err := retiredHostPageChunk(
-			transaction.Bucket(pagesBucket), prefix, "example.com", 0,
+			transaction.Bucket(pagesBucket), prefix, map[string]hostRecord{"example.com": {}}, 0,
 		)
 		return err
 	}); !errors.Is(err, ErrCorruptCheckpoint) {

@@ -35,52 +35,20 @@ func (checkpoint *FrontierCheckpoint) LoadBounded(
 	if limit <= 0 || limit > RecoveryPageBatchSize {
 		return Snapshot{}, ErrInvalidPage
 	}
+	request := boundedSnapshotRead{provenance: provenance, prefix: prefix, limit: limit}
 	var snapshot Snapshot
+	err = checkpoint.readTransaction(ctx, func(transaction *bolt.Tx) error {
+		var readErr error
+		snapshot, readErr = loadBoundedSnapshot(transaction, request, false)
+		return readErr
+	})
+	if err != nil || !snapshotHasRetiredPages(snapshot) {
+		return snapshot, err
+	}
 	err = checkpoint.writeTransaction(ctx, func(transaction *bolt.Tx) error {
-		snapshot = Snapshot{}
-		record, err := requiredRunRecord(transaction, provenance)
-		if err != nil {
-			return err
-		}
-		buckets, err := loadCheckpointBuckets(transaction)
-		if err != nil {
-			return err
-		}
-		if err := validateBoundedRunRecord(transaction, prefix, record); err != nil {
-			return err
-		}
-		batch, err := readRecoveryPageBatch(recoveryPageRead{
-			buckets:     buckets,
-			prefix:      prefix,
-			upper:       record.NextSequence,
-			limit:       limit,
-			dropRetired: true,
-			record:      &record,
-		})
-		if err != nil {
-			return err
-		}
-		if batch.Complete && uint64(len(batch.Pages)) != record.Pending {
-			return fmt.Errorf(
-				"%w: pending total does not match outstanding pages",
-				ErrCorruptCheckpoint,
-			)
-		}
-		if batch.RetiredPages > 0 {
-			markCompletion(&record, buckets.pages, prefix)
-			err = writeRunRecord(transaction, provenance, record)
-		}
-		snapshot = snapshotFromRecord(record)
-		snapshot.Visited = nil
-		snapshot.HostStates = batch.HostStates
-		snapshot.Outstanding = batch.Pages
-		snapshot.RecoveryBounded = true
-		snapshot.RecoveryCursor = batch.Cursor
-		snapshot.RecoveryUpper = record.NextSequence
-		snapshot.RecoveryComplete = batch.Complete
-		snapshot.SeedLength = record.SeedLength
-
-		return err
+		var writeErr error
+		snapshot, writeErr = loadBoundedSnapshot(transaction, request, true)
+		return writeErr
 	})
 
 	return snapshot, err

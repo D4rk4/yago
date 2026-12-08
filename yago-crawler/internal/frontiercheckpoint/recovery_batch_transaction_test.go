@@ -1,6 +1,7 @@
 package frontiercheckpoint
 
 import (
+	"errors"
 	"testing"
 
 	bolt "go.etcd.io/bbolt"
@@ -43,6 +44,25 @@ func TestRecoveryPageBatchWritesOnlyForRetiredPages(t *testing.T) {
 	}
 	if got := recoveryCheckpointGeneration(t, checkpoint); got != generation+1 {
 		t.Fatalf("empty recovery generation = %d, want %d", got, generation+1)
+	}
+}
+
+func TestRecoveryPageBatchRejectsRetiredPendingUnderflow(t *testing.T) {
+	checkpoint, provenance, page := admittedCheckpoint(t)
+	retireCheckpointTestHost(t, checkpoint, provenance, page.Host)
+	mutateRunRecord(t, checkpoint, provenance, func(record *runRecord) { record.Pending = 0 })
+	generation := recoveryCheckpointGeneration(t, checkpoint)
+	if _, err := checkpoint.LoadRecoveryPageBatch(
+		testContext,
+		provenance,
+		0,
+		1,
+		1,
+	); !errors.Is(err, ErrCorruptCheckpoint) {
+		t.Fatalf("retired recovery batch underflow error = %v", err)
+	}
+	if got := recoveryCheckpointGeneration(t, checkpoint); got != generation {
+		t.Fatalf("rejected recovery batch generation = %d, want %d", got, generation)
 	}
 }
 
