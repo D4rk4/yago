@@ -22,12 +22,24 @@ func TestWordFilterRestartSurvivesConflictingRootRecords(t *testing.T) {
 	closeRestartEngine(t, e)
 
 	var output bytes.Buffer
+	setAside := newRootRecordRestartEngine(t, directory, &output)
+	assertRestartState(t, setAside, map[int]bool{0: true})
+	assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards-1, 1)
+	assertRootRecordReplayLog(t, output.String(), `"restored":0`, `"conflicts":1`)
+	assertQuarantinedKeys(t, setAside)
+	assertRootRecordConflictKeys(t, setAside, []byte(word+url))
+	buildRestartFilters(t, setAside)
+	closeRestartEngine(t, setAside)
+
+	output.Reset()
 	reopened := newRootRecordRestartEngine(t, directory, &output)
 	defer closeRestartEngine(t, reopened)
 	assertRestartState(t, reopened, nil)
 	assertWordFilterRestoreRecord(t, lastStartupRecord(t, output.Bytes()), minShards, 0)
-	assertRootRecordReplayLog(t, output.String(), `"restored":0`, `"conflicts":1`)
-	assertQuarantinedKeys(t, reopened, []byte(word+url))
+	if strings.Contains(output.String(), rootRecordRecoveryMessage) {
+		t.Fatalf("set-aside conflict was replayed again: %s", output.String())
+	}
+	assertRootRecordConflictKeys(t, reopened, []byte(word+url))
 	if reopened.canSkipShard(1, testBucket, vault.Key(word)) || scanWord(t, reopened, word) != 1 {
 		t.Fatalf("conflicting term %s missed after restart", word)
 	}

@@ -58,6 +58,7 @@ type quarantinedRootRecord struct {
 	envelope []byte
 	key      vault.Key
 	stored   []byte
+	source   int
 }
 
 func WithRootRecordRecovery(
@@ -87,7 +88,11 @@ func (engine *engine) recoverRootRecordsLocked(
 		return err
 	}
 	stats.retainedCount = retainedCount
-	if err := engine.replayRootRecordGroups(ctx, groups, &stats); err != nil {
+	conflicts, err := engine.replayRootRecordGroups(ctx, groups, &stats)
+	if err != nil {
+		return err
+	}
+	if err := engine.setAsideRootRecordConflicts(conflicts); err != nil {
 		return err
 	}
 	if err := engine.releaseResolvedRootRecords(); err != nil {
@@ -125,6 +130,7 @@ func (engine *engine) groupQuarantinedRootRecords() (
 		}
 		for index := range records {
 			record := &records[index]
+			record.source = shard
 			if !engine.acceptsRootRecord(record) {
 				retainedCount++
 				continue
@@ -141,31 +147,33 @@ func (engine *engine) replayRootRecordGroups(
 	ctx context.Context,
 	groups [][]*quarantinedRootRecord,
 	stats *rootRecordRecoveryStats,
-) error {
+) ([]*quarantinedRootRecord, error) {
+	conflicts := make([]*quarantinedRootRecord, 0)
 	for destination, records := range groups {
 		if len(records) == 0 {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("context: %w", err)
+			return nil, fmt.Errorf("context: %w", err)
 		}
-		restored, alreadyPresent, conflicts, err := engine.replayRootRecords(
+		restored, alreadyPresent, groupConflicts, err := engine.replayRootRecords(
 			engine.shards[destination],
 			records,
 		)
 		if err != nil {
-			return fmt.Errorf("replay root records to shard %d: %w", destination+1, err)
+			return nil, fmt.Errorf("replay root records to shard %d: %w", destination+1, err)
 		}
 		stats.restoredCount += restored
 		stats.alreadyPresentCount += alreadyPresent
-		stats.conflictCount += conflicts
-		stats.retainedCount += conflicts
+		stats.conflictCount += uint64(len(groupConflicts))
+		stats.retainedCount += uint64(len(groupConflicts))
+		conflicts = append(conflicts, groupConflicts...)
 		if restored > 0 {
 			engine.noteRecoveredWordKeys(records)
 		}
 	}
 
-	return nil
+	return conflicts, nil
 }
 
 func isolateRootRecords(database *bolt.DB) (uint64, error) {
@@ -327,9 +335,10 @@ func decodeRootRecordEnvelope(identity, envelope []byte) (quarantinedRootRecord,
 func (engine *engine) replayRootRecords(
 	database *bolt.DB,
 	records []*quarantinedRootRecord,
-) (uint64, uint64, uint64, error) {
+) (uint64, uint64, []*quarantinedRootRecord, error) {
 	var restored uint64
 	var alreadyPresent uint64
+	conflicts := make([]*quarantinedRootRecord, 0)
 	err := database.Update(func(tx *bolt.Tx) error {
 		destination, createErr := createRootRecordDestination(
 			tx,
@@ -352,6 +361,8 @@ func (engine *engine) replayRootRecords(
 				restored++
 			case bytes.Equal(existing, record.stored):
 				alreadyPresent++
+			default:
+				conflicts = append(conflicts, record)
 			}
 		}
 		if restored == 0 {
@@ -361,12 +372,12 @@ func (engine *engine) replayRootRecords(
 		return applyCollectionLengthChanges(tx, engine.rootRecordRecovery.destination, restored, 0)
 	})
 	if err != nil && !errors.Is(err, errRootRecordReplayRestoredNothing) {
-		return 0, 0, 0, fmt.Errorf("commit recovered root records: %w", err)
+		return 0, 0, nil, fmt.Errorf("commit recovered root records: %w", err)
 	}
 	if err := syncRecoveryDatabase(database); err != nil {
-		return 0, 0, 0, err
+		return 0, 0, nil, err
 	}
-	return restored, alreadyPresent, uint64(len(records)) - restored - alreadyPresent, nil
+	return restored, alreadyPresent, conflicts, nil
 }
 
 func (engine *engine) releaseResolvedRootRecords() error {

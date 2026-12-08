@@ -460,12 +460,14 @@ func TestRecoveryExcludesWriterDelete(t *testing.T) {
 	assertQuarantinedKeys(t, engine)
 }
 
-func TestRegisterRefusesRootRecordQuarantine(t *testing.T) {
+func TestRegisterRefusesRootRecordEvidenceBuckets(t *testing.T) {
 	storage, _ := openTestVault(t)
-	_, err := vault.Register[string](storage, vault.Name(rootRecordQuarantineBucket), stringCodec{})
-	var reserved *ReservedBucketNameError
-	if !errors.As(err, &reserved) || reserved.Name != vault.Name(rootRecordQuarantineBucket) {
-		t.Fatalf("reserved registration error = %v", err)
+	for _, name := range []vault.Name{rootRecordQuarantineBucket, rootRecordConflictBucket} {
+		_, err := vault.Register[string](storage, name, stringCodec{})
+		var reserved *ReservedBucketNameError
+		if !errors.As(err, &reserved) || reserved.Name != name {
+			t.Fatalf("reserved registration %s error = %v", name, err)
+		}
 	}
 	if _, err := vault.Register[string](storage, "ordinary-collection", stringCodec{}); err != nil {
 		t.Fatalf("normal registration: %v", err)

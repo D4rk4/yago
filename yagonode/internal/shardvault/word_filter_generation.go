@@ -24,6 +24,7 @@ var (
 
 func reservedBucket(name vault.Name) bool {
 	return name == vault.Name(rootRecordQuarantineBucket) ||
+		name == vault.Name(rootRecordConflictBucket) ||
 		name == vault.Name(wordFilterGenerationBucket)
 }
 

@@ -951,12 +951,16 @@ it is not an assumed deployment dependency.
   currently routed `rwi` bucket before deleting quarantine evidence, SHALL NOT
   overwrite a different live value, SHALL change collection length only for a
   missing insertion, and SHALL converge after interruption at either commit.
-  A replay that inserts no row SHALL commit no shard change.
-  Invalid, malformed, and conflicting evidence SHALL remain verbatim in
-  quarantine. Split, compaction, commit, and retained legacy migration SHALL
+  A replay that inserts no row SHALL commit no destination shard change.
+  Invalid and malformed evidence SHALL remain verbatim in quarantine.
+  Recovery SHALL move each conflicting row verbatim, in one transaction on its
+  quarantine shard, to a separate conflict bucket. Recovery SHALL NOT replay a
+  row from the conflict bucket, so a later deletion of the live row stays in
+  effect. Split, compaction, commit, and retained legacy migration SHALL
   return an error for an unresolved structural-root record rather than panic.
   Any intervention SHALL emit one stable WARN record carrying isolated,
-  restored, already-present, conflict, and retained totals.
+  restored, already-present, conflict, and retained totals. The conflict total
+  SHALL count only the rows moved in that pass.
 * Concurrent storage-capacity preflights SHALL share one successful live-byte observation for at most one second and SHALL compare it with the current quota on every call. Exact usage reads SHALL remain exact and SHALL refresh the shared observation. A newer exact observation SHALL supersede an older in-flight preflight. One non-context measurement failure SHALL be returned to its leader and every current waiter but SHALL NOT be cached for a later caller wave. A cancellation or deadline from the measurement leader SHALL allow a healthy waiter to open one replacement measurement; a cancelled waiter SHALL return promptly. The preflight is advisory; commit-time operating-system capacity failures SHALL remain final backpressure.
 * A sharded-vault collection length SHALL remain exact without making every
   mutation write one shared counter shard. The retained legacy length SHALL be

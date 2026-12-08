@@ -39,9 +39,9 @@ func TestRootRecordRecoveryRestoresOnlyRecognizedNonConflictingRows(t *testing.T
 		encodeValue(rootRecordFixturePayload("invalid-row")),
 	}
 	createRootRecordBuckets(t, engine.shards[0], keys)
-	putStoredFixture(t, engine, testBucket, keys[1], stored[1])
+	putStoredFixture(t, engine, keys[1], stored[1])
 	conflict := encodeValue(rootRecordFixturePayload("other-value"))
-	putStoredFixture(t, engine, testBucket, keys[2], conflict)
+	putStoredFixture(t, engine, keys[2], conflict)
 	closeShards(engine.shards)
 	turnRootBucketsIntoRecords(t, shardPath(directory, 0), keys, stored)
 
@@ -62,7 +62,8 @@ func TestRootRecordRecoveryRestoresOnlyRecognizedNonConflictingRows(t *testing.T
 	assertStoredFixture(t, recovered, keys[1], stored[1])
 	assertStoredFixture(t, recovered, keys[2], conflict)
 	assertAbsentStoredFixture(t, recovered, testBucket, keys[3])
-	assertQuarantinedKeys(t, recovered, keys[2], keys[3])
+	assertQuarantinedKeys(t, recovered, keys[3])
+	assertRootRecordConflictKeys(t, recovered, keys[2])
 	if additions := collectionAdditions(t, recovered); additions != 1 {
 		t.Fatalf("recovered collection additions = %d, want 1", additions)
 	}
@@ -81,22 +82,14 @@ func TestRootRecordRecoveryRestoresOnlyRecognizedNonConflictingRows(t *testing.T
 	}
 	closeShards(recovered.shards)
 
-	again, err := openEngine(
-		directory,
-		1<<20,
-		WithRootRecordRecovery(testBucket, func(_ vault.Key, raw []byte) bool {
-			return bytes.HasPrefix(raw, []byte("valid-"))
-		}),
-	)
-	if err != nil {
-		t.Fatalf("reopen recovered engine: %v", err)
-	}
+	again := openConflictRecoveryEngine(t, directory)
 	t.Cleanup(func() { closeShards(again.shards) })
 	assertNoRootRecords(t, again)
 	assertStoredFixture(t, again, keys[0], stored[0])
 	assertStoredFixture(t, again, keys[1], stored[1])
 	assertStoredFixture(t, again, keys[2], conflict)
-	assertQuarantinedKeys(t, again, keys[2], keys[3])
+	assertQuarantinedKeys(t, again, keys[3])
+	assertRootRecordConflictKeys(t, again, keys[2])
 	if additions := collectionAdditions(t, again); additions != 1 {
 		t.Fatalf("reopened collection additions = %d, want unchanged 1", additions)
 	}
@@ -247,14 +240,13 @@ func createRootRecordBuckets(t *testing.T, database *bolt.DB, keys [][]byte) {
 func putStoredFixture(
 	t *testing.T,
 	engine *engine,
-	bucket vault.Name,
 	key vault.Key,
 	stored []byte,
 ) {
 	t.Helper()
-	destination := engine.route(bucket, key)
+	destination := engine.route(testBucket, key)
 	if err := engine.shards[destination].Update(func(tx *bolt.Tx) error {
-		created, err := tx.CreateBucketIfNotExists([]byte(bucket))
+		created, err := tx.CreateBucketIfNotExists([]byte(testBucket))
 		if err != nil {
 			return fmt.Errorf("create stored fixture collection: %w", err)
 		}

@@ -101,8 +101,9 @@ The node checks this limit before the stop checkpoint.
 A filter that exceeds the limit is not saved, and the node logs a warning.
 A crash, failed checkpoint, uncertain shard publication, or unfinished rebuild causes a rebuild.
 Root record recovery runs before the filter restore.
-It changes a shard only when it restores a row, and that shard then rebuilds its filter.
-Conflicting rows that stay in quarantine do not change a shard, so they do not cause a rebuild.
+It changes a shard only when it restores a row or moves a conflicting row. That shard then rebuilds its filter.
+The node moves each conflicting row once to a separate conflict area.
+Later starts do not replay that row, so it does not cause another rebuild.
 The conservative filter does not skip the shard, so it cannot hide a stored posting.
 The node logs restore totals and duration at INFO level.
 It also logs filter build start and completion at INFO level.

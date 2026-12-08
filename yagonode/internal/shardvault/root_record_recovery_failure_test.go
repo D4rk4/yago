@@ -44,8 +44,8 @@ func TestRootRecordRecoveryResumesAfterReplayBeforeRelease(t *testing.T) {
 	if restored, present, conflicts, replayErr := isolated.replayRootRecords(
 		isolated.shards[destination],
 		[]*quarantinedRootRecord{&records[0]},
-	); replayErr != nil || restored != 1 || present != 0 || conflicts != 0 {
-		t.Fatalf("replay = %d/%d/%d, %v", restored, present, conflicts, replayErr)
+	); replayErr != nil || restored != 1 || present != 0 || len(conflicts) != 0 {
+		t.Fatalf("replay = %d/%d/%d, %v", restored, present, len(conflicts), replayErr)
 	}
 	closeShards(isolated.shards)
 
