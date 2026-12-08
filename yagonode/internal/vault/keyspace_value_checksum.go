@@ -12,7 +12,7 @@ type engineBucketValueChecksum interface {
 var storedValueChecksumTable = crc32.MakeTable(crc32.Castagnoli)
 
 func StoredValueChecksum(stored []byte) uint64 {
-	length := uint64(uint32(len(stored)))
+	length := uint64(len(stored)) & 0xffffffff
 	integrity := uint64(crc32.Checksum(stored, storedValueChecksumTable))
 
 	return length<<32 | integrity
