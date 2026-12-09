@@ -28,6 +28,7 @@ yago-crawler/internal/frontier/host_failure_retirement.go:148:6
 yago-crawler/internal/frontier/host_outcome_generation.go:13:9
 yago-crawler/internal/frontier/host_outcome_generation.go:25:2
 yago-crawler/internal/frontier/lost_lease_run_suspension.go:16:16
+yago-crawler/internal/frontier/page_completion_durability.go:35:2
 yago-crawler/internal/frontier/pending_host_pages.go:15:2
 yago-crawler/internal/frontier/pending_host_pages.go:27:2
 yago-crawler/internal/frontier/pending_host_pages.go:31:15

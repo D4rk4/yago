@@ -36,7 +36,7 @@ func (f *Frontier) selectBoundedRecoveryRun() (uuid.UUID, bool) {
 	defer f.mu.Unlock()
 	for runID, run := range f.state.runs {
 		if !run.boundedRecovery || run.recoveryComplete || run.recoveryLoading ||
-			run.seeding || run.awaitingDurability || run.cancelled ||
+			run.seeding || run.checkpointReadBlocked() || run.cancelled ||
 			len(run.pageHostProgress) > 0 ||
 			f.isPausedLocked(run.provenanceValue) {
 			continue

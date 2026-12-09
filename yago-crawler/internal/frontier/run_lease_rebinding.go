@@ -145,7 +145,7 @@ func (f *Frontier) abandonStaleLeaseJob(
 	}
 	f.abandonJobLocked(work, run)
 	if durable {
-		f.finishRunDurabilityLocked(work.RunID, run, nil)
+		f.finishPageCompletionDurabilityLocked(work.RunID, run, nil)
 	}
 	f.mu.Unlock()
 	f.wake()

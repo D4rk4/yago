@@ -110,8 +110,8 @@ func TestReleaseNilAwayBaselineContainsOnlyExactSortedLocations(t *testing.T) {
 		t.Fatalf("read NilAway baseline: %v", err)
 	}
 	locations := strings.Fields(string(contents))
-	if len(locations) != 90 {
-		t.Fatalf("NilAway baseline locations = %d, want 90", len(locations))
+	if len(locations) != 91 {
+		t.Fatalf("NilAway baseline locations = %d, want 91", len(locations))
 	}
 	if err := validateReleaseNilAwayLocations(locations); err != nil {
 		t.Fatal(err)

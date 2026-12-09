@@ -21,7 +21,7 @@ func (f *Frontier) completePage(
 	httpStatus uint32,
 	reason string,
 ) {
-	run, durable := f.acquireRunDurability(work.RunID)
+	run, durable := f.acquirePageCompletionDurability(work.RunID)
 	if f.abandonStaleLeaseJob(work, run, durable) {
 		return
 	}
@@ -51,7 +51,7 @@ func (f *Frontier) completePage(
 	recordPageOutcome(f.state.tally, work, outcome, httpStatus, reason)
 	f.releaseHost(work.URL)
 	if durable {
-		f.finishRunDurabilityLocked(work.RunID, run, checkpointErr)
+		f.finishPageCompletionDurabilityLocked(work.RunID, run, checkpointErr)
 	}
 	finish, succeeded, drained := f.state.completion.Settle(work.RunID)
 	if drained {

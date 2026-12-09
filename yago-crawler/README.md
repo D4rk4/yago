@@ -15,6 +15,9 @@ across independent node and crawler restarts. Progress and settlement retries
 share the same bounded jitter calculation.
 Persistent recovery uses bounded page windows. Host progress is committed with
 page completion, and cancellation uses the same durable recovery boundary.
+Page completions of one run take a shared durability lock. Concurrent
+completions join one durable write batch. Control operations keep the exclusive
+durability lock and wait for in-flight completions before they proceed.
 
 The node connection includes the upstream gRPC fragmented-stream memory
 correction. The container also pins corrected util-linux libraries used by its

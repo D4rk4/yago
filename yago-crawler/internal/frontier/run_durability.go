@@ -35,10 +35,7 @@ func (f *Frontier) finishRunDurabilityLocked(
 ) {
 	if f.state.runs[runID] == run {
 		run.awaitingDurability = false
-		if err != nil {
-			f.state.completion.Fail(runID)
-			f.recordCheckpointFailureLocked(err)
-		}
 	}
+	f.failRunOnCheckpointErrorLocked(runID, run, err)
 	run.durability.Unlock()
 }

@@ -49,7 +49,7 @@ func (f *Frontier) selectBoundedSeedRefill() (boundedSeedRefill, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for runID, run := range f.state.runs {
-		if !run.seedRecovery || run.recoveryLoading || run.seeding || run.awaitingDurability {
+		if !run.seedRecovery || run.recoveryLoading || run.seeding || run.checkpointReadBlocked() {
 			continue
 		}
 		if run.seedCancelling {
