@@ -206,7 +206,7 @@ func TestRootRecordGuardRefusesMaintenanceAndCommit(t *testing.T) {
 		_, shardErr := transaction.(*shardTxn).shard(0)
 
 		return shardErr
-	}, false)
+	}, false, updateObservation{})
 	if !errors.Is(err, errStructuralRootRecord) {
 		t.Fatalf("guarded commit = %v", err)
 	}

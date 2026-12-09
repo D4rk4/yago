@@ -21,6 +21,15 @@ const ingestMicroBatch = 64
 // per-delivery tail (metadata, postings, ack) runs for everything that made it
 // through. A single delivery takes the plain absorb path unchanged.
 func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery) {
+	if len(group) > 1 {
+		segments := splitIngestGroupByImportMode(group)
+		if len(segments) > 1 {
+			for _, segment := range segments {
+				c.absorbGroup(ctx, segment)
+			}
+			return
+		}
+	}
 	if len(group) == 1 {
 		c.absorb(ctx, group[0])
 
@@ -91,6 +100,20 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 		withDocs = nil
 	}
 	c.absorbReservedTailGroup(ctx, append(tail, withDocs...), reservation)
+}
+
+func splitIngestGroupByImportMode(group []IngestDelivery) [][]IngestDelivery {
+	segments := make([][]IngestDelivery, 0, 2)
+	start := 0
+	for index := 1; index <= len(group); index++ {
+		if index < len(group) && group[index].ImportOnly == group[start].ImportOnly {
+			continue
+		}
+		segments = append(segments, group[start:index])
+		start = index
+	}
+
+	return segments
 }
 
 func (c *IngestConsumer) absorbTailGroup(ctx context.Context, group []IngestDelivery) {
