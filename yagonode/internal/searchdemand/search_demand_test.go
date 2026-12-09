@@ -27,16 +27,36 @@ func TestDemandAggregatesShownClickedAndFocusedSignals(t *testing.T) {
 	ctx := context.Background()
 	first := time.Unix(1_800_000_000, 0).UTC()
 	last := first.Add(time.Minute)
-	if err := store.RecordShown(ctx, "Cafes nearby", "https://example.test/place", first); err != nil {
+	if err := store.RecordShown(
+		ctx,
+		"Cafes nearby",
+		"https://example.test/place",
+		first,
+	); err != nil {
 		t.Fatalf("RecordShown: %v", err)
 	}
-	if err := store.RecordShown(ctx, "Cafes nearby", "https://example.test/place/", last); err != nil {
+	if err := store.RecordShown(
+		ctx,
+		"Cafes nearby",
+		"https://example.test/place/",
+		last,
+	); err != nil {
 		t.Fatalf("RecordShown duplicate URL: %v", err)
 	}
-	if err := store.RecordClicked(ctx, "Cafes nearby", "https://example.test/place", last); err != nil {
+	if err := store.RecordClicked(
+		ctx,
+		"Cafes nearby",
+		"https://example.test/place",
+		last,
+	); err != nil {
 		t.Fatalf("RecordClicked: %v", err)
 	}
-	if err := store.RecordFocused(ctx, "Local crawl", "https://example.test/section", last); err != nil {
+	if err := store.RecordFocused(
+		ctx,
+		"Local crawl",
+		"https://example.test/section",
+		last,
+	); err != nil {
 		t.Fatalf("RecordFocused: %v", err)
 	}
 	page, err := store.ReadPage(ctx, "", 10)
@@ -69,7 +89,12 @@ func TestDemandPageCursorAndLimits(t *testing.T) {
 	store := openTestStore(t)
 	ctx := context.Background()
 	for _, topic := range []string{"topic-a", "topic-b", "topic-c"} {
-		if err := store.RecordShown(ctx, topic, "https://example.test/", time.Unix(1_800_000_000, 0)); err != nil {
+		if err := store.RecordShown(
+			ctx,
+			topic,
+			"https://example.test/",
+			time.Unix(1_800_000_000, 0),
+		); err != nil {
 			t.Fatalf("RecordShown(%q): %v", topic, err)
 		}
 	}
@@ -120,7 +145,12 @@ func TestDemandUpdatesCursorDeliversChangedRecordsAfterPriorPages(t *testing.T) 
 	if len(first.Records) != 1 || first.NextCursor == "" {
 		t.Fatalf("first update page = %+v", first)
 	}
-	if err := store.RecordClicked(ctx, first.Records[0].Topic, first.Records[0].URL, at.Add(time.Minute)); err != nil {
+	if err := store.RecordClicked(
+		ctx,
+		first.Records[0].Topic,
+		first.Records[0].URL,
+		at.Add(time.Minute),
+	); err != nil {
 		t.Fatalf("RecordClicked: %v", err)
 	}
 	second, err := store.ReadUpdates(ctx, first.NextCursor, MaximumPageSize)

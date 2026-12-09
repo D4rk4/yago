@@ -62,7 +62,13 @@ func TestAgentAPIGuideRejectsOtherMethodsAndPaths(t *testing.T) {
 		request := httptest.NewRequest(test.method, test.path, nil)
 		AgentAPIGuide().ServeHTTP(recorder, request)
 		if recorder.Code != test.status {
-			t.Errorf("%s %s status = %d, want %d", test.method, test.path, recorder.Code, test.status)
+			t.Errorf(
+				"%s %s status = %d, want %d",
+				test.method,
+				test.path,
+				recorder.Code,
+				test.status,
+			)
 		}
 	}
 }

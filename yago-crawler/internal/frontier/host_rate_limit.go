@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/D4rk4/yago/yagocrawlcontract"
 	bolt "go.etcd.io/bbolt"
+
+	"github.com/D4rk4/yago/yagocrawlcontract"
 )
 
 const maximumHostRateLimitStreak uint32 = 32

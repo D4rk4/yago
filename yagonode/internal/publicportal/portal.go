@@ -449,7 +449,11 @@ func newPagination(window portalSearchWindow) pagination {
 
 // numberedPages builds up to pagerWindow page links centered on the current
 // page, bounded by the honest total and the portal's page cap.
-func numberedPages(query, dom string, page, available int, exhausted, webSearchConsent bool) []pageLink {
+func numberedPages(
+	query, dom string,
+	page, available int,
+	exhausted, webSearchConsent bool,
+) []pageLink {
 	last := materializedLastPage(available)
 	if last > portalMaxPage {
 		last = portalMaxPage

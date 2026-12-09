@@ -4,9 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+
+	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 )
 
 func (exchange *Exchange) ReadSearchDemand(

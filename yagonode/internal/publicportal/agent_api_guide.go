@@ -35,7 +35,11 @@ func AgentAPIGuide() http.Handler {
 			return
 		}
 		if err := agentAPIGuideTemplate.ExecuteTemplate(w, "agent-api", nil); err != nil {
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			http.Error(
+				w,
+				http.StatusText(http.StatusInternalServerError),
+				http.StatusInternalServerError,
+			)
 		}
 	})
 }

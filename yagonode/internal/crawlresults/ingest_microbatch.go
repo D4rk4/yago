@@ -14,7 +14,7 @@ import (
 // grouped documents land in the vault through one Receive and in bleve through
 // one batch per shard, amortizing the per-write flush that made
 // document-at-a-time ingest the crawl bottleneck (PERF-05).
-const ingestMicroBatch = yagocrawlcontract.MaximumIngestBatchRecords
+const ingestMicroBatch = 64
 
 // absorbGroup absorbs the deliveries as one unit: admission gates run per
 // delivery, the surviving documents are stored and indexed together, and the
@@ -35,12 +35,9 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 
 		return
 	}
-	finishAuthorization := c.measureIngestStage(IngestStageDeliveryAuthorization)
 	group, releases := authorizeIngestGroup(ctx, group)
-	finishAuthorization()
 	defer releaseIngestGroup(releases)
 
-	finishAdmission := c.measureIngestStage(IngestStageDeliveryAdmission)
 	admitted := make([]IngestDelivery, 0, len(group))
 	for _, delivery := range group {
 		if c.passesGates(ctx, delivery) && c.admitRedirectSource(ctx, delivery) {
@@ -54,26 +51,23 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 		return
 	}
 	admitted = coalesceIngestDeliveries(admitted)
-	finishAdmission()
-	regular, removals := splitIngestRemovals(admitted)
-	finishObservation := c.measureIngestStage(IngestStageObservationHistory)
-	removals = c.beginObservations(ctx, removals)
-	finishObservation()
-	for _, delivery := range removals {
+	regular := make([]IngestDelivery, 0, len(admitted))
+	removals := make([]IngestDelivery, 0, len(admitted))
+	for _, delivery := range admitted {
+		if delivery.Batch.Removed {
+			removals = append(removals, delivery)
+			continue
+		}
+		regular = append(regular, delivery)
+	}
+	for _, delivery := range c.beginObservations(ctx, removals) {
 		c.purgeRemoval(ctx, delivery)
 	}
-	finishAdmission = c.measureIngestStage(IngestStageStorageAdmission)
-	storageAdmitted := c.admitStorageGrowth(ctx, regular)
-	finishAdmission()
-	if !storageAdmitted {
+	if !c.admitStorageGrowth(ctx, regular) {
 		return
 	}
-	finishObservation = c.measureIngestStage(IngestStageObservationHistory)
 	regular = c.beginObservations(ctx, regular)
-	finishObservation()
-	finishReservation := c.measureIngestStage(IngestStageLineageReservation)
 	reservation, err := c.reserveIngestDocumentLineages(ctx, regular)
-	finishReservation()
 	if err != nil {
 		c.redeliverGroup(ctx, regular, "document lineage reservation", err)
 
@@ -108,19 +102,6 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 	c.absorbReservedTailGroup(ctx, append(tail, withDocs...), reservation)
 }
 
-func splitIngestRemovals(group []IngestDelivery) ([]IngestDelivery, []IngestDelivery) {
-	regular := make([]IngestDelivery, 0, len(group))
-	removals := make([]IngestDelivery, 0, len(group))
-	for _, delivery := range group {
-		if delivery.Batch.Removed {
-			removals = append(removals, delivery)
-		} else {
-			regular = append(regular, delivery)
-		}
-	}
-	return regular, removals
-}
-
 func splitIngestGroupByImportMode(group []IngestDelivery) [][]IngestDelivery {
 	segments := make([][]IngestDelivery, 0, 2)
 	start := 0
@@ -152,19 +133,14 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 
 		return
 	}
-	finishAnchors := c.measureIngestStage(IngestStageOutboundAnchorUpdate)
-	anchorsDeferred := c.updateReservedInboundAnchors(ctx, group, reservation)
-	finishAnchors()
-	if anchorsDeferred {
+	if c.updateReservedInboundAnchors(ctx, group, reservation) {
 		return
 	}
 	metadata := make([]yagomodel.URIMetadataRow, 0, len(group))
 	for _, delivery := range group {
 		metadata = append(metadata, delivery.Batch.Metadata...)
 	}
-	started := time.Now()
-	urlReceipt, err := c.urls.Receive(ctx, metadata)
-	c.observeIngestStage(IngestStageURLMetadataWrite, time.Since(started))
+	urlReceipt, err := c.urls.Receive(ctx, ownedIngestMetadata(metadata))
 	if err != nil {
 		c.redeliverGroup(ctx, group, "url metadata store", err)
 
@@ -185,9 +161,7 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 	for _, delivery := range group {
 		postings = append(postings, delivery.Batch.Postings...)
 	}
-	started = time.Now()
 	postingReceipt, err := receivePostingChunks(ctx, c.postings, postings)
-	c.observeIngestStage(IngestStageRWIPostingWrite, time.Since(started))
 	if err != nil {
 		c.redeliverGroup(ctx, group, "posting store", err)
 
@@ -199,13 +173,8 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 		return
 	}
 
-	finishRecrawl := c.measureIngestStage(IngestStageRecrawlSchedule)
-	c.recordFetchGroup(ctx, group)
-	finishRecrawl()
-	finishObservation := c.measureIngestStage(IngestStageObservationHistory)
-	observationsComplete := c.completeObservations(ctx, group)
-	finishObservation()
-	if !observationsComplete {
+	c.recordResponseValidators(ctx, c.recordFetchGroup(ctx, group))
+	if !c.completeObservations(ctx, group) {
 		return
 	}
 	for _, delivery := range group {
@@ -254,10 +223,6 @@ func (c *IngestConsumer) sweepStaleGroup(
 	ctx context.Context,
 	group []IngestDelivery,
 ) []IngestDelivery {
-	started := time.Now()
-	defer func() {
-		c.observeIngestStage(IngestStageStalePostingSweep, time.Since(started))
-	}()
 	batchSweeper, batched := c.stale.(staleBatchSweeper)
 	if !batched {
 		kept := group[:0]
@@ -389,17 +354,13 @@ func (c *IngestConsumer) storeReservedDocumentGroup(
 	docs []documentstore.Document,
 	reservation documentstore.DocumentLineageReservation,
 ) bool {
-	finishCanonicalization := c.measureIngestStage(IngestStageDocumentCanonicalization)
 	canonical, err := c.canonicalIngestDocuments(ctx, reservation, docs)
-	finishCanonicalization()
 	if err != nil {
 		c.redeliverGroup(ctx, deliveries, "document canonicalization", err)
 
 		return false
 	}
-	finishClusterPreparation := c.measureIngestStage(IngestStageContentClusterPreparation)
-	projection, err := c.prepareIngestDocumentClusters(ctx, deliveries, canonical)
-	finishClusterPreparation()
+	projection, err := c.prepareDocumentClusters(ctx, canonical)
 	if err != nil {
 		c.redeliverGroup(ctx, deliveries, "content cluster", err)
 
@@ -407,9 +368,7 @@ func (c *IngestConsumer) storeReservedDocumentGroup(
 	}
 	defer projection.release()
 	docs = projection.documents
-	started := time.Now()
 	receipt, err := c.documents.Receive(ctx, docs)
-	c.observeIngestStage(IngestStageDocumentWrite, time.Since(started))
 	if err != nil {
 		c.redeliverGroup(ctx, deliveries, "document store", err)
 
@@ -431,11 +390,8 @@ func (c *IngestConsumer) storeReservedDocumentGroup(
 			return false
 		}
 	}
-	finishClusterFinalization := c.measureIngestStage(IngestStageContentClusterFinalization)
-	finalizationErr := projection.finalize(ctx)
-	finishClusterFinalization()
-	if finalizationErr != nil {
-		c.redeliverGroup(ctx, deliveries, "content cluster finalization", finalizationErr)
+	if err := projection.finalize(ctx); err != nil {
+		c.redeliverGroup(ctx, deliveries, "content cluster finalization", err)
 
 		return false
 	}
@@ -451,7 +407,6 @@ func (c *IngestConsumer) indexDocuments(
 ) error {
 	started := time.Now()
 	err := c.writeSearchIndexDocuments(ctx, docs)
-	c.observeIngestStage(IngestStageSearchIndexWrite, time.Since(started))
 	if c.indexWrites != nil {
 		c.indexWrites.ObserveSearchIndexWrite(time.Since(started), len(docs), err != nil)
 	}

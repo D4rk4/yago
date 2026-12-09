@@ -7,12 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/D4rk4/yago/yagocrawlcontract"
-	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
-	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+
+	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
+	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 )
 
 type SearchDemandReader interface {

@@ -30,9 +30,13 @@ func attachCrawlerRunActivity(runs []CrawlRunView, pulse CrawlerPulse, now time.
 			}
 			activeURLs++
 			run.URLActivity = append(run.URLActivity, CrawlRunURLActivity{
-				URL:    page.URL,
-				Kind:   "fetching",
-				Detail: crawlerPageStageLabel(page.Stage) + " · " + pulseElapsed(page.ElapsedMilliseconds),
+				URL:  page.URL,
+				Kind: "fetching",
+				Detail: crawlerPageStageLabel(
+					page.Stage,
+				) + " · " + pulseElapsed(
+					page.ElapsedMilliseconds,
+				),
 			})
 		}
 		for _, page := range worker.WaitingPages {

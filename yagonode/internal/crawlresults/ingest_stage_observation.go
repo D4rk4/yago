@@ -25,14 +25,30 @@ const (
 	IngestStageContentClusterPreparation         IngestStage = "content_cluster_preparation"
 	IngestStageContentClusterReplacement         IngestStage = "content_cluster_replacement"
 	IngestStageContentClusterProjection          IngestStage = "content_cluster_projection_refresh"
-	IngestStageContentClusterEvidencePreparation IngestStage = IngestStage(contentcluster.EvidenceStagePreparation)
-	IngestStageContentClusterLeaseAcquisition    IngestStage = IngestStage(contentcluster.EvidenceStageLeaseAcquisition)
-	IngestStageContentClusterTransitionRead      IngestStage = IngestStage(contentcluster.EvidenceStageTransitionRead)
-	IngestStageContentClusterTransitionRecovery  IngestStage = IngestStage(contentcluster.EvidenceStageTransitionRecovery)
-	IngestStageContentClusterCandidatePlanning   IngestStage = IngestStage(contentcluster.EvidenceStageCandidatePlanning)
-	IngestStageContentClusterProjectionLeasing   IngestStage = IngestStage(contentcluster.EvidenceStageProjectionLeasing)
-	IngestStageContentClusterTransitionCommit    IngestStage = IngestStage(contentcluster.EvidenceStageTransitionCommit)
-	IngestStageContentClusterOutputCompletion    IngestStage = IngestStage(contentcluster.EvidenceStageOutputCompletion)
+	IngestStageContentClusterEvidencePreparation IngestStage = IngestStage(
+		contentcluster.EvidenceStagePreparation,
+	)
+	IngestStageContentClusterLeaseAcquisition IngestStage = IngestStage(
+		contentcluster.EvidenceStageLeaseAcquisition,
+	)
+	IngestStageContentClusterTransitionRead IngestStage = IngestStage(
+		contentcluster.EvidenceStageTransitionRead,
+	)
+	IngestStageContentClusterTransitionRecovery IngestStage = IngestStage(
+		contentcluster.EvidenceStageTransitionRecovery,
+	)
+	IngestStageContentClusterCandidatePlanning IngestStage = IngestStage(
+		contentcluster.EvidenceStageCandidatePlanning,
+	)
+	IngestStageContentClusterProjectionLeasing IngestStage = IngestStage(
+		contentcluster.EvidenceStageProjectionLeasing,
+	)
+	IngestStageContentClusterTransitionCommit IngestStage = IngestStage(
+		contentcluster.EvidenceStageTransitionCommit,
+	)
+	IngestStageContentClusterOutputCompletion IngestStage = IngestStage(
+		contentcluster.EvidenceStageOutputCompletion,
+	)
 	IngestStageContentClusterFinalization        IngestStage = "content_cluster_finalization"
 	IngestStageOutboundAnchorUpdate              IngestStage = "outbound_anchor_update"
 	IngestStageOutboundAnchorDocumentReplacement IngestStage = "outbound_anchor_document_replacement"

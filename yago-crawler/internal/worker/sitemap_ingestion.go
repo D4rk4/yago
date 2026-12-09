@@ -57,7 +57,10 @@ func (worker *Worker) enqueueSitemap(
 				return nil
 			}
 			if !errors.Is(err, frontier.ErrHostPageLimit) &&
-				!errors.Is(err, frontier.ErrPendingLimit) && !errors.Is(err, frontier.ErrStateLimit) {
+				!errors.Is(
+					err,
+					frontier.ErrPendingLimit,
+				) && !errors.Is(err, frontier.ErrStateLimit) {
 				return err
 			}
 		}

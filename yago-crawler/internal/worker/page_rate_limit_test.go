@@ -26,19 +26,24 @@ func TestRateLimitDefersHostWhileServerFailuresRemainPageScoped(t *testing.T) {
 		{name: "server error", status: http.StatusServiceUnavailable},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-				if testCase.retryAfter != "" {
-					writer.Header().Set("Retry-After", testCase.retryAfter)
-				}
-				writer.WriteHeader(testCase.status)
-			}))
+			server := httptest.NewServer(
+				http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+					if testCase.retryAfter != "" {
+						writer.Header().Set("Retry-After", testCase.retryAfter)
+					}
+					writer.WriteHeader(testCase.status)
+				}),
+			)
 			defer server.Close()
 
-			workFrontier, err := frontier.Open(filepath.Join(t.TempDir(), "frontier.db"), frontier.Config{
-				MaximumPendingPages: 10,
-				LeaseDuration:       time.Minute,
-				MaximumHostActive:   1,
-			})
+			workFrontier, err := frontier.Open(
+				filepath.Join(t.TempDir(), "frontier.db"),
+				frontier.Config{
+					MaximumPendingPages: 10,
+					LeaseDuration:       time.Minute,
+					MaximumHostActive:   1,
+				},
+			)
 			if err != nil {
 				t.Fatalf("open frontier: %v", err)
 			}
@@ -67,11 +72,25 @@ func TestRateLimitDefersHostWhileServerFailuresRemainPageScoped(t *testing.T) {
 				activePages: make(map[string]pageActivity),
 			}
 			ctx := context.Background()
-			first, _, err := workFrontier.Enqueue(ctx, "run-a", server.URL+"/first", "", 0, time.Now())
+			first, _, err := workFrontier.Enqueue(
+				ctx,
+				"run-a",
+				server.URL+"/first",
+				"",
+				0,
+				time.Now(),
+			)
 			if err != nil {
 				t.Fatalf("enqueue first page: %v", err)
 			}
-			if _, _, err := workFrontier.Enqueue(ctx, "run-a", server.URL+"/second", "", 0, time.Now()); err != nil {
+			if _, _, err := workFrontier.Enqueue(
+				ctx,
+				"run-a",
+				server.URL+"/second",
+				"",
+				0,
+				time.Now(),
+			); err != nil {
 				t.Fatalf("enqueue second page: %v", err)
 			}
 			claimed, found, err := workFrontier.Claim(ctx, "run-a", time.Now())
@@ -95,7 +114,11 @@ func TestRateLimitDefersHostWhileServerFailuresRemainPageScoped(t *testing.T) {
 				t.Fatalf("claim after response: %v", err)
 			}
 			if found == testCase.wantHostBlocked {
-				t.Fatalf("same-host page found = %v, want host blocked %v", found, testCase.wantHostBlocked)
+				t.Fatalf(
+					"same-host page found = %v, want host blocked %v",
+					found,
+					testCase.wantHostBlocked,
+				)
 			}
 			if found && second.URL != server.URL+"/second" {
 				t.Fatalf("next page after response = %s", second.URL)

@@ -4,10 +4,11 @@ import (
 	"context"
 	"testing"
 
-	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+
+	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 )
 
 func TestCrawlerDataExchangeRequiresValidAPIKey(t *testing.T) {

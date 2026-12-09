@@ -121,5 +121,4 @@ func TestCrawlerPulseSourceDoesNotApplyOldProcessRatesOrFailedQueueProbe(t *test
 	if worker.ProcessLabel != "process-" || worker.RateKnown || worker.FetchedPagesPerMinute != 0 {
 		t.Fatalf("current process used stale rates = %+v", worker)
 	}
-
 }

@@ -236,7 +236,14 @@ func (worker *Worker) processPage(
 	worker.setPageActivity(runID, page.ID, page.URL, "robots")
 	robotsStartedAt := time.Now()
 	allowed, err := worker.robots.Allows(ctx, page.URL, order.Profile.IgnoreRobots)
-	logPageProcessingTiming(ctx, page.ID, page.Host, "robots", time.Since(robotsStartedAt), err != nil)
+	logPageProcessingTiming(
+		ctx,
+		page.ID,
+		page.Host,
+		"robots",
+		time.Since(robotsStartedAt),
+		err != nil,
+	)
 	if err != nil {
 		if ctx.Err() != nil {
 			return worker.deferredPageResult(page, "robots"), nil
@@ -290,7 +297,13 @@ func (worker *Worker) processPage(
 		strings.EqualFold(mediaType, "text/xml") ||
 		strings.Contains(strings.ToLower(response.ContentType), "sitemap")
 	if isSitemap {
-		if err := worker.enqueueSitemap(ctx, response.Body, rules, runID, page.Depth+1); err != nil {
+		if err := worker.enqueueSitemap(
+			ctx,
+			response.Body,
+			rules,
+			runID,
+			page.Depth+1,
+		); err != nil {
 			if ctx.Err() != nil {
 				return worker.deferredPageResult(page, "sitemap"), nil
 			}
@@ -299,14 +312,22 @@ func (worker *Worker) processPage(
 		result.outcome = classifyPageIndexability(mediaType, true, true, true, false)
 		return result, nil
 	}
-	if !strings.EqualFold(mediaType, "text/html") && !strings.EqualFold(mediaType, "application/xhtml+xml") {
+	if !strings.EqualFold(mediaType, "text/html") &&
+		!strings.EqualFold(mediaType, "application/xhtml+xml") {
 		result.outcome = classifyPageIndexability(mediaType, false, true, true, false)
 		return result, nil
 	}
 	parseStartedAt := time.Now()
 	worker.setPageActivity(runID, page.ID, page.URL, "html_parse")
 	parsed := pageparse.ParseHTMLPage(response.FinalURL, response.Body)
-	logPageProcessingTiming(ctx, page.ID, page.Host, "html_parse", time.Since(parseStartedAt), false)
+	logPageProcessingTiming(
+		ctx,
+		page.ID,
+		page.Host,
+		"html_parse",
+		time.Since(parseStartedAt),
+		false,
+	)
 	result.stage = "html_parse"
 	if ctx.Err() != nil {
 		return worker.deferredPageResult(page, "html_parse"), nil
@@ -358,7 +379,10 @@ func (worker *Worker) processPage(
 				break
 			}
 			if enqueueErr != nil && !errors.Is(enqueueErr, frontier.ErrHostPageLimit) &&
-				!errors.Is(enqueueErr, frontier.ErrPendingLimit) && !errors.Is(enqueueErr, frontier.ErrStateLimit) {
+				!errors.Is(
+					enqueueErr,
+					frontier.ErrPendingLimit,
+				) && !errors.Is(enqueueErr, frontier.ErrStateLimit) {
 				if ctx.Err() != nil {
 					return worker.deferredPageResult(page, result.stage), nil
 				}

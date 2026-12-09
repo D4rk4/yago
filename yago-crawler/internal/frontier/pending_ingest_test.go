@@ -18,7 +18,12 @@ func TestPendingIngestSurvivesFetchSettlementAndCompletesIndexing(t *testing.T) 
 	if _, found, err := frontier.Claim(ctx, page.RunID, time.Now()); err != nil || !found {
 		t.Fatalf("claim = found %t, err %v", found, err)
 	}
-	if err := frontier.StorePendingIngest(ctx, page.ID, "lease-a", []byte(`{"batch":true}`)); err != nil {
+	if err := frontier.StorePendingIngest(
+		ctx,
+		page.ID,
+		"lease-a",
+		[]byte(`{"batch":true}`),
+	); err != nil {
 		t.Fatalf("store pending ingest: %v", err)
 	}
 	if err := frontier.Settle(ctx, page.ID, StateFetched, time.Time{}); err != nil {
@@ -38,7 +43,12 @@ func TestPendingIngestSurvivesFetchSettlementAndCompletesIndexing(t *testing.T) 
 	}
 	depth, pendingCount, err = frontier.ProgressForRun(ctx, page.RunID)
 	if err != nil || depth.Fetched != 0 || depth.Indexed != 1 || pendingCount != 0 {
-		t.Fatalf("progress snapshot after ingest = %#v, pending %d, err %v", depth, pendingCount, err)
+		t.Fatalf(
+			"progress snapshot after ingest = %#v, pending %d, err %v",
+			depth,
+			pendingCount,
+			err,
+		)
 	}
 }
 
@@ -94,7 +104,12 @@ func TestPendingIngestSelectionSkipsItemsClaimedByOtherSenders(t *testing.T) {
 		if _, found, err := frontier.Claim(ctx, page.RunID, time.Now()); err != nil || !found {
 			t.Fatalf("claim %s = found %t, err %v", pageURL, found, err)
 		}
-		if err := frontier.StorePendingIngest(ctx, page.ID, "lease-d", []byte(`{"batch":true}`)); err != nil {
+		if err := frontier.StorePendingIngest(
+			ctx,
+			page.ID,
+			"lease-d",
+			[]byte(`{"batch":true}`),
+		); err != nil {
 			t.Fatalf("store pending ingest for %s: %v", pageURL, err)
 		}
 		if err := frontier.Settle(ctx, page.ID, StateFetched, time.Time{}); err != nil {
@@ -130,7 +145,12 @@ func TestPendingIngestRejectsInvalidBatchSizeAndRetryWaitsUntilDue(t *testing.T)
 	if _, found, err := frontier.Claim(ctx, page.RunID, time.Now()); err != nil || !found {
 		t.Fatalf("claim = found %t, err %v", found, err)
 	}
-	if err := frontier.StorePendingIngest(ctx, page.ID, "lease-a", []byte(`{"batch":true}`)); err != nil {
+	if err := frontier.StorePendingIngest(
+		ctx,
+		page.ID,
+		"lease-a",
+		[]byte(`{"batch":true}`),
+	); err != nil {
 		t.Fatalf("store pending ingest: %v", err)
 	}
 	if err := frontier.Settle(ctx, page.ID, StateFetched, time.Time{}); err != nil {

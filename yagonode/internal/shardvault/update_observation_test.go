@@ -89,7 +89,11 @@ func TestUpdateObservationMeasuresContendedRetryPhases(t *testing.T) {
 		{phase: vault.UpdatePhaseTotal, attempt: vault.UpdateAttemptComplete},
 	} {
 		if !recorder.has(expected.phase, expected.attempt) {
-			t.Errorf("missing observation for phase %q attempt %q", expected.phase, expected.attempt)
+			t.Errorf(
+				"missing observation for phase %q attempt %q",
+				expected.phase,
+				expected.attempt,
+			)
 		}
 	}
 }

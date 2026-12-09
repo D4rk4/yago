@@ -90,7 +90,12 @@ func TestHostRateLimitKeepsOtherHostsAvailableAcrossRuns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("record host rate limit: %v", err)
 	}
-	if err := frontier.Settle(context.Background(), activePage.ID, StateDeferred, cooldownUntil); err != nil {
+	if err := frontier.Settle(
+		context.Background(),
+		activePage.ID,
+		StateDeferred,
+		cooldownUntil,
+	); err != nil {
 		t.Fatalf("settle rate-limited page: %v", err)
 	}
 	availablePage, found, err := frontier.Claim(context.Background(), "run-b", now.Add(time.Second))
@@ -103,7 +108,12 @@ func TestSuccessfulSettlementResetsHostRateLimitStreak(t *testing.T) {
 	frontier := openFrontier(t, 10)
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0).UTC()
-	if _, err := frontier.RecordHostRateLimit(ctx, "one.example", now, now.Add(time.Second)); err != nil {
+	if _, err := frontier.RecordHostRateLimit(
+		ctx,
+		"one.example",
+		now,
+		now.Add(time.Second),
+	); err != nil {
 		t.Fatalf("record host rate limit: %v", err)
 	}
 	page, _, err := frontier.Enqueue(ctx, "run-a", "https://one.example/page", "", 0, now)

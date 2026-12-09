@@ -36,7 +36,12 @@ func (worker *Worker) fetchRobotsPage(
 	ctx context.Context,
 	pageURL string,
 ) (httpfetch.PageResponse, error) {
-	return worker.fetchPageWithRequestTimeout(ctx, pageURL, robotsFetchTimeout, crawlerRobotsRequest)
+	return worker.fetchPageWithRequestTimeout(
+		ctx,
+		pageURL,
+		robotsFetchTimeout,
+		crawlerRobotsRequest,
+	)
 }
 
 func (worker *Worker) fetchPageWithRequestTimeout(
@@ -56,7 +61,12 @@ func (worker *Worker) fetchPageWithRequestTimeout(
 	hostWaitStartedAt := time.Now()
 	releaseHost, err := worker.hosts.Acquire(ctx, parsed.Hostname())
 	timing.hostAdmissionWait = time.Since(hostWaitStartedAt)
-	worker.activity.recordHostAdmission(requestKind, parsed.Hostname(), timing.hostAdmissionWait, err == nil)
+	worker.activity.recordHostAdmission(
+		requestKind,
+		parsed.Hostname(),
+		timing.hostAdmissionWait,
+		err == nil,
+	)
 	if err != nil {
 		logPageFetchTiming(ctx, parsed.Hostname(), timing, httpfetch.PageResponse{}, startedAt, err)
 		return httpfetch.PageResponse{}, err

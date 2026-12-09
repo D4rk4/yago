@@ -26,8 +26,10 @@ const (
 	searchDemandRunID           = "crawler-owned"
 )
 
-const messageSearchDemandCycle = "crawler search demand cycle finished"
-const messageSearchDemandCursorReset = "crawler search demand cursor reset"
+const (
+	messageSearchDemandCycle       = "crawler search demand cycle finished"
+	messageSearchDemandCursorReset = "crawler search demand cursor reset"
+)
 
 type searchDemandCandidate struct {
 	url       string
@@ -137,7 +139,10 @@ func (worker *Worker) syncSearchDemand(ctx context.Context, runID string, rules 
 	return ctx.Err()
 }
 
-func searchDemandCandidates(records []*crawlrpc.SearchDemandRecord, now time.Time) []searchDemandCandidate {
+func searchDemandCandidates(
+	records []*crawlrpc.SearchDemandRecord,
+	now time.Time,
+) []searchDemandCandidate {
 	byURL := make(map[string]searchDemandCandidate, len(records))
 	for _, record := range records {
 		candidate, ok := demandCandidate(record, now)
@@ -163,7 +168,10 @@ func searchDemandCandidates(records []*crawlrpc.SearchDemandRecord, now time.Tim
 	return candidates
 }
 
-func demandCandidate(record *crawlrpc.SearchDemandRecord, now time.Time) (searchDemandCandidate, bool) {
+func demandCandidate(
+	record *crawlrpc.SearchDemandRecord,
+	now time.Time,
+) (searchDemandCandidate, bool) {
 	if record == nil || record.GetUrl() == "" {
 		return searchDemandCandidate{}, false
 	}
@@ -210,7 +218,9 @@ func latestTime(values ...time.Time) time.Time {
 	return latest
 }
 
-func searchDemandProfile(policy yagocrawlcontract.CrawlerRuntimePolicy) yagocrawlcontract.CrawlProfile {
+func searchDemandProfile(
+	policy yagocrawlcontract.CrawlerRuntimePolicy,
+) yagocrawlcontract.CrawlProfile {
 	return yagocrawlcontract.NewCrawlProfile(yagocrawlcontract.CrawlProfile{
 		Name:                "search-demand",
 		Scope:               yagocrawlcontract.ScopeDomain,

@@ -147,7 +147,7 @@ func TestTransitionReadAndProjectionIdentityFailures(t *testing.T) {
 func TestPersistTransitionsReportsContextPredecessorAndWriteFailures(t *testing.T) {
 	t.Run("context", func(t *testing.T) {
 		index, _ := openFaultIndex(t, Limits{})
-		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 3}
+		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 1}
 		err := index.persistTransitions(ctx, []fingerprintTransition{
 			{Token: "token", URL: "https://persist-context.example"},
 		})
@@ -192,7 +192,7 @@ func TestPersistTransitionsReportsContextPredecessorAndWriteFailures(t *testing.
 func TestPublishReplacementMarkersReportEveryStateFailure(t *testing.T) {
 	t.Run("marker context", func(t *testing.T) {
 		index, _ := openFaultIndex(t, Limits{})
-		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 3}
+		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 1}
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
 			return index.publishTransitionMarkers(ctx, tx, []fingerprintTransition{
 				{Token: "token", URL: "https://publish-context.example"},

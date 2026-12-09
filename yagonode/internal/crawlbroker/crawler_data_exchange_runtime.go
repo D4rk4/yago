@@ -23,7 +23,10 @@ type CrawlerDataExchangeRuntime struct {
 	listener net.Listener
 }
 
-func OpenCrawlerDataExchange(config Config, storage *vault.Vault) (*CrawlerDataExchangeRuntime, error) {
+func OpenCrawlerDataExchange(
+	config Config,
+	storage *vault.Vault,
+) (*CrawlerDataExchangeRuntime, error) {
 	defaults, err := crawlerControlDefaultsFor(config)
 	if err != nil {
 		return nil, err
@@ -39,8 +42,12 @@ func OpenCrawlerDataExchange(config Config, storage *vault.Vault) (*CrawlerDataE
 	ingest := newIngestReceiver()
 	server := newGRPCServer()
 	policy := &runtimePolicyCrawlExchange{
-		control:     control,
-		data:        newCrawlerDataExchangeServer(config.DataExchange, ingest.out, ingest.beginIngest),
+		control: control,
+		data: newCrawlerDataExchangeServer(
+			config.DataExchange,
+			ingest.out,
+			ingest.beginIngest,
+		),
 		progress:    config.DataExchange.RecordProgress,
 		urlDenylist: newCrawlURLDenylistDelivery(),
 	}
@@ -117,7 +124,10 @@ func (server *runtimePolicyCrawlExchange) Heartbeat(
 	workerID := request.GetWorkerId()
 	sessionID := request.GetWorkerSessionId()
 	if !validCrawlerLeaseIdentity(workerID, sessionID) || !validHeartbeatFetchActivity(request) {
-		return nil, status.Error(codes.InvalidArgument, "invalid crawler heartbeat identity or activity")
+		return nil, status.Error(
+			codes.InvalidArgument,
+			"invalid crawler heartbeat identity or activity",
+		)
 	}
 	if len(request.GetActiveLeaseIds()) != 0 {
 		return nil, status.Error(codes.InvalidArgument, "crawler order leases are not supported")
@@ -136,7 +146,10 @@ func (server *runtimePolicyCrawlExchange) Heartbeat(
 	}
 	if request.GetUrlDenylistBootstrap() {
 		if !validURLDenylistBootstrapHeartbeat(request) {
-			return nil, status.Error(codes.InvalidArgument, "invalid crawler denylist bootstrap heartbeat")
+			return nil, status.Error(
+				codes.InvalidArgument,
+				"invalid crawler denylist bootstrap heartbeat",
+			)
 		}
 		return &crawlrpc.WorkerHeartbeatResult{UrlDenylist: denylist}, nil
 	}

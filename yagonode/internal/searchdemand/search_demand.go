@@ -86,7 +86,12 @@ func (store *Store) RecordShown(ctx context.Context, topic, rawURL string, at ti
 	return store.RecordShownBatch(ctx, topic, []string{rawURL}, at)
 }
 
-func (store *Store) RecordShownBatch(ctx context.Context, topic string, rawURLs []string, at time.Time) error {
+func (store *Store) RecordShownBatch(
+	ctx context.Context,
+	topic string,
+	rawURLs []string,
+	at time.Time,
+) error {
 	topic = strings.Join(strings.Fields(strings.TrimSpace(topic)), " ")
 	if topic == "" || at.IsZero() {
 		return ErrInvalidDemand

@@ -22,7 +22,14 @@ func TestClaimExcludingHostsFindsDifferentHostBeyondActiveHostBacklog(t *testing
 	now := time.Unix(1_800_000_000, 0).UTC()
 	for index := 0; index < maximumReadyScan+1; index++ {
 		url := fmt.Sprintf("https://one.example/page-%05d", index)
-		if _, _, err := frontier.Enqueue(context.Background(), "run-a", url, "", 0, now); err != nil {
+		if _, _, err := frontier.Enqueue(
+			context.Background(),
+			"run-a",
+			url,
+			"",
+			0,
+			now,
+		); err != nil {
 			t.Fatalf("enqueue active host page %d: %v", index, err)
 		}
 	}

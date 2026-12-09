@@ -35,7 +35,11 @@ func TestCrawlRunTallyRejectsUnboundedOrInconsistentOutcomes(t *testing.T) {
 		{
 			name: "unbounded class and reason",
 			mutate: func(tally *CrawlRunTally) {
-				tally.OutcomeCounts[0] = CrawlOutcomeCount{Class: "url:" + string(make([]byte, 256)), Reason: "host", Pages: 1}
+				tally.OutcomeCounts[0] = CrawlOutcomeCount{
+					Class:  "url:" + string(make([]byte, 256)),
+					Reason: "host",
+					Pages:  1,
+				}
 			},
 		},
 		{

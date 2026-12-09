@@ -14,20 +14,35 @@ func classifyPageIndexability(
 	hasContent bool,
 ) frontier.PageOutcome {
 	if sitemap {
-		return frontier.PageOutcome{Class: frontier.OutcomeNotIndexable, Reason: frontier.OutcomeSitemap}
+		return frontier.PageOutcome{
+			Class:  frontier.OutcomeNotIndexable,
+			Reason: frontier.OutcomeSitemap,
+		}
 	}
 	if !strings.EqualFold(mediaType, "text/html") &&
 		!strings.EqualFold(mediaType, "application/xhtml+xml") {
-		return frontier.PageOutcome{Class: frontier.OutcomeNotIndexable, Reason: frontier.OutcomeUnsupportedType}
+		return frontier.PageOutcome{
+			Class:  frontier.OutcomeNotIndexable,
+			Reason: frontier.OutcomeUnsupportedType,
+		}
 	}
 	if !inCrawlScope {
-		return frontier.PageOutcome{Class: frontier.OutcomeNotIndexable, Reason: frontier.OutcomeOutsideScope}
+		return frontier.PageOutcome{
+			Class:  frontier.OutcomeNotIndexable,
+			Reason: frontier.OutcomeOutsideScope,
+		}
 	}
 	if !indexingAllowed {
-		return frontier.PageOutcome{Class: frontier.OutcomeNotIndexable, Reason: frontier.OutcomeIndexingPolicy}
+		return frontier.PageOutcome{
+			Class:  frontier.OutcomeNotIndexable,
+			Reason: frontier.OutcomeIndexingPolicy,
+		}
 	}
 	if !hasContent {
-		return frontier.PageOutcome{Class: frontier.OutcomeNotIndexable, Reason: frontier.OutcomeEmptyContent}
+		return frontier.PageOutcome{
+			Class:  frontier.OutcomeNotIndexable,
+			Reason: frontier.OutcomeEmptyContent,
+		}
 	}
 	return frontier.PageOutcome{Class: frontier.OutcomeDocumentCandidate}
 }

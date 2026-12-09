@@ -11,10 +11,10 @@ import (
 )
 
 type crawlerURLDenylist struct {
-	mutex   sync.RWMutex
+	mutex    sync.RWMutex
 	revision []byte
-	exact   map[string]struct{}
-	domains []string
+	exact    map[string]struct{}
+	domains  []string
 }
 
 func newCrawlerURLDenylist() *crawlerURLDenylist {

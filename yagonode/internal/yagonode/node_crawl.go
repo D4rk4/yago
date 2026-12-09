@@ -21,10 +21,11 @@ type crawlProcess interface {
 }
 
 type crawlRuntime struct {
-	exchange    *crawlbroker.CrawlerDataExchangeRuntime
-	consumer    *crawlresults.IngestConsumer
-	runs        *crawlruns.Registry
-	indexImport adminui.IndexImporter
+	exchange               *crawlbroker.CrawlerDataExchangeRuntime
+	consumer               *crawlresults.IngestConsumer
+	runs                   *crawlruns.Registry
+	indexImport            adminui.IndexImporter
+	conditionalFetchIssues conditionalFetchIssueObserver
 }
 
 var openCrawlerDataExchange = crawlbroker.OpenCrawlerDataExchange

@@ -122,7 +122,11 @@ func TestPortalSourcePassesExplicitWebSearchConsent(t *testing.T) {
 			}
 		}
 		if searcher.gotRequest.AllowWebFallback != consented {
-			t.Fatalf("consent=%v, request consent=%v", consented, searcher.gotRequest.AllowWebFallback)
+			t.Fatalf(
+				"consent=%v, request consent=%v",
+				consented,
+				searcher.gotRequest.AllowWebFallback,
+			)
 		}
 	}
 }

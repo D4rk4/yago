@@ -14,10 +14,12 @@ import (
 
 func TestFetchRobotsPageBoundsOnlyItsNetworkRequest(t *testing.T) {
 	started := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
-		close(started)
-		<-request.Context().Done()
-	}))
+	server := httptest.NewServer(
+		http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+			close(started)
+			<-request.Context().Done()
+		}),
+	)
 	defer server.Close()
 	fetcher, err := httpfetch.NewPageFetcher(httpfetch.Limits{
 		RequestTimeout:      time.Second * 10,

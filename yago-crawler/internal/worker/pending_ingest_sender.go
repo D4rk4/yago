@@ -41,7 +41,10 @@ func (worker *Worker) runPendingIngestStream(
 	},
 ) error {
 	defer stream.CloseSend()
-	acknowledgments := make(chan *crawlrpc.DocumentMutationAck, yagocrawlcontract.MaximumIngestBatchRecords)
+	acknowledgments := make(
+		chan *crawlrpc.DocumentMutationAck,
+		yagocrawlcontract.MaximumIngestBatchRecords,
+	)
 	receiveErrors := make(chan error, 1)
 	go receiveIngestAcknowledgments(ctx, stream, acknowledgments, receiveErrors)
 	inFlight := make(map[string]frontier.PendingIngest, yagocrawlcontract.MaximumIngestBatchRecords)

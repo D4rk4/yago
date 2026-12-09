@@ -6,11 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
-	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
+	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 )
 
 func TestStreamIngestReturnsAcknowledgmentBeforeClientClosesSend(t *testing.T) {
@@ -54,9 +56,9 @@ func TestStreamIngestReturnsAcknowledgmentBeforeClientClosesSend(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open ingest stream: %v", err)
 	}
-	invalidMessage := *message
+	invalidMessage := proto.Clone(message).(*crawlrpc.IngestBatchMessage)
 	invalidMessage.SubmissionId = ""
-	if err := stream.Send(&invalidMessage); err != nil {
+	if err := stream.Send(invalidMessage); err != nil {
 		t.Fatalf("send ingest without submission identity: %v", err)
 	}
 	invalidAcknowledgment, err := stream.Recv()

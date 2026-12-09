@@ -10,9 +10,21 @@ func TestCrawlerActivityWindowSeparatesFetchAndIngestOutcomes(t *testing.T) {
 	startedAt := time.Date(2026, time.November, 6, 12, 0, 0, 0, time.UTC)
 	activity := newCrawlerActivity(startedAt)
 	activity.recordHostAdmission(crawlerPageRequest, "A.Example", 100*time.Millisecond, true)
-	activity.recordHTTPRequestCompleted(crawlerPageRequest, "a.example", 50*time.Millisecond, 200, false)
+	activity.recordHTTPRequestCompleted(
+		crawlerPageRequest,
+		"a.example",
+		50*time.Millisecond,
+		200,
+		false,
+	)
 	activity.recordHostAdmission(crawlerPageRequest, "b.example", 200*time.Millisecond, true)
-	activity.recordHTTPRequestCompleted(crawlerPageRequest, "b.example", 400*time.Millisecond, 503, true)
+	activity.recordHTTPRequestCompleted(
+		crawlerPageRequest,
+		"b.example",
+		400*time.Millisecond,
+		503,
+		true,
+	)
 	activity.recordHostAdmission(crawlerRobotsRequest, "a.example", 20*time.Millisecond, false)
 	activity.recordIngestSend(false)
 	activity.recordIngestSend(true)
@@ -47,7 +59,8 @@ func TestCrawlerActivityWindowSeparatesFetchAndIngestOutcomes(t *testing.T) {
 	}
 
 	emptyWindow := activity.takeWindow(startedAt.Add(2 * time.Minute))
-	if emptyWindow.Page.started != 0 || emptyWindow.NodeAcksAccepted != 0 || emptyWindow.Elapsed != time.Minute {
+	if emptyWindow.Page.started != 0 || emptyWindow.NodeAcksAccepted != 0 ||
+		emptyWindow.Elapsed != time.Minute {
 		t.Fatalf("activity counters were not reset: %#v", emptyWindow)
 	}
 }
@@ -62,10 +75,18 @@ func TestCrawlerActivityWindowBoundsHostRowsAndReportsOmissions(t *testing.T) {
 
 	window := activity.takeWindow(startedAt.Add(time.Minute))
 	if len(window.Hosts) != maximumCrawlerActivityHostsLogged {
-		t.Fatalf("logged host rows = %d, want %d", len(window.Hosts), maximumCrawlerActivityHostsLogged)
+		t.Fatalf(
+			"logged host rows = %d, want %d",
+			len(window.Hosts),
+			maximumCrawlerActivityHostsLogged,
+		)
 	}
 	if window.UntrackedHostRequests != 2 ||
 		window.OmittedHostSummaries != maximumCrawlerActivityHosts-maximumCrawlerActivityHostsLogged {
-		t.Fatalf("omitted host counts = untracked:%d omitted:%d", window.UntrackedHostRequests, window.OmittedHostSummaries)
+		t.Fatalf(
+			"omitted host counts = untracked:%d omitted:%d",
+			window.UntrackedHostRequests,
+			window.OmittedHostSummaries,
+		)
 	}
 }

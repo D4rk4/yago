@@ -170,9 +170,11 @@ func crawlerActivePageViews(pages []CrawlerActivePage) []crawlerActivePageView {
 	views := make([]crawlerActivePageView, 0, len(pages))
 	for _, page := range pages {
 		views = append(views, crawlerActivePageView{
-			URL:     page.URL,
-			Stage:   crawlerPageStageLabel(page.Stage),
-			Elapsed: time.Duration(page.ElapsedMilliseconds * uint64(time.Millisecond)).Round(time.Second).String(),
+			URL:   page.URL,
+			Stage: crawlerPageStageLabel(page.Stage),
+			Elapsed: time.Duration(page.ElapsedMilliseconds * uint64(time.Millisecond)).
+				Round(time.Second).
+				String(),
 		})
 	}
 	return views
@@ -276,7 +278,10 @@ func pulseAge(age time.Duration) string {
 func crawlerPulseHints(pulse CrawlerPulse, measurements crawlerPulseMeasurements) []string {
 	hints := make([]string, 0, 2)
 	if pulse.QueueKnown && pulse.QueuePending > 0 && len(pulse.Workers) == 0 {
-		hints = append(hints, "The crawler reports pending pages, but no current worker heartbeat is available.")
+		hints = append(
+			hints,
+			"The crawler reports pending pages, but no current worker heartbeat is available.",
+		)
 	}
 	if len(pulse.Workers) > 0 && measurements.knownActivity == 0 &&
 		measurements.unknownActivity > 0 {

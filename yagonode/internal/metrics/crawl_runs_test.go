@@ -73,10 +73,14 @@ func TestCrawlRunMetricsObserveTerminal(t *testing.T) {
 			t.Fatalf("outcomes[%s] = %v, want %v", outcome, got, want)
 		}
 	}
-	if got := testutil.ToFloat64(m.pageOutcomeReasons.WithLabelValues("not_indexable", "sitemap")); got != 1 {
+	if got := testutil.ToFloat64(
+		m.pageOutcomeReasons.WithLabelValues("not_indexable", "sitemap"),
+	); got != 1 {
 		t.Fatalf("sitemap no-mutation outcomes = %v, want 1", got)
 	}
-	if got := testutil.ToFloat64(m.pageOutcomeReasons.WithLabelValues("node_rejected", "too-few-words")); got != 1 {
+	if got := testutil.ToFloat64(
+		m.pageOutcomeReasons.WithLabelValues("node_rejected", "too-few-words"),
+	); got != 1 {
 		t.Fatalf("node rejection outcomes = %v, want 1", got)
 	}
 }

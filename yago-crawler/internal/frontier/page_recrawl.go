@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/D4rk4/yago/yagocrawlcontract"
 	bbolt "go.etcd.io/bbolt"
+
+	"github.com/D4rk4/yago/yagocrawlcontract"
 )
 
 func (frontier *Frontier) RequeueForRecrawl(
@@ -77,7 +78,8 @@ func (frontier *Frontier) RequeueForRecrawl(
 		page.State = StateQueued
 		page.NotBefore = now.UTC()
 		page.LeaseUntil = time.Time{}
-		ready, err := transaction.Bucket([]byte(readyBucketName)).CreateBucketIfNotExists([]byte(page.RunID))
+		ready, err := transaction.Bucket([]byte(readyBucketName)).
+			CreateBucketIfNotExists([]byte(page.RunID))
 		if err != nil {
 			return err
 		}

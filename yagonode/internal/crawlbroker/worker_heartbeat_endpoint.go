@@ -107,7 +107,8 @@ func activeCrawlerPagesFromHeartbeat(
 	}
 	activePages := make([]CrawlerActivePage, 0, len(pages))
 	for _, page := range pages {
-		if page == nil || len(page.GetRunId()) > yagocrawlcontract.MaximumCrawlerWaitingPageRunIDBytes ||
+		if page == nil ||
+			len(page.GetRunId()) > yagocrawlcontract.MaximumCrawlerWaitingPageRunIDBytes ||
 			len(page.GetUrl()) > yagocrawlcontract.MaximumCrawlURLBytes {
 			return nil, false
 		}

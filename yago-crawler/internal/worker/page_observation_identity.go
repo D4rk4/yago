@@ -7,6 +7,8 @@ import (
 )
 
 func pageObservationIdentity(pageIdentity string, fetchedAt time.Time) string {
-	identity := sha256.Sum256([]byte(pageIdentity + "\x00" + fetchedAt.UTC().Format(time.RFC3339Nano)))
+	identity := sha256.Sum256(
+		[]byte(pageIdentity + "\x00" + fetchedAt.UTC().Format(time.RFC3339Nano)),
+	)
 	return hex.EncodeToString(identity[:])
 }

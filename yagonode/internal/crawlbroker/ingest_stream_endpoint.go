@@ -4,10 +4,11 @@ import (
 	"context"
 	"io"
 
-	"github.com/D4rk4/yago/yagocrawlcontract"
-	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+
+	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
 )
 
 type ingestStreamOutcome struct {

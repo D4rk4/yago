@@ -38,7 +38,7 @@ func TestPrepareTransitionProjectionsReportsMixedContextAndProjectionFailures(t 
 	t.Run("context", func(t *testing.T) {
 		index, engine := openFaultIndex(t, Limits{})
 		putRawTransition(t, engine, transition)
-		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 3}
+		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 1}
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
 			return index.prepareTransitionProjections(ctx, tx, []fingerprintTransition{transition})
 		})
@@ -51,7 +51,11 @@ func TestPrepareTransitionProjectionsReportsMixedContextAndProjectionFailures(t 
 		putRawTransition(t, engine, transition)
 		engine.putRaw(exactBucketName, vault.Key(record.ContentHash), []byte("{"))
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
-			return index.prepareTransitionProjections(t.Context(), tx, []fingerprintTransition{transition})
+			return index.prepareTransitionProjections(
+				t.Context(),
+				tx,
+				[]fingerprintTransition{transition},
+			)
 		})
 		if err == nil {
 			t.Fatal("corrupt prepared transition posting succeeded")
@@ -62,7 +66,11 @@ func TestPrepareTransitionProjectionsReportsMixedContextAndProjectionFailures(t 
 		putRawTransition(t, engine, transition)
 		engine.putRaw(clusterBucketName, vault.Key(record.ClusterID), []byte("{"))
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
-			return index.prepareTransitionProjections(t.Context(), tx, []fingerprintTransition{transition})
+			return index.prepareTransitionProjections(
+				t.Context(),
+				tx,
+				[]fingerprintTransition{transition},
+			)
 		})
 		if err == nil {
 			t.Fatal("corrupt prepared transition cluster succeeded")
@@ -84,7 +92,7 @@ func TestCleanTransitionProjectionsReportsContextAndFinalizationFailures(t *test
 	}
 	t.Run("context", func(t *testing.T) {
 		index, _ := openFaultIndex(t, Limits{})
-		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 3}
+		ctx := &stagedCancellationContext{Context: context.Background(), cancelAt: 1}
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
 			return index.cleanTransitionProjections(ctx, tx, []fingerprintTransition{transition})
 		})
@@ -96,7 +104,11 @@ func TestCleanTransitionProjectionsReportsContextAndFinalizationFailures(t *test
 		index, engine := openFaultIndex(t, Limits{})
 		engine.putRaw(exactBucketName, vault.Key(record.ContentHash), []byte("{"))
 		err := index.vault.Update(t.Context(), func(tx *vault.Txn) error {
-			return index.cleanTransitionProjections(t.Context(), tx, []fingerprintTransition{transition})
+			return index.cleanTransitionProjections(
+				t.Context(),
+				tx,
+				[]fingerprintTransition{transition},
+			)
 		})
 		if err == nil {
 			t.Fatal("corrupt finalized transition posting succeeded")
@@ -138,6 +150,7 @@ func TestBuildReplacementAttemptReportsTransitionReadAndReconcileFailures(t *tes
 			[]preparedEvidence{prepared},
 			[]string{url},
 			nil,
+			nil,
 		); err == nil {
 			t.Fatal("corrupt replacement transition succeeded")
 		}
@@ -155,6 +168,7 @@ func TestBuildReplacementAttemptReportsTransitionReadAndReconcileFailures(t *tes
 			t.Context(),
 			[]preparedEvidence{prepared},
 			[]string{url},
+			nil,
 			nil,
 		); !errors.Is(err, errEvidenceTransitionConflict) {
 			t.Fatalf("replacement reconcile error = %v", err)
@@ -190,6 +204,7 @@ func TestExecuteReplacementAttemptRetriesPlanningAndCommitConflicts(t *testing.T
 			[]preparedEvidence{prepared},
 			[]string{url},
 			leases,
+			nil,
 		)
 		if err != nil || !retry {
 			t.Fatalf("planning conflict = %v/%v", retry, err)
@@ -214,6 +229,7 @@ func TestExecuteReplacementAttemptRetriesPlanningAndCommitConflicts(t *testing.T
 			[]preparedEvidence{prepared},
 			[]string{url},
 			leases,
+			nil,
 		)
 		if err != nil || !retry {
 			t.Fatalf("lease expansion = %v/%v", retry, err)
@@ -230,6 +246,7 @@ func TestExecuteReplacementAttemptRetriesPlanningAndCommitConflicts(t *testing.T
 			[]preparedEvidence{prepared},
 			[]string{url},
 			leases,
+			nil,
 		)
 		if err != nil || !retry {
 			t.Fatalf("commit conflict = %v/%v", retry, err)
@@ -307,6 +324,7 @@ func TestExecuteReplacementAttemptPropagatesCompletionCancellation(t *testing.T)
 			[]preparedEvidence{prepared},
 			[]string{input.URL},
 			leases,
+			nil,
 		)
 		leases.close()
 		if err != nil && strings.Contains(err.Error(), "complete content cluster replacements") {

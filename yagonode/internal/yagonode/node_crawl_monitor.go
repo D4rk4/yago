@@ -100,7 +100,10 @@ func (s *crawlMonitorSource) Monitor(_ context.Context) adminui.CrawlMonitor {
 	return monitor
 }
 
-func mergeCrawlOutcomeCount(target *[]adminui.CrawlOutcomeCount, source yagocrawlcontract.CrawlOutcomeCount) {
+func mergeCrawlOutcomeCount(
+	target *[]adminui.CrawlOutcomeCount,
+	source yagocrawlcontract.CrawlOutcomeCount,
+) {
 	for index := range *target {
 		count := &(*target)[index]
 		if count.Class == source.Class && count.Reason == source.Reason {

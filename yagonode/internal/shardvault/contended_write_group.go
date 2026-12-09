@@ -89,7 +89,14 @@ func (e *engine) updateContended(ctx context.Context, update func(vault.EngineTx
 	var waiting *shardMaintenanceWaitError
 	func() {
 		defer release()
-		err = e.runUpdateContext(ctx, update, false)
+		err = e.runUpdate(
+			update,
+			false,
+			updateObservation{
+				observer: e.updateObserver.Load(),
+				attempt:  vault.UpdateAttemptContended,
+			},
+		)
 	}()
 	var refusal *ShardMappingLimitError
 	if errors.As(err, &refusal) {
@@ -145,7 +152,14 @@ func (e *engine) abandonContendedWrite(write *contendedWrite, err error) error {
 
 func (e *engine) commitContendedGroup(group []*contendedWrite) {
 	if len(group) == 1 {
-		err := e.runUpdateContext(context.WithoutCancel(group[0].waiting), group[0].update, false)
+		err := e.runUpdate(
+			group[0].update,
+			false,
+			updateObservation{
+				observer: e.updateObserver.Load(),
+				attempt:  vault.UpdateAttemptContended,
+			},
+		)
 		var waiting *shardMaintenanceWaitError
 		var refusal *ShardMappingLimitError
 		if !errors.As(err, &refusal) && errors.As(err, &waiting) {
@@ -163,6 +177,10 @@ func (e *engine) commitContendedGroup(group []*contendedWrite) {
 
 func (e *engine) commitContendedWrites(group []*contendedWrite) error {
 	txn := e.newShardTxn(context.Background(), true, false)
+	txn.observe = updateObservation{
+		observer: e.updateObserver.Load(),
+		attempt:  vault.UpdateAttemptContended,
+	}
 	defer txn.release()
 	if !txn.applyContendedWrites(group) {
 		txn.rollback()

@@ -43,7 +43,9 @@ func TestOnlineFreelistCheckpointPersistsCurrentAndLaterWrites(t *testing.T) {
 					}
 				}
 				for index := range 64 {
-					if err := bucket.Delete(vault.Key(fmt.Sprintf("before-%03d", index))); err != nil {
+					if err := bucket.Delete(
+						vault.Key(fmt.Sprintf("before-%03d", index)),
+					); err != nil {
 						return fmt.Errorf("delete initial record: %w", err)
 					}
 				}
@@ -54,7 +56,8 @@ func TestOnlineFreelistCheckpointPersistsCurrentAndLaterWrites(t *testing.T) {
 			}
 
 			result, err := engine.CheckpointFreelists(t.Context())
-			if err != nil || result.ShardsCheckpointed != minShards || result.ShardsTotal != minShards {
+			if err != nil || result.ShardsCheckpointed != minShards ||
+				result.ShardsTotal != minShards {
 				t.Fatalf("checkpoint result=%+v error=%v", result, err)
 			}
 			for shard, database := range engine.shards {
@@ -88,7 +91,11 @@ func TestOnlineFreelistCheckpointPersistsCurrentAndLaterWrites(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = reopened.Close() })
 			if err := reopened.View(t.Context(), func(transaction vault.EngineTxn) error {
-				if got := transaction.Bucket(testBucket).Get(vault.Key("after")); !bytes.Equal(got, laterValue) {
+				if got := transaction.Bucket(testBucket).
+					Get(vault.Key("after")); !bytes.Equal(
+					got,
+					laterValue,
+				) {
 					t.Fatalf("later value = %q, want %q", got, laterValue)
 				}
 
@@ -245,7 +252,12 @@ func TestOnlineFreelistCheckpointAttemptsEveryShardAndReportsFailures(t *testing
 	}
 	for index, database := range databases {
 		if database.NoFreelistSync || !database.NoSync {
-			t.Fatalf("shard %d flags NoFreelistSync=%t NoSync=%t", index, database.NoFreelistSync, database.NoSync)
+			t.Fatalf(
+				"shard %d flags NoFreelistSync=%t NoSync=%t",
+				index,
+				database.NoFreelistSync,
+				database.NoSync,
+			)
 		}
 	}
 }
@@ -254,7 +266,11 @@ func openCheckpointTestShards(t *testing.T, count int) []*bolt.DB {
 	t.Helper()
 	databases := make([]*bolt.DB, 0, count)
 	for index := range count {
-		database, err := bolt.Open(filepath.Join(t.TempDir(), fmt.Sprintf("shard-%d.vlt", index)), 0o600, openTimeoutOptions())
+		database, err := bolt.Open(
+			filepath.Join(t.TempDir(), fmt.Sprintf("shard-%d.vlt", index)),
+			0o600,
+			openTimeoutOptions(),
+		)
 		if err != nil {
 			t.Fatalf("open shard %d: %v", index, err)
 		}

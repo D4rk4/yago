@@ -57,7 +57,9 @@ func TestFetchedPageOutcomeTallySeparatesMutationAndNoMutation(t *testing.T) {
 	var acceptedPage Page
 	if err := frontier.database.View(func(transaction *bolt.Tx) error {
 		var err error
-		acceptedPage, err = loadPage(transaction.Bucket([]byte(pagesBucketName)).Get([]byte(accepted.ID)))
+		acceptedPage, err = loadPage(
+			transaction.Bucket([]byte(pagesBucketName)).Get([]byte(accepted.ID)),
+		)
 		return err
 	}); err != nil {
 		t.Fatalf("read accepted page: %v", err)
@@ -76,7 +78,12 @@ func TestSettleRejectsUnknownNotIndexableReasonWithoutChangingPage(t *testing.T)
 	if err != nil {
 		t.Fatalf("enqueue: %v", err)
 	}
-	if _, found, err := frontier.Claim(ctx, page.RunID, time.Now().Add(2*time.Second)); err != nil || !found {
+	if _, found, err := frontier.Claim(
+		ctx,
+		page.RunID,
+		time.Now().Add(2*time.Second),
+	); err != nil ||
+		!found {
 		t.Fatalf("claim = %v, err %v", found, err)
 	}
 	if err := frontier.SettleWithOutcome(ctx, page.ID, StateFetched, time.Time{}, PageOutcome{
@@ -111,13 +118,29 @@ func settleOutcomePage(
 	if err != nil {
 		t.Fatalf("enqueue %s: %v", path, err)
 	}
-	if _, found, err := frontier.Claim(ctx, page.RunID, time.Now().Add(2*time.Second)); err != nil || !found {
+	if _, found, err := frontier.Claim(
+		ctx,
+		page.RunID,
+		time.Now().Add(2*time.Second),
+	); err != nil ||
+		!found {
 		t.Fatalf("claim %s = %v, err %v", path, found, err)
 	}
-	if err := frontier.StorePendingIngest(ctx, page.ID, "lease", []byte(`{"batch":true}`)); err != nil {
+	if err := frontier.StorePendingIngest(
+		ctx,
+		page.ID,
+		"lease",
+		[]byte(`{"batch":true}`),
+	); err != nil {
 		t.Fatalf("store pending ingest %s: %v", path, err)
 	}
-	if err := frontier.SettleWithOutcome(ctx, page.ID, StateFetched, time.Time{}, outcome); err != nil {
+	if err := frontier.SettleWithOutcome(
+		ctx,
+		page.ID,
+		StateFetched,
+		time.Time{},
+		outcome,
+	); err != nil {
 		t.Fatalf("settle %s: %v", path, err)
 	}
 	if accepted {

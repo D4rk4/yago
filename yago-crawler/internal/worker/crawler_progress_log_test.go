@@ -22,7 +22,13 @@ func TestCrawlerProgressLogSeparatesRatesAndBacklogs(t *testing.T) {
 
 	activity := newCrawlerActivity(time.Now())
 	activity.recordHostAdmission(crawlerPageRequest, "crawl.example", 25*time.Millisecond, true)
-	activity.recordHTTPRequestCompleted(crawlerPageRequest, "crawl.example", 75*time.Millisecond, 200, false)
+	activity.recordHTTPRequestCompleted(
+		crawlerPageRequest,
+		"crawl.example",
+		75*time.Millisecond,
+		200,
+		false,
+	)
 	worker := &Worker{activity: activity}
 	worker.logCrawlerProgress(
 		context.Background(),
@@ -39,12 +45,18 @@ func TestCrawlerProgressLogSeparatesRatesAndBacklogs(t *testing.T) {
 		t.Fatalf("decode progress log: %v", err)
 	}
 	if record["msg"] != messageCrawlerProgress || record["pagesFetchedPerMinute"] != float64(40) ||
-		record["pagesIndexedPerMinute"] != float64(20) || record["frontierQueued"] != float64(200) ||
+		record["pagesIndexedPerMinute"] != float64(
+			20,
+		) || record["frontierQueued"] != float64(200) ||
 		record["pendingIngest"] != float64(9) || record["pendingIngestDelta"] != float64(6) {
 		t.Fatalf("progress log fields = %#v", record)
 	}
-	if strings.Contains(output.String(), "\"url\"") || !strings.Contains(output.String(), "crawl.example") {
-		t.Fatalf("progress log should include bounded host activity without URL fields: %s", output.String())
+	if strings.Contains(output.String(), "\"url\"") ||
+		!strings.Contains(output.String(), "crawl.example") {
+		t.Fatalf(
+			"progress log should include bounded host activity without URL fields: %s",
+			output.String(),
+		)
 	}
 }
 
@@ -77,7 +89,8 @@ func TestSlowPageStageTimingUsesPageIdentityWithoutURLFields(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &record); err != nil {
 			t.Fatalf("decode stage log: %v", err)
 		}
-		if record["pageId"] != "page-id" || record["host"] != "crawl.example" || record["stage"] != "http_fetch" {
+		if record["pageId"] != "page-id" || record["host"] != "crawl.example" ||
+			record["stage"] != "http_fetch" {
 			t.Fatalf("stage log identity = %#v", record)
 		}
 		if _, found := record["url"]; found {

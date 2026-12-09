@@ -75,15 +75,22 @@ func tallyFromProto(tally *crawlrpc.CrawlRunTally) yagocrawlcontract.CrawlRunTal
 		NotIndexable:       tally.GetNotIndexable(),
 		NodeRejected:       tally.GetNodeRejected(),
 		PendingIngest:      tally.GetPendingIngest(),
-		OutcomeCounts:      make([]yagocrawlcontract.CrawlOutcomeCount, 0, len(tally.GetOutcomeCounts())),
+		OutcomeCounts: make(
+			[]yagocrawlcontract.CrawlOutcomeCount,
+			0,
+			len(tally.GetOutcomeCounts()),
+		),
 	}
 	for _, count := range tally.GetOutcomeCounts() {
 		if count == nil {
 			continue
 		}
-		converted.OutcomeCounts = append(converted.OutcomeCounts, yagocrawlcontract.CrawlOutcomeCount{
-			Class: count.GetClass(), Reason: count.GetReason(), Pages: count.GetPages(),
-		})
+		converted.OutcomeCounts = append(
+			converted.OutcomeCounts,
+			yagocrawlcontract.CrawlOutcomeCount{
+				Class: count.GetClass(), Reason: count.GetReason(), Pages: count.GetPages(),
+			},
+		)
 	}
 	return converted
 }

@@ -111,7 +111,12 @@ func TestAnonymousSearchAllowsReadAndRejectsRawContent(t *testing.T) {
 	)
 	endpoint.ServeHTTP(read, readRequest)
 	if read.Code != http.StatusOK || search.calls != 1 || authorizer.calls != 0 {
-		t.Fatalf("anonymous read status=%d searches=%d authorizations=%d", read.Code, search.calls, authorizer.calls)
+		t.Fatalf(
+			"anonymous read status=%d searches=%d authorizations=%d",
+			read.Code,
+			search.calls,
+			authorizer.calls,
+		)
 	}
 
 	raw := httptest.NewRecorder()
@@ -123,7 +128,12 @@ func TestAnonymousSearchAllowsReadAndRejectsRawContent(t *testing.T) {
 	)
 	endpoint.ServeHTTP(raw, rawRequest)
 	if raw.Code != http.StatusUnauthorized || search.calls != 1 || authorizer.calls != 0 {
-		t.Fatalf("anonymous raw status=%d searches=%d authorizations=%d", raw.Code, search.calls, authorizer.calls)
+		t.Fatalf(
+			"anonymous raw status=%d searches=%d authorizations=%d",
+			raw.Code,
+			search.calls,
+			authorizer.calls,
+		)
 	}
 }
 

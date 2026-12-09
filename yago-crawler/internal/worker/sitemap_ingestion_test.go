@@ -22,12 +22,15 @@ func TestEnqueueSitemapRespectsMaximumDepth(t *testing.T) {
 		{name: "higher_depth_limit_admits_child", maximumDepth: 2, childDepth: 2, wantQueued: 1},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			workFrontier, err := frontier.Open(filepath.Join(t.TempDir(), "frontier.db"), frontier.Config{
-				MaximumPendingPages: 10,
-				LeaseDuration:       time.Minute,
-				HostDelay:           time.Second,
-				MaximumHostActive:   1,
-			})
+			workFrontier, err := frontier.Open(
+				filepath.Join(t.TempDir(), "frontier.db"),
+				frontier.Config{
+					MaximumPendingPages: 10,
+					LeaseDuration:       time.Minute,
+					HostDelay:           time.Second,
+					MaximumHostActive:   1,
+				},
+			)
 			if err != nil {
 				t.Fatalf("open frontier: %v", err)
 			}

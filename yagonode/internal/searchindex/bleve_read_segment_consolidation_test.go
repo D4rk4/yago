@@ -527,7 +527,8 @@ func TestBleveDiskReopenConsolidatesReadSegments(t *testing.T) {
 		t.Fatalf("warm read cache: %v", err)
 	}
 	after, err := (scorchBleveReadSegmentShard{index: reopened.shards[0]}).state()
-	if err != nil || after.documents != uint64(len(documents)) || after.segments != 1 || mergeCalls == 0 {
+	if err != nil || after.documents != uint64(len(documents)) || after.segments != 1 ||
+		mergeCalls == 0 {
 		t.Fatalf("warmed state=%#v merge calls=%d error=%v", after, mergeCalls, err)
 	}
 	if err := reopened.Close(); err != nil {
@@ -575,7 +576,7 @@ func TestBleveDiskReopenRefusesConsolidationWithoutHeadroom(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reopened, err := NewBleveDiskIndex(t.Context(), root, directory, nil)
+	reopened, err = NewBleveDiskIndex(t.Context(), root, directory, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
