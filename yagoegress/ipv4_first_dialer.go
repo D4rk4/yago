@@ -21,6 +21,10 @@ type HostResolver func(ctx context.Context, host string) ([]netip.Addr, error)
 // address, an unparseable address, or a resolver error passes straight through to
 // the wrapped dial. resolve is injectable for tests; nil uses the system resolver.
 func PreferIPv4(resolve HostResolver, dial DialContext) DialContext {
+	return preferIPv4(resolve, dial, false)
+}
+
+func preferIPv4(resolve HostResolver, dial DialContext, bounded bool) DialContext {
 	if resolve == nil {
 		resolve = systemHostResolver
 	}
@@ -38,21 +42,38 @@ func PreferIPv4(resolve HostResolver, dial DialContext) DialContext {
 			return dial(ctx, network, address)
 		}
 
-		return dialInIPv4FirstOrder(ctx, network, port, addresses, dial)
+		return dialInIPv4FirstOrder(ctx, network, port, addresses, ipv4AttemptPolicy{dial, bounded})
 	}
+}
+
+type ipv4AttemptPolicy struct {
+	dial    DialContext
+	bounded bool
 }
 
 func dialInIPv4FirstOrder(
 	ctx context.Context,
 	network, port string,
 	addresses []netip.Addr,
-	dial DialContext,
+	policy ipv4AttemptPolicy,
 ) (net.Conn, error) {
 	var firstErr error
-	for _, addr := range ipv4First(addresses) {
-		conn, err := dial(ctx, network, net.JoinHostPort(addr.Unmap().String(), port))
+	for index, addr := range ipv4First(addresses) {
+		address := net.JoinHostPort(addr.Unmap().String(), port)
+		var conn net.Conn
+		var err error
+		if policy.bounded {
+			conn, err = dialIPv4FirstAddress(
+				ctx, network, address, len(addresses)-index, policy.dial,
+			)
+		} else {
+			conn, err = policy.dial(ctx, network, address)
+		}
 		if err == nil {
 			return conn, nil
+		}
+		if policy.bounded && ctx.Err() != nil {
+			return nil, &net.OpError{Op: "dial", Net: network, Err: ctx.Err()}
 		}
 		if firstErr == nil {
 			firstErr = err

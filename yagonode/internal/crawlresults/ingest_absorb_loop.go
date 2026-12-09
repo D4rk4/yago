@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,9 +51,12 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 		return
 	}
 	defer release()
+	c.absorbAuthorized(ctx, delivery)
+}
+
+func (c *IngestConsumer) absorbAuthorized(ctx context.Context, delivery IngestDelivery) {
 	if delivery.Batch.Removed {
 		c.absorbRemoval(ctx, delivery)
-
 		return
 	}
 	finishAdmission := c.measureIngestStage(IngestStageDeliveryAdmission)
@@ -82,6 +87,9 @@ func (c *IngestConsumer) absorb(ctx context.Context, delivery IngestDelivery) {
 		return
 	}
 	defer c.releaseIngestDocumentLineages(reservation)
+	if c.absorbComparedDocument(ctx, delivery, reservation) {
+		return
+	}
 	if deferred := c.storeReservedDocument(
 		ctx,
 		delivery,
@@ -435,20 +443,28 @@ func rejectIngestDelivery(
 // best-effort: a failure is logged, never propagated, so it cannot fail an ingest
 // that already stored its document, metadata, and postings. Only real page fetches
 // (a document with a source URL and a fetch time) are recorded.
-func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDelivery) {
+func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDelivery) bool {
+	if handled, recorded := c.recordObservedFetches(
+		ctx,
+		[]IngestDelivery{delivery},
+		false,
+	); handled {
+		return recorded
+	}
 	batch := delivery.Batch
 	if delivery.ImportOnly || batch.SourceURL == "" ||
 		!hasDocument(batch.Document) ||
 		batch.Document.FetchedAt.IsZero() {
-		return
+		return true
 	}
+	url := recrawlScheduleURL(batch)
 	var err error
 	if recorder, ok := c.recorder.(profileFetchRecorder); ok &&
 		delivery.CrawlProfile != nil &&
 		delivery.CrawlProfile.Handle == batch.ProfileHandle {
 		err = recorder.RecordProfileFetch(
 			ctx,
-			batch.SourceURL,
+			url,
 			*delivery.CrawlProfile,
 			batch.Document.FetchedAt,
 			batch.SourceModifiedAt,
@@ -456,7 +472,7 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 	} else if recorder, ok := c.recorder.(sourceModifiedFetchRecorder); ok {
 		err = recorder.RecordFetchWithSourceModified(
 			ctx,
-			batch.SourceURL,
+			url,
 			batch.ProfileHandle,
 			batch.Document.FetchedAt,
 			batch.SourceModifiedAt,
@@ -464,7 +480,7 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 	} else {
 		err = c.recorder.RecordFetch(
 			ctx,
-			batch.SourceURL,
+			url,
 			batch.ProfileHandle,
 			batch.Document.FetchedAt,
 		)
@@ -475,7 +491,9 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 		}
 		slog.WarnContext(ctx, msgRecrawlRecordFailed,
 			slog.String("sourceUrl", batch.SourceURL), slog.Any("error", err))
+		c.clearFailedScheduleValidators(ctx, []IngestDelivery{delivery})
 	}
+	return err == nil
 }
 
 // batchRejectionReason returns why a batch is malformed, or "" when it is well
@@ -529,7 +547,7 @@ func documentFromIngestWithSafety(
 		CanonicalURL:                doc.CanonicalURL,
 		NormalizedURL:               doc.NormalizedURL,
 		Title:                       doc.Title,
-		Headings:                    doc.Headings,
+		Headings:                    slices.Clone(doc.Headings),
 		ExtractedText:               doc.ExtractedText,
 		ContentQuality:              contentQualityFromText(doc.ExtractedText),
 		ContentSafety:               contentSafetyFromIngest(doc, classifier),
@@ -546,12 +564,12 @@ func documentFromIngestWithSafety(
 		DateConfidence:              doc.DateConfidence,
 		DateSource:                  doc.DateSource,
 		ContentHash:                 doc.ContentHash,
-		Outlinks:                    doc.Outlinks,
+		Outlinks:                    slices.Clone(doc.Outlinks),
 		Inlinks:                     anchorTextFromIngest(doc.Inlinks),
 		OutboundAnchors:             outboundAnchorsFromIngest(doc.OutboundAnchors),
 		OutboundAnchorEvidenceKnown: doc.OutboundAnchorEvidenceKnown,
 		Images:                      imageMetadataFromIngest(doc.Images),
-		Metadata:                    doc.Metadata,
+		Metadata:                    maps.Clone(doc.Metadata),
 	}
 }
 

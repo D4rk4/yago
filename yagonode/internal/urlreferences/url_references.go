@@ -53,11 +53,11 @@ func (r *urlReferences) PostingPurged(tx *vault.Txn, word, url yagomodel.Hash) e
 		return fmt.Errorf("drop word by url: %w", err)
 	}
 
-	remaining, err := r.WordsReferencing(tx, url)
+	remaining, err := r.hasWordsReferencing(tx, url)
 	if err != nil {
 		return err
 	}
-	if len(remaining) > 0 {
+	if remaining {
 		if !r.referenced.Contains(tx, vault.Key(url)) {
 			if err := r.referenced.Put(tx, vault.Key(url), struct{}{}); err != nil {
 				return fmt.Errorf("restore referenced url: %w", err)

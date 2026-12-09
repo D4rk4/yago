@@ -90,7 +90,7 @@ func TestCrawlOrderGrowthAdmissionPreservesDuplicatesAndRecoveryWrites(t *testin
 		t.Fatalf("marshal recovered order: %v", err)
 	}
 	if err := queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
-		_, err := queue.enqueueTx(tx, data, yagocrawlcontract.CrawlOrderPriorityNormal)
+		_, err := queue.enqueueTx(tx, data, yagocrawlcontract.CrawlOrderPriorityNormal, false)
 
 		return err
 	}); err != nil {

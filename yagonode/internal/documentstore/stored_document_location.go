@@ -39,58 +39,74 @@ func (d documentVault) readStoredDocument(
 	tx *vault.Txn,
 	normalizedURL string,
 ) (Document, storedDocumentLocation, bool, error) {
+	return readDocumentAtLocation(
+		d, tx, normalizedURL, d.legacyDocuments, d.orderedDocuments,
+	)
+}
+
+type storedDocumentIdentity interface {
+	storedNormalizedURL() string
+}
+
+type storedDocumentReader[Record any] interface {
+	Get(*vault.Txn, vault.Key) (Record, bool, error)
+}
+
+func (document Document) storedNormalizedURL() string {
+	return document.NormalizedURL
+}
+
+func readDocumentAtLocation[Record storedDocumentIdentity](
+	d documentVault,
+	tx *vault.Txn,
+	normalizedURL string,
+	legacyDocuments storedDocumentReader[Record],
+	orderedDocuments storedDocumentReader[Record],
+) (Record, storedDocumentLocation, bool, error) {
+	var zero Record
 	location, found, err := d.locateStoredDocument(tx, normalizedURL)
 	if err != nil || !found {
-		return Document{}, storedDocumentLocation{}, found, err
+		return zero, storedDocumentLocation{}, found, err
 	}
 	if location.admission == 0 {
-		document, present, err := decodedStoredDocument(d.legacyDocuments.Get(
+		document, present, err := decodedStoredDocument(legacyDocuments.Get(
 			tx,
 			vault.Key(normalizedURL),
 		))
 		if err != nil {
-			return Document{}, location, false, fmt.Errorf(
-				"read legacy stored document: %w",
-				err,
-			)
+			return zero, location, false, fmt.Errorf("read legacy stored document: %w", err)
 		}
-		if present && document.NormalizedURL != normalizedURL {
-			return Document{}, location, false, nil
+		if present && document.storedNormalizedURL() != normalizedURL {
+			return zero, location, false, nil
 		}
 
 		return document, location, present, nil
 	}
 	key, err := orderedDocumentKey(location.admission, normalizedURL)
 	if err != nil {
-		return Document{}, storedDocumentLocation{}, false, fmt.Errorf(
-			"resolve ordered document key: %w",
-			err,
+		return zero, storedDocumentLocation{}, false, fmt.Errorf(
+			"resolve ordered document key: %w", err,
 		)
 	}
-	document, present, err := decodedStoredDocument(d.orderedDocuments.Get(tx, key))
+	document, present, err := decodedStoredDocument(orderedDocuments.Get(tx, key))
 	if err != nil {
-		return Document{}, location, false, fmt.Errorf(
-			"read ordered stored document: %w",
-			err,
-		)
+		return zero, location, false, fmt.Errorf("read ordered stored document: %w", err)
 	}
-	if !present {
-		return Document{}, location, false, nil
-	}
-	if document.NormalizedURL != normalizedURL {
-		return Document{}, location, false, nil
+	if !present || document.storedNormalizedURL() != normalizedURL {
+		return zero, location, false, nil
 	}
 
 	return document, location, true, nil
 }
 
-func decodedStoredDocument(
-	document Document,
+func decodedStoredDocument[Record any](
+	document Record,
 	present bool,
 	err error,
-) (Document, bool, error) {
+) (Record, bool, error) {
 	if errors.Is(err, vault.ErrCorruptValue) {
-		return Document{}, false, nil
+		var zero Record
+		return zero, false, nil
 	}
 
 	return document, present, err
@@ -110,7 +126,7 @@ func (d documentVault) putStoredDocument(
 			return fmt.Errorf("store legacy document: %w", err)
 		}
 
-		return nil
+		return d.storeCurrentInlinkSummary(tx, location, document)
 	}
 	key, err := orderedDocumentKey(location.admission, document.NormalizedURL)
 	if err != nil {
@@ -120,5 +136,5 @@ func (d documentVault) putStoredDocument(
 		return fmt.Errorf("store ordered document: %w", err)
 	}
 
-	return nil
+	return d.storeCurrentInlinkSummary(tx, location, document)
 }

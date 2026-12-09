@@ -142,23 +142,6 @@ func newReadOnlyShard(t *testing.T) *bolt.DB {
 	return roDB
 }
 
-// flipContext reports no error on its first Err call and cancellation after, so
-// a split builds its new shard (the copy checks the context once) yet fails its
-// cleanup (the delete checks it once) — reaching splitLocked's cleanup branch.
-type flipContext struct {
-	context.Context
-	calls int
-}
-
-func (c *flipContext) Err() error {
-	c.calls++
-	if c.calls <= 1 {
-		return nil
-	}
-
-	return context.Canceled
-}
-
 func TestGrowShardsUsedBytesError(t *testing.T) {
 	e, err := openEngine(filepath.Join(t.TempDir(), "vault"), 1<<20)
 	if err != nil {
@@ -240,7 +223,18 @@ func TestSplitLockedManifestWriteError(t *testing.T) {
 func TestSplitLockedCleanupError(t *testing.T) {
 	e := openTestEngine(t)
 	writeRecords(t, e, 100)
-	grew, err := e.SplitStep(&flipContext{Context: context.Background()})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	write := writeSplitManifest
+	writeSplitManifest = func(directory string, manifest layoutManifest) error {
+		err := write(directory, manifest)
+		if err == nil {
+			cancel()
+		}
+		return err
+	}
+	t.Cleanup(func() { writeSplitManifest = write })
+	grew, err := e.SplitStep(ctx)
 	if !grew {
 		t.Fatal("a cleanup-only failure still grew the pool")
 	}
@@ -303,11 +297,11 @@ func TestBuildSplitShardReopenError(t *testing.T) {
 	src := newSourceShard(t)
 	real := openBolt
 	swapOpenBolt(t, func(p string, m os.FileMode, o *bolt.Options) (*bolt.DB, error) {
-		if strings.HasSuffix(p, splittingSuffix) {
-			return real(p, m, o)
+		if strings.HasSuffix(p, splittingSuffix) && o.InitialMmapSize > 0 {
+			return nil, errCov
 		}
 
-		return nil, errCov
+		return real(p, m, o)
 	})
 	e := &engine{dir: dir}
 	_, err := e.buildSplitShard(context.Background(), src, 3, 8)
@@ -328,7 +322,7 @@ func TestCopyMovedRecordsStartBucketError(t *testing.T) {
 }
 
 func TestSplitCopierPutEmptyKey(t *testing.T) {
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -342,7 +336,7 @@ func TestSplitCopierPutEmptyKey(t *testing.T) {
 func TestSplitCopierPutCommitError(t *testing.T) {
 	smallSplitTx(t)
 	swapCommitTx(t, func(*bolt.Tx) error { return errCov })
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -363,7 +357,7 @@ func TestSplitCopierPutBeginError(t *testing.T) {
 
 		return nil
 	})
-	copier, err := newSplitCopier(dst)
+	copier, err := newShardRecordCopier(dst, bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -375,7 +369,7 @@ func TestSplitCopierPutBeginError(t *testing.T) {
 
 func TestSplitCopierCommitError(t *testing.T) {
 	swapCommitTx(t, func(*bolt.Tx) error { return errCov })
-	copier, err := newSplitCopier(newSourceShard(t))
+	copier, err := newShardRecordCopier(newSourceShard(t), bolt.DefaultFillPercent)
 	if err != nil {
 		t.Fatalf("new copier: %v", err)
 	}
@@ -384,24 +378,30 @@ func TestSplitCopierCommitError(t *testing.T) {
 }
 
 func TestDeleteMovedRecordsBucketNamesError(t *testing.T) {
-	err := deleteMovedRecords(context.Background(), newClosedShard(t), 3, 8)
+	err := (&engine{}).deleteMovedRecords(context.Background(), newClosedShard(t), 0, 3, 8)
 	assertErr(t, err, "bucket names on closed src")
 }
 
 func TestDeleteMovedRecordsContextCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := deleteMovedRecords(ctx, newSourceShard(t), 3, 8)
+	err := (&engine{}).deleteMovedRecords(ctx, newSourceShard(t), 0, 3, 8)
 	assertErr(t, err, "cancelled cleanup")
 }
 
 func TestDeleteMovedRecordsBucketDeleteError(t *testing.T) {
-	err := deleteMovedRecords(context.Background(), newReadOnlyShard(t), 3, 8)
+	err := (&engine{}).deleteMovedRecords(context.Background(), newReadOnlyShard(t), 0, 3, 8)
 	assertErr(t, err, "delete on read-only src")
 }
 
 func TestDeleteMovedBatchAbsentBucket(t *testing.T) {
-	resume, err := deleteMovedBatch(newSourceShard(t), []byte("absent"), 3, 8, nil)
+	resume, err := (&engine{}).deleteMovedBatch(
+		newSourceShard(t),
+		0,
+		[]byte("absent"),
+		splitRoute{level: 3, destination: 8},
+		nil,
+	)
 	if err != nil {
 		t.Fatalf("absent bucket: %v", err)
 	}

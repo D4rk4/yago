@@ -213,7 +213,7 @@ func TestBuildCrawlRuntimeAppliesQualityGate(t *testing.T) {
 		t.Fatalf("memvault: %v", err)
 	}
 	t.Cleanup(func() { _ = v.Close() })
-	storage, err := openNodeStorage(v, "")
+	storage, err := openNodeStorage(t.Context(), v, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

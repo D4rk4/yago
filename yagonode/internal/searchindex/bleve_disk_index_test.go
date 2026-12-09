@@ -148,26 +148,10 @@ func TestBleveDiskIndexCreatesReopensAndSearches(t *testing.T) {
 		t.Fatalf("result = %#v", result)
 	}
 
-	path := indexPath
 	if err := index.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
-	reopenedStored := &fakeStoredDocuments{err: errors.New("should not scan")}
-	reopened, err := NewBleveDiskIndex(t.Context(), path, directory, reopenedStored)
-	if err != nil {
-		t.Fatalf("reopen disk index: %v", err)
-	}
-	t.Cleanup(func() { _ = reopened.Close() })
-	if reopenedStored.scans != 0 {
-		t.Fatalf("reopen scanned documents: %d", reopenedStored.scans)
-	}
-	reopenedStats, err := reopened.Stats(t.Context())
-	if err != nil {
-		t.Fatalf("reopened Stats: %v", err)
-	}
-	if reopenedStats.Documents != 1 || reopenedStats.UpdatedAt.IsZero() {
-		t.Fatalf("reopened stats = %#v", reopenedStats)
-	}
+	requireExistingBleveGenerationReopens(t, indexPath, directory)
 }
 
 func TestBleveDiskIndexAllowsIngestDuringResultHydration(t *testing.T) {

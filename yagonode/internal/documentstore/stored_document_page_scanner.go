@@ -74,12 +74,13 @@ func (d documentVault) scanStoredDocumentPages(
 		if boundary.lastKey == nil {
 			continue
 		}
-		if err := d.scanStoredDocumentPartition(
+		keep, err := d.scanStoredDocumentPartition(
 			ctx,
 			boundary,
 			pageSize,
 			visit,
-		); err != nil {
+		)
+		if err != nil || !keep {
 			return err
 		}
 	}
@@ -126,12 +127,12 @@ func (d documentVault) scanStoredDocumentPartition(
 	boundary storedDocumentPartitionBoundary,
 	pageSize int,
 	visit func(Document) (bool, error),
-) error {
+) (bool, error) {
 	var after vault.Key
 	for {
 		page, err := d.readStoredDocumentRawPage(ctx, boundary, after, pageSize)
 		if err != nil {
-			return err
+			return false, err
 		}
 		authoritative, err := d.authoritativeStoredDocumentRawPage(
 			ctx,
@@ -139,11 +140,11 @@ func (d documentVault) scanStoredDocumentPartition(
 			page.entries,
 		)
 		if err != nil {
-			return err
+			return false, err
 		}
 		entries, err := decodeStoredDocumentRawPage(ctx, authoritative)
 		if err != nil {
-			return err
+			return false, err
 		}
 		documents, err := visibleStoredDocumentPage(
 			ctx,
@@ -151,14 +152,14 @@ func (d documentVault) scanStoredDocumentPartition(
 			entries,
 		)
 		if err != nil {
-			return err
+			return false, err
 		}
 		keep, err := visitStoredDocumentPage(ctx, documents, visit)
 		if err != nil || !keep {
-			return err
+			return keep, err
 		}
 		if page.complete {
-			return nil
+			return true, nil
 		}
 		after = page.cursor
 	}

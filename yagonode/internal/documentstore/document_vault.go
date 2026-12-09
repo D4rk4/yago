@@ -20,6 +20,7 @@ type documentVault struct {
 	outboundTargets        *vault.Keyspace[[]string]
 	outboundPublications   *vault.Keyspace[outboundAnchorPublication]
 	inboundAnchorRefreshes *vault.Keyspace[inboundAnchorRefresh]
+	inlinkSummaries        *vault.Keyspace[storedInlinkSummary]
 	scanAdmission          chan struct{}
 	writeBoundary          *storedDocumentWriteBoundary
 	admissionKeys          *storedDocumentAdmissionKeys

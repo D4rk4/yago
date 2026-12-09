@@ -36,8 +36,12 @@ func (b *shardBucket) ReadPageAfter(after vault.Key, limit int) (vault.BucketPag
 }
 
 func (b *shardBucket) openCursorsAfter(after vault.Key) (scanHeap, error) {
-	cursors := make(scanHeap, 0, len(b.txn.engine.shards))
-	for index := range b.txn.engine.shards {
+	count, err := b.txn.pinShardSet()
+	if err != nil {
+		return nil, err
+	}
+	cursors := make(scanHeap, 0, count)
+	for index := range count {
 		tx, err := b.txn.shard(index)
 		if err != nil {
 			return nil, err

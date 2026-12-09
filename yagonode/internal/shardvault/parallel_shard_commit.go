@@ -6,9 +6,21 @@ import (
 	bolt "go.etcd.io/bbolt"
 )
 
-func commitShardTransactions(transactions []*bolt.Tx) error {
-	written := make([]*bolt.Tx, 0, len(transactions))
-	for _, tx := range transactions {
+type shardCommitResult struct {
+	written   bool
+	highWater int64
+	reserve   int64
+	err       error
+}
+
+func startingShardCommit(tx *bolt.Tx) shardCommitResult {
+	return shardCommitResult{written: true, highWater: tx.Size(), reserve: int64(tx.DB().MaxSize)}
+}
+
+func commitShardTransactions(transactions []*bolt.Tx) []shardCommitResult {
+	results := make([]shardCommitResult, len(transactions))
+	var written []int
+	for index, tx := range transactions {
 		if tx == nil {
 			continue
 		}
@@ -17,26 +29,22 @@ func commitShardTransactions(transactions []*bolt.Tx) error {
 
 			continue
 		}
-		written = append(written, tx)
+		results[index] = startingShardCommit(tx)
+		written = append(written, index)
 	}
 	if len(written) == 1 {
-		return commitShardTransaction(written[0])
+		index := written[0]
+		results[index].err = commitShardTransaction(transactions[index])
+		return results
 	}
-	failures := make([]error, len(written))
 	var commits sync.WaitGroup
-	for index, tx := range written {
+	for _, index := range written {
 		commits.Go(func() {
-			failures[index] = commitShardTransaction(tx)
+			results[index].err = commitShardTransaction(transactions[index])
 		})
 	}
 	commits.Wait()
-	for _, failure := range failures {
-		if failure != nil {
-			return failure
-		}
-	}
-
-	return nil
+	return results
 }
 
 func commitShardTransaction(tx *bolt.Tx) error {

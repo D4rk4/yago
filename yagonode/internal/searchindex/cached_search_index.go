@@ -22,6 +22,7 @@ type CachedSearchIndex struct {
 
 	mu         sync.Mutex
 	entries    map[string]*cachedSearchEntry
+	flights    map[searchFlightKey]*searchFlight
 	order      *list.List
 	generation uint64
 	retained   int
@@ -47,6 +48,7 @@ func NewCachedSearchIndex(inner SearchIndex, capacity int) *CachedSearchIndex {
 		inner:    inner,
 		capacity: capacity,
 		entries:  make(map[string]*cachedSearchEntry, capacity),
+		flights:  make(map[searchFlightKey]*searchFlight),
 		order:    list.New(),
 		limit:    defaultQueryCacheMaximumBytes,
 	}
@@ -62,19 +64,19 @@ func (c *CachedSearchIndex) WarmReadCache(ctx context.Context) error {
 }
 
 func (c *CachedSearchIndex) Index(ctx context.Context, doc documentstore.Document) error {
+	defer c.invalidateAfterChange(c.innerChangeVersion())
 	if err := c.inner.Index(ctx, doc); err != nil {
 		return fmt.Errorf("cached index: %w", err)
 	}
-	c.invalidate()
 
 	return nil
 }
 
 func (c *CachedSearchIndex) Delete(ctx context.Context, docID string) error {
+	defer c.invalidateAfterChange(c.innerChangeVersion())
 	if err := c.inner.Delete(ctx, docID); err != nil {
 		return fmt.Errorf("cached delete: %w", err)
 	}
-	c.invalidate()
 
 	return nil
 }
@@ -94,13 +96,30 @@ func (c *CachedSearchIndex) Search(
 
 		return cloneResultSet(results), nil
 	}
+	flightKey := searchFlightKey{request: key, generation: generation}
+	flight, leader := c.joinSearchFlightLocked(flightKey)
 	c.mu.Unlock()
+	if leader {
+		return c.leadSearchFlight(ctx, req, flightKey, flight)
+	}
+	shared, answered, err := followSearchFlight(ctx, flight)
+	if err != nil || answered {
+		return shared, err
+	}
 
+	return c.searchAndStore(ctx, req, flightKey)
+}
+
+func (c *CachedSearchIndex) searchAndStore(
+	ctx context.Context,
+	req SearchRequest,
+	key searchFlightKey,
+) (SearchResultSet, error) {
 	results, err := c.inner.Search(ctx, req)
 	if err != nil {
 		return SearchResultSet{}, fmt.Errorf("cached search: %w", err)
 	}
-	c.store(key, generation, results)
+	c.store(key.request, key.generation, results)
 
 	return results, nil
 }

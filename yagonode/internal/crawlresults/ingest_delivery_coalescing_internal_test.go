@@ -72,6 +72,66 @@ func TestCoalesceIngestDeliveriesReplacesOlderWinner(t *testing.T) {
 	}
 }
 
+func TestCoalescedEvidenceChecksEveryOriginalMember(t *testing.T) {
+	older := historyBatch("older", time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC))
+	older.Document.Metadata = map[string]string{"field": "original"}
+	newer := historyBatch("newer", older.ObservedAt.Add(time.Second))
+	newer.SourceURL = older.SourceURL
+	newer.Document.Metadata = map[string]string{"field": "original"}
+	deliveries := []IngestDelivery{{Batch: older}, {Batch: newer}}
+	consumer := NewIngestConsumer(nil, nil, observationURLReceiver{}, observationPostingReceiver{})
+	prepared := consumer.prepareIngestEvidence(t.Context(), deliveries)
+	group := coalesceIngestDeliveries(prepared)
+	if len(group) != 1 || group[0].Batch.ObservationID != newer.ObservationID {
+		t.Fatalf("coalesced group = %#v, want the newer observation", group)
+	}
+	older.Document.Metadata["field"] = "changed"
+	newer.Document.Metadata["field"] = "changed"
+	for _, original := range []yagocrawlcontract.IngestBatch{
+		historyBatch("older", older.ObservedAt), historyBatch("newer", newer.ObservedAt),
+	} {
+		original.SourceURL = older.SourceURL
+		original.Document.Metadata = map[string]string{"field": "original"}
+		candidate, err := prepareObservationCandidates(
+			[]yagocrawlcontract.IngestBatch{original},
+			nil,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		verifyCoalescedMember(t, group[0].coalescedEvidence, candidate[0], original)
+	}
+}
+
+func verifyCoalescedMember(
+	t *testing.T,
+	members []observationCandidate,
+	candidate observationCandidate,
+	original yagocrawlcontract.IngestBatch,
+) {
+	t.Helper()
+	for _, member := range members {
+		if member.sourceURL != candidate.sourceURL ||
+			compareObservations(member.record, candidate.record) != 0 {
+			continue
+		}
+		if err := compareObservationEvidence(member.record, candidate.record); err != nil {
+			t.Fatalf("original member %q changed: %v", original.ObservationID, err)
+		}
+		changed := original
+		changed.Document.Title = "different"
+		conflict, err := prepareObservationCandidates([]yagocrawlcontract.IngestBatch{changed}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := compareObservationEvidence(conflict[0].record, member.record); err == nil {
+			t.Fatalf("changed member %q matched original evidence", original.ObservationID)
+		}
+		return
+	}
+	t.Fatalf("original member %q is unavailable for a later check", original.ObservationID)
+}
+
 func TestCoalesceIngestDeliveriesOrdersRemovalAgainstLiveDelivery(t *testing.T) {
 	live := IngestDelivery{Batch: yagocrawlcontract.IngestBatch{
 		SourceURL: "https://example.org/",

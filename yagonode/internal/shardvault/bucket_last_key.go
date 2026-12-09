@@ -7,8 +7,12 @@ import (
 )
 
 func (b *shardBucket) LastKey() (vault.Key, error) {
+	count, err := b.txn.pinShardSet()
+	if err != nil {
+		return nil, err
+	}
 	var last vault.Key
-	for shardIndex := range b.txn.engine.shards {
+	for shardIndex := range count {
 		tx, err := b.txn.shard(shardIndex)
 		if err != nil {
 			return nil, err

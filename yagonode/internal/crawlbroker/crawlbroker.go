@@ -7,6 +7,7 @@ package crawlbroker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -36,14 +37,16 @@ type Config struct {
 }
 
 type CrawlBroker struct {
-	Orders      *DurableOrderQueue
-	Ingest      *IngestReceiver
-	Control     *ControlRegistry
-	urlDenylist *crawlURLDenylistDelivery
-	server      *grpc.Server
-	listener    net.Listener
-	sweep       *time.Ticker
-	cancel      context.CancelFunc
+	Orders         *DurableOrderQueue
+	Ingest         *IngestReceiver
+	Control        *ControlRegistry
+	urlDenylist    *crawlURLDenylistDelivery
+	server         *grpc.Server
+	listener       net.Listener
+	sweep          *time.Ticker
+	cancel         context.CancelFunc
+	sweepDone      <-chan struct{}
+	relocationDone <-chan struct{}
 }
 
 var (
@@ -52,9 +55,10 @@ var (
 	}
 	// nosemgrep: go.grpc.security.grpc-server-insecure-connection.grpc-server-insecure-connection -- internal node-crawler control plane on a trusted network; transport security is deferred (ADR-0014).
 	newGRPCServer = func() *grpc.Server {
-		return grpc.NewServer(grpc.MaxRecvMsgSize(
-			yagocrawlcontract.MaximumIngestMessageBytes,
-		))
+		return grpc.NewServer(
+			grpc.MaxRecvMsgSize(yagocrawlcontract.MaximumIngestMessageBytes),
+			grpc.WaitForHandlers(true),
+		)
 	}
 	prepareCrawlExchange = newExchangeServerChecked
 )
@@ -130,17 +134,19 @@ func Open(cfg Config, storage *vault.Vault, progress ProgressSink) (*CrawlBroker
 	go func() { _ = server.Serve(listener) }()
 
 	sweep := time.NewTicker(leaseSweepInterval(leaseTTL))
-	go sweepLeases(ctx, queue, sweep.C)
+	relocationDone := queue.startRecrawlRelocation(ctx)
 
 	return &CrawlBroker{
-		Orders:      queue,
-		Ingest:      ingest,
-		Control:     exchange.control,
-		urlDenylist: exchange.urlDenylist,
-		server:      server,
-		listener:    listener,
-		sweep:       sweep,
-		cancel:      cancel,
+		Orders:         queue,
+		Ingest:         ingest,
+		Control:        exchange.control,
+		urlDenylist:    exchange.urlDenylist,
+		server:         server,
+		listener:       listener,
+		sweep:          sweep,
+		cancel:         cancel,
+		sweepDone:      startLeaseSweep(ctx, queue, sweep.C),
+		relocationDone: relocationDone,
 	}, nil
 }
 
@@ -175,6 +181,26 @@ func (b *CrawlBroker) Close() {
 	if b.server != nil {
 		b.server.Stop()
 	}
+	if b.sweepDone != nil {
+		<-b.sweepDone
+	}
+	if b.relocationDone != nil {
+		<-b.relocationDone
+	}
+}
+
+func startLeaseSweep(
+	ctx context.Context,
+	queue *DurableOrderQueue,
+	tick <-chan time.Time,
+) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sweepLeases(ctx, queue, tick)
+	}()
+
+	return done
 }
 
 func sweepLeases(ctx context.Context, queue *DurableOrderQueue, tick <-chan time.Time) {
@@ -183,7 +209,7 @@ func sweepLeases(ctx context.Context, queue *DurableOrderQueue, tick <-chan time
 		case <-ctx.Done():
 			return
 		case <-tick:
-			if err := queue.sweepExpired(context.WithoutCancel(ctx)); err != nil {
+			if err := queue.sweepExpired(ctx); err != nil && !errors.Is(err, context.Canceled) {
 				slog.WarnContext(ctx, msgSweepFailed, slog.Any("error", err))
 			}
 		}

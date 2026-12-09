@@ -63,6 +63,8 @@ func (c *IngestConsumer) beginObservations(
 			c.acknowledgeOrderedObservation(ctx, delivery, observationDuplicate)
 		case observationSuperseded:
 			c.acknowledgeOrderedObservation(ctx, delivery, observationSuperseded)
+		case observationScheduleOnly:
+			c.acknowledgeRedirectSchedule(ctx, delivery)
 		}
 	}
 
@@ -79,13 +81,8 @@ func (c *IngestConsumer) completeObservations(
 	if c.observations == nil {
 		return true
 	}
-	if err := c.observations.Complete(ctx, ingestBatches(deliveries)); err != nil {
-		c.redeliverGroup(ctx, deliveries, "observation completion", err)
 
-		return false
-	}
-
-	return true
+	return c.completeObservationHistory(ctx, deliveries)
 }
 
 func ingestBatches(deliveries []IngestDelivery) []yagocrawlcontract.IngestBatch {

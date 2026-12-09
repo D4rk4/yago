@@ -87,7 +87,9 @@ results come from the document-backed full-text `SearchIndex` path.
 suggestion URLs for the current public base URL. `/suggest.json` returns the
 OpenSearch suggestions JSON array shape from bounded in-memory recent queries.
 `/suggest.xml` returns the YaCy-compatible `SearchSuggestion` XML shape with
-the same suggestion source.
+the same suggestion source. Suggestion timeouts accept integer milliseconds.
+Positive values above 10,000 use the ten-second maximum without duration overflow.
+Missing, invalid, and nonpositive values use the 300-millisecond default.
 
 For public search, `resource=local` searches the local full-text index over
 stored documents. An unconstrained first-page request containing up to four

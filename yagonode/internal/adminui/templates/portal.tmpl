@@ -78,6 +78,7 @@
 <script src="{{asset "vendor/cm-handlebars.min.js"}}" defer></script>
 <script src="{{asset "vendor/grapes.min.js"}}" defer></script>
 <script src="{{asset "vendor/grapesjs-preset-webpage.min.js"}}" defer></script>
+<script src="{{asset "portal_script_preservation.js"}}" defer></script>
 <script src="{{asset "portal_designer.js"}}" defer></script>
 {{end}}
 {{end}}
@@ -92,6 +93,7 @@
     <button type="button" class="designer-toggle cds-btn cds-btn--ghost" hidden>Visual editor</button>
     <p class="designer-hint">Handlebars template for the {{.Label}}. The visual editor works best for layout and chrome; Handlebars block tags survive as text. {{if .Overridden}}This page uses a custom body.{{else}}This page follows the built-in default.{{end}}</p>
   </div>
+  <p class="designer-alert designer-visual-alert" role="alert" hidden></p>
   <div class="designer-canvas" aria-hidden="true"></div>
   <div class="designer-code">
     <label>Template ({{.Label}})

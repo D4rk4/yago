@@ -11,12 +11,6 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
-// scriptedClock backs withClock. The broker starts a lease-sweep goroutine that
-// calls nowFunc on its own schedule and is only asked to stop asynchronously, so
-// it can still be running when a later test installs or restores a clock. Both
-// the installed function and the time it reports therefore have to be safe to
-// touch concurrently: the closure is installed once for the whole package run,
-// and the time it reads is guarded.
 var scriptedClock struct {
 	install sync.Once
 	mu      sync.Mutex

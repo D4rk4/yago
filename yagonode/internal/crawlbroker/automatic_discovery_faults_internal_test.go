@@ -109,7 +109,7 @@ func seedTrackedAutomaticDiscovery(
 	var sequence uint64
 	if err := queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
 		var enqueueErr error
-		sequence, enqueueErr = queue.enqueueTx(tx, data, order.Priority)
+		sequence, enqueueErr = queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 		if enqueueErr != nil {
 			return enqueueErr
 		}
@@ -535,18 +535,24 @@ func TestAutomaticDiscoveryRejectsCorruptLeaseEvidence(t *testing.T) {
 	})
 }
 
-func TestAutomaticDiscoveryOrderMatchingRejectsOtherOrders(t *testing.T) {
-	if _, err := automaticDiscoveryOrderMatchesKey([]byte("{"), "target"); err == nil {
+func TestCrawlOrderURLMatchingRejectsOtherURLs(t *testing.T) {
+	if _, err := crawlOrderRequestsURL([]byte("{"), "target"); err == nil {
 		t.Fatal("malformed order was accepted")
 	}
 	normal, err := yagocrawlcontract.MarshalCrawlOrder(testOrder("normal"))
 	if err != nil {
 		t.Fatalf("marshal normal order: %v", err)
 	}
-	if matched, err := automaticDiscoveryOrderMatchesKey(normal, "target"); err != nil || matched {
+	if matched, err := crawlOrderRequestsURL(normal, "target"); err != nil || matched {
 		t.Fatalf("normal order match = %t, %v", matched, err)
 	}
-	if matched, err := automaticDiscoveryOrderMatchesKey(
+	if matched, err := crawlOrderRequestsURL(
+		normal,
+		"https://example.org/normal",
+	); err != nil || !matched {
+		t.Fatalf("normal order same URL match = %t, %v", matched, err)
+	}
+	if matched, err := crawlOrderRequestsURL(
 		automaticDiscoveryData(t, "https://other.example/"),
 		"target",
 	); err != nil || matched {
@@ -899,7 +905,7 @@ func TestAutomaticDiscoveryLegacyPendingMigrationFailuresPropagate(t *testing.T)
 			order := automaticDiscoveryOrder(target)
 			data := automaticDiscoveryData(t, target)
 			if err := fixture.queue.vault.Update(t.Context(), func(tx *vault.Txn) error {
-				sequence, err := fixture.queue.enqueueTx(tx, data, order.Priority)
+				sequence, err := fixture.queue.enqueueTx(tx, data, order.Priority, order.Recrawl)
 				if err != nil {
 					return err
 				}
@@ -976,6 +982,7 @@ func TestAutomaticDiscoveryUntrackedMigrationFailuresPropagate(t *testing.T) {
 					tx,
 					automaticDiscoveryData(t, target),
 					order.Priority,
+					order.Recrawl,
 				)
 
 				return err

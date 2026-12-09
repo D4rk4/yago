@@ -129,7 +129,7 @@ func TestCrawlRuntimeClosesOwnedState(t *testing.T) {
 		t.Fatalf("open node storage: %v", err)
 	}
 	t.Cleanup(func() { _ = storageVault.Close() })
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node components: %v", err)
 	}
@@ -404,7 +404,7 @@ func TestBuildCrawlRuntimeReportsDedicatedStateOpenFailure(t *testing.T) {
 func TestCrawlRuntimeReportsOwnedStateCloseFailure(t *testing.T) {
 	restoreCrawlRuntimeStateSeams(t)
 	storageVault := openTestVault(t)
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}

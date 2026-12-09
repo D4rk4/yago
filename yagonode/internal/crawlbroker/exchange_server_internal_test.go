@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagocrawlcontract/crawlrpc"
+	"github.com/D4rk4/yago/yagonode/internal/boltvault"
 	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
 )
 
@@ -60,6 +63,64 @@ func TestStreamOrdersDeliversQueuedOrder(t *testing.T) {
 	}
 	if order.Profile.Name != "stream" {
 		t.Fatalf("order = %q, want stream", order.Profile.Name)
+	}
+}
+
+func TestStreamOrdersPreservesRecrawlAfterQueueReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "crawlbroker.db")
+	storage, err := boltvault.Open(path, 0)
+	if err != nil {
+		t.Fatalf("open storage: %v", err)
+	}
+	queue, err := newDurableOrderQueue(storage, DefaultLeaseTTL)
+	if err != nil {
+		t.Fatalf("open queue: %v", err)
+	}
+	marked := testOrder("recrawl")
+	marked.Recrawl = true
+	marked.Requests[0].ProfileHandle = marked.Profile.Handle
+	marked.Requests[0].Mode = yagocrawlcontract.CrawlRequestModeURL
+	marked.Requests[0].ConditionalFetch = &yagocrawlcontract.ConditionalFetch{
+		Validators: yagocrawlcontract.HTTPValidators{ETag: `"v1"`},
+		Revision: yagocrawlcontract.DocumentRevision{
+			ContentHash: "content", ExtractionGeneration: 1,
+			FetchedAt: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+		},
+	}
+	ordinary := marked
+	ordinary.Recrawl = false
+	publishOrders(t, queue, marked, ordinary)
+	if err := storage.Close(); err != nil {
+		t.Fatalf("close storage: %v", err)
+	}
+	storage, err = boltvault.Open(path, 0)
+	if err != nil {
+		t.Fatalf("reopen storage: %v", err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	queue, err = newDurableOrderQueue(storage, DefaultLeaseTTL)
+	if err != nil {
+		t.Fatalf("reopen queue: %v", err)
+	}
+	server := newExchangeServer(queue, make(chan crawlresults.IngestDelivery))
+	for index, want := range []yagocrawlcontract.CrawlOrder{marked, ordinary} {
+		ctx, cancel := context.WithCancel(t.Context())
+		stream := &fakeOrderStream{ctx: ctx, onSend: cancel}
+		worker := []string{"recrawl-worker", "ordinary-worker"}[index]
+		_ = server.StreamOrders(&crawlrpc.WorkerRegistration{
+			WorkerId: worker, WorkerSessionId: testWorkerSessionID,
+		}, stream)
+		cancel()
+		if len(stream.sent) != 1 {
+			t.Fatalf("sent %d orders, want 1", len(stream.sent))
+		}
+		got, err := yagocrawlcontract.UnmarshalCrawlOrder(stream.sent[0].GetOrderJson())
+		if err != nil {
+			t.Fatalf("decode order %d: %v", index, err)
+		}
+		if got.Recrawl != want.Recrawl || !reflect.DeepEqual(got.Requests, want.Requests) {
+			t.Fatalf("delivered order %d = %+v, want %+v", index, got, want)
+		}
 	}
 }
 

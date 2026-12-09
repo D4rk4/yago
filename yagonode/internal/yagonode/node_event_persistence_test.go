@@ -1,12 +1,10 @@
 package yagonode
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -202,13 +200,12 @@ func TestVaultCloseWaitsForEventPersistenceDrain(t *testing.T) {
 		t.Fatalf("close error = %v, want deadline", err)
 	}
 	closed := make(chan bool, 1)
-	returned := make(chan struct{})
+	returned := make(chan error, 1)
 	go func() {
-		closeVaultAfterEventDrain(
+		returned <- closeVaultAfterEventDrain(
 			eventDrainVaultCloser{active: &appender.active, closed: closed},
 			persistence.done,
 		)
-		close(returned)
 	}()
 	select {
 	case <-closed:
@@ -230,7 +227,10 @@ func TestVaultCloseWaitsForEventPersistenceDrain(t *testing.T) {
 		t.Fatal("vault did not close after event persistence drained")
 	}
 	select {
-	case <-returned:
+	case err := <-returned:
+		if err != nil {
+			t.Fatalf("vault close error = %v", err)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("vault close did not return after event persistence drained")
 	}
@@ -240,10 +240,14 @@ func TestVaultCloseHandlesAbsentAndCompletedEventDrain(t *testing.T) {
 	active := &atomic.Bool{}
 	closed := make(chan bool, 2)
 	closer := eventDrainVaultCloser{active: active, closed: closed}
-	closeVaultAfterEventDrain(closer, nil)
+	if err := closeVaultAfterEventDrain(closer, nil); err != nil {
+		t.Fatalf("close without drain = %v", err)
+	}
 	done := make(chan struct{})
 	close(done)
-	closeVaultAfterEventDrain(closer, done)
+	if err := closeVaultAfterEventDrain(closer, done); err != nil {
+		t.Fatalf("close after drain = %v", err)
+	}
 	for range 2 {
 		select {
 		case <-closed:
@@ -254,25 +258,23 @@ func TestVaultCloseHandlesAbsentAndCompletedEventDrain(t *testing.T) {
 }
 
 func TestVaultCloseSkipsActiveEventWriterAfterBoundedWait(t *testing.T) {
-	previousLogger := slog.Default()
-	var logOutput concurrentLogCapture
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&logOutput, nil)))
-	t.Cleanup(func() { slog.SetDefault(previousLogger) })
 	active := &atomic.Bool{}
 	active.Store(true)
 	closed := make(chan bool, 1)
 	done := make(chan struct{})
-	returned := make(chan struct{})
+	returned := make(chan error, 1)
 	go func() {
-		closeVaultAfterEventDrainWithin(
+		returned <- closeVaultAfterEventDrainWithin(
 			eventDrainVaultCloser{active: active, closed: closed},
 			done,
 			time.Millisecond,
 		)
-		close(returned)
 	}()
 	select {
-	case <-returned:
+	case err := <-returned:
+		if err == nil || !strings.Contains(err.Error(), msgVaultCloseSkipped) {
+			t.Fatalf("vault close error = %v", err)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("vault close did not return after event drain grace")
 	}
@@ -281,25 +283,19 @@ func TestVaultCloseSkipsActiveEventWriterAfterBoundedWait(t *testing.T) {
 		t.Fatal("vault closed while event append remained active")
 	default:
 	}
-	var record map[string]any
-	if err := json.Unmarshal(bytes.TrimSpace(logOutput.Bytes()), &record); err != nil {
-		t.Fatalf("decode shutdown log: %v", err)
-	}
-	if record["msg"] != "storage close skipped while event persistence remains active" ||
-		record["level"] != "ERROR" || record["grace"] != float64(time.Millisecond) {
-		t.Fatalf("shutdown log = %#v", record)
-	}
 }
 
 func TestVaultClosePrefersCompletedDrainAtTimeoutBoundary(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	closed := make(chan bool, 1)
-	closeVaultAfterEventDrainWithin(
+	if err := closeVaultAfterEventDrainWithin(
 		eventDrainVaultCloser{active: &atomic.Bool{}, closed: closed},
 		done,
 		0,
-	)
+	); err != nil {
+		t.Fatalf("close completed drain = %v", err)
+	}
 	select {
 	case <-closed:
 	case <-time.After(time.Second):

@@ -72,7 +72,7 @@ func (d documentVault) deleteLegacyStoredDocument(
 			return fmt.Errorf("remove legacy document: %w", err)
 		}
 
-		return nil
+		return d.deleteStoredInlinkSummary(tx, normalizedURL)
 	})
 	if err != nil {
 		return false, fmt.Errorf("delete legacy document: %w", err)
@@ -109,7 +109,7 @@ func (d documentVault) deleteOrderedDocumentRows(
 			}
 		}
 
-		return nil
+		return d.deleteStoredInlinkSummary(tx, normalizedURL)
 	}); err != nil {
 		return fmt.Errorf("delete ordered document rows: %w", err)
 	}

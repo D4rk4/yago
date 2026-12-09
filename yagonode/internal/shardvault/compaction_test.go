@@ -131,10 +131,6 @@ func TestCompactSkipsHealthyShards(t *testing.T) {
 	}
 }
 
-// TestCompactIsSafeUnderConcurrentReads runs a compaction while readers hammer
-// the store, exercising the shared/exclusive gate. It must not deadlock (test
-// timeout) or race (go test -race) on the shard-handle swap, and the survivors
-// stay readable throughout.
 func TestCompactIsSafeUnderConcurrentReads(t *testing.T) {
 	defer swapCompactMinBytes(64 << 10)()
 	dir := filepath.Join(t.TempDir(), "vault")

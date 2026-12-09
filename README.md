@@ -3,7 +3,7 @@
 <p align="center"><b>Your own federated search engine — one Go binary away.</b></p>
 
 <p align="center">
-  <img alt="Go 1.26.10" src="https://img.shields.io/badge/Go-1.26.10-00ADD8?logo=go&logoColor=white">
+  <img alt="Go 1.26.11" src="https://img.shields.io/badge/Go-1.26.11-00ADD8?logo=go&logoColor=white">
   <img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue">
   <img alt="Status alpha" src="https://img.shields.io/badge/status-alpha-orange">
   <img alt="YaCy protocol" src="https://img.shields.io/badge/YaCy%20P2P-wire%20compatible-6f42c1">
@@ -56,6 +56,8 @@ together, so upgrade a node and its crawlers to the same release.
   never used for search, seed lists, or DHT targets.
 - Peer messages and peer news are stored durably with fixed size and age
   limits; startup cleanup removes corrupt or expired records.
+- Node peer and seedlist HTTPS verifies the certificate chain and hostname. Peer retries can
+  still use advertised HTTP endpoints after certificate errors. HTTPS preference does not require encryption.
 - Deliberate divergences are documented, not hidden — see
   [compatibility.md](yagonode/doc/compatibility.md).
 
@@ -72,6 +74,9 @@ together, so upgrade a node and its crawlers to the same release.
   query and its filters, and `safe_search=true` admits only rows with
   provider-filter evidence. Human-facing pages label these results `web`, and
   discovered URLs can optionally seed the crawler.
+- To find a standalone identifier with two mixed alphanumeric parts, keep the dash between them. Local search requires the identifier in one indexed field. Separate the parts with a space to search for them independently.
+- During typo recovery, a shard skips the remaining terms of an analyzer branch if a required term has no possible match.
+- When a web engine supplies no verified rows, another eligible engine can start before local search finishes.
 - **[YagoRank](yagonode/doc/yagorank.md)** — fielded BM25 with phrase and
   proximity evidence, persistent date, anchor, authority, quality, safety,
   duplicate-cluster, and peer-reputation signals, then a learned LambdaRank or
@@ -92,8 +97,11 @@ together, so upgrade a node and its crawlers to the same release.
   API keys. Responses keep the standard Tavily shape: default results carry
   `raw_content: null` and errors carry only `detail.error`. Raw-content work
   runs under fixed concurrency, time, and memory budgets. A search that lost a
-  source and found nothing answers HTTP 409 with `Retry-After: 1` instead of a
-  false empty result.
+  required source and found nothing answers HTTP 409 with `Retry-After: 1`
+  instead of a false empty result. Once exact retrieval has completed, a missed
+  fuzzy-recovery deadline still allows HTTP 200 empty. Individual peer failures
+  also allow it when the remote stage remains within its deadline and each
+  requested query variant received at least one valid completed peer answer.
 - **Bounded search memory**: authority, spelling, and morphology statistics
   refresh in a background corpus pass that uses at most a tenth of wall time
   and survives restarts. A missing or outdated full-text index is rebuilt from
@@ -199,8 +207,11 @@ together, so upgrade a node and its crawlers to the same release.
   sanitizer for malformed files, per-host adaptive pacing and crawl delays, URL
   canonicalization, and early rejection of unsupported file types. A host that
   fails five times in a row is skipped for the rest of the run.
-- **A living index**: pages are recrawled every 30 days by default, and a page
-  that is permanently gone (404/410) leaves the index — no eternal dead links.
+- **A living index**: the default base recrawl interval is 30 days. An unchanged
+  page has the same body, title, links, metadata, and other stored fields. Fetch
+  and index times do not affect this check. Its interval increases up to 240
+  days by default. A redirected fetch resets the requested URL's interval to
+  the base. A page that returns 404 or 410 leaves the index.
 - Automatic discovery: swarm greedy-learning and opt-in web-discovery seeding
   use a small depth-1, 25-page profile. Their switches, depths, and page caps
   apply live without a restart.
@@ -216,6 +227,11 @@ together, so upgrade a node and its crawlers to the same release.
   Handlebars templates editable from the console — visually with GrapesJS or
   as code with CodeMirror — with one-click return to the built-in design and a
   fallback that keeps a broken template from ever blanking the public surface.
+- Visual editing preserves script source, including quoted attributes and noncanonical closing tags.
+  Script scanning and restoration use bounded passes instead of repeated regular-expression searches.
+  Incomplete scripts and ambiguous markup stay in the code editor with an error message.
+  The template and CSS remain unchanged when visual editing is refused.
+  This preservation is not an HTML sanitizer.
 
 ### 🛠️ An admin console with everything in one place
 
@@ -291,10 +307,21 @@ together, so upgrade a node and its crawlers to the same release.
 - **Offline backup/restore scripts** for Docker and systemd — covered by an
   automated end-to-end round-trip test — plus a console page that shows
   storage usage and hands you the exact commands.
-- Storage: a sharded, compressed, quota-bounded vault (bbolt + zstd) where
-  losing one shard file loses 1/N of the keyspace, never the store. Integrity
-  checks run at startup, and a free-space reserve pauses growth before the
-  disk fills.
+- Storage uses a sharded, compressed, quota-bounded vault (bbolt + zstd).
+  Startup checks do not prove complete file integrity. A free-space reserve
+  pauses growth before the disk fills. Lock, permission, and other operational
+  open failures stop startup without quarantine or replacement. An exact bbolt checksum error
+  permits replacement of one shard without replacing an existing quarantine
+  archive. Manifest and startup-lock symbolic links must use relative paths
+  that remain inside the vault directory. A clean stop saves completed RWI shard
+  filters. The next start restores valid filters before serving and rebuilds the others.
+  See [shard startup](yagonode/doc/shard-startup.md) for recovery limits.
+- A stop signal cancels index preparation and outbound RWI recovery. Cancellation
+  is cooperative. A held shard lock or operating-system read can delay the stop.
+  The node does not promise a bounded stop time. Startup exits successfully when
+  cancellation is the only failure. If storage setup or node assembly fails, the
+  node closes the opened search index. A close error of that index or of the main
+  storage remains an error. Other fatal startup failures also remain errors.
 - Outbound traffic is screened in-process at dial time: private networks,
   loopback, link-local, and the cloud metadata range are blocked by default,
   with explicit CIDR allowlists (`YAGO_EGRESS_ALLOW_CIDRS`) when you need them.
@@ -325,7 +352,7 @@ public `freeworld` network is the default.
 
 ## 🚀 Quick start
 
-Requirements: Docker (or Podman); for source builds, Go 1.26.10.
+Requirements: Docker (or Podman); for source builds, Go 1.26.11.
 
 ```sh
 export YAGO_SEARCH_API_KEY='replace-with-a-long-random-secret'
@@ -440,10 +467,14 @@ Every feature lands with tests, every new third-party dependency needs an ADR
 first, and `make verify` plus Dockerized Semgrep and Trivy scans gate every
 commit. All build and analysis tools are pinned and installed under
 `.toolchain/` by `make tools`. `make verify` runs lint, gosec, NilAway,
-API-compatibility checks against the previous release, govulncheck,
+API-compatibility checks against the previous published release, govulncheck,
 race-detector and shuffled tests, fuzz smoke runs, and an exact coverage check
-across all seven modules. The E2E targets rebuild both images from the working
-tree, so stale local images cannot pass the gate.
+across all seven modules. The API baseline pins the exact release tag and commit.
+Both API snapshots ignore inherited Go workspaces.
+A synthetic incompatible API tests snapshot isolation with the pinned comparison tool.
+The E2E targets rebuild both images from the working tree, so stale local images cannot pass the gate.
+The NilAway comparison uses bytewise C ordering without changing the analyzer locale.
+It still rejects every added, removed, or moved finding.
 
 ## 📚 Documentation
 

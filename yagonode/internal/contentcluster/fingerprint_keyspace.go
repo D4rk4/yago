@@ -169,8 +169,10 @@ func readFingerprintShape[Shape any](
 		return zero, false, nil
 	}
 	var shape Shape
-	if err := json.Unmarshal(raw, &shape); err != nil {
-		return zero, false, fmt.Errorf("decode content fingerprint: %w", err)
+	if !decodeFingerprint(raw, &shape) {
+		if err := json.Unmarshal(raw, &shape); err != nil {
+			return zero, false, fmt.Errorf("decode content fingerprint: %w", err)
+		}
 	}
 
 	return shape, true, nil

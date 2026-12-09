@@ -3,6 +3,7 @@ package yacysearch
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +35,13 @@ func TestSuggestTimeoutClampsToUpstreamBounds(t *testing.T) {
 		"0":        suggestDefaultTimeout,
 		"-1":       suggestDefaultTimeout,
 		"500":      500 * time.Millisecond,
+		"10000":    10 * time.Second,
+		"10001":    10 * time.Second,
 		"99999999": suggestMaxTimeout,
+	}
+	if strconv.IntSize == 64 {
+		cases["9223372036855"] = 10 * time.Second
+		cases["9223372036854775807"] = 10 * time.Second
 	}
 	for raw, want := range cases {
 		if got := suggestTimeout(raw); got != want {

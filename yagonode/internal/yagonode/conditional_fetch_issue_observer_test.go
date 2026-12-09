@@ -40,6 +40,11 @@ func TestRecrawlSweepObservesOnlyPublishedConditionalFetches(t *testing.T) {
 			validators: firstValidators(),
 			publisher:  failingPublisher{},
 		},
+		{
+			name:       "conditional fetch already outstanding",
+			validators: firstValidators(),
+			publisher:  &capturingPublisher{outstanding: true},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			node := openConditionalRecrawlNode(t, filepath.Join(t.TempDir(), "node.db"), time.Hour)
@@ -53,6 +58,7 @@ func TestRecrawlSweepObservesOnlyPublishedConditionalFetches(t *testing.T) {
 			recrawlSweeper{
 				frontier:               node.ingest.frontier,
 				publisher:              tc.publisher,
+				backlog:                &capturingPublisher{},
 				mint:                   func() []byte { return []byte("recrawl") },
 				now:                    func() time.Time { return conditionalBase.Add(time.Hour) },
 				batch:                  8,

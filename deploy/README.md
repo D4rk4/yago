@@ -25,7 +25,7 @@ Web search stays disabled in the deployment examples. Setting
 `YAGO_WEB_FALLBACK_PRIVACY=enabled` now sends a search to external engines when
 fewer than 100 verified unique primary candidates remain, including nonempty
 answers. The runtime Admin selector provides the same choice. Conditional
-searches reserve one second for web work inside the 1.8-second total deadline;
+searches reserve one second for web work inside the 3.6-second total deadline;
 `YAGO_WEB_FALLBACK_TIMEOUT` remains a per-engine ceiling clipped by that budget.
 
 ## Filesystem layout
@@ -557,7 +557,8 @@ Bleve v2.6.1 reads the exact v0.0.38 writer generation. Its first startup replac
 that marker with the new generation before Scorch opens and does not rebuild the
 index. The marker transition is fatal on write failure. A current marker is not
 rewritten, while missing, malformed, and unknown evidence still follows the
-rebuild path above.
+rebuild path above. The current Bleve v2.6.3 and zapx v17.2.5 pins retain that
+marker. They do not require a rebuild for an index with that marker.
 
 Bleve v2.6.1 output is not rollback-readable by the v0.0.38 dependency stack.
 After both services are stopped, v0.0.38 safely treats the new marker as unknown
@@ -580,26 +581,40 @@ size has been timed on representative storage and the maintenance window covers
 the measured rebuild.
 
 Main-vault startup reports each sequential shard open as stable INFO JSON
-records on standard output, which the service journal captures. It then installs
-conservative RWI word filters without scanning and continues toward listeners.
-One owned worker builds one shard at a time from snapshots of at most 4,096
-records; worker start and successful completion are DEBUG, while a failed shard
-stays conservative and produces WARN evidence. Before that maintenance starts,
-the node also enforces a bucket-only structural
-root in every vault shard. Ordinary root values are moved atomically into an
-internal quarantine; exact RWI rows are replayed to their current shard without
-overwriting conflicts, and unknown or conflicting evidence is retained. A WARN
+records on standard output. The service journal captures these records. Before
+serving, the node checks saved RWI word filters and restores valid filters without
+an RWI scan. Other shards use conservative filters until background rebuilds
+complete. One worker builds one shard at a time from snapshots of at most 4,096
+records. Restore totals and successful build start and completion use INFO.
+A failed build remains conservative and produces a WARN record.
+
+The node durably consumes each saved shard generation before it uses the filter.
+A failed generation delete stops startup. A sidecar removal failure logs WARN
+and does not stop startup. The node rejects symbolic links and non-regular
+sidecars. It checks the header format, identity, generation, geometry, side set
+size, and exact file size before it reads the body. It checks the checksum while
+it reads the body. A missing, stale, or damaged sidecar causes a rebuild. A side
+set larger in bytes than the fingerprint array also causes a rebuild. The
+`restore.sh` procedure creates new shard inodes, so each shard rebuilds once
+after a restore.
+
+Before filter maintenance, the node enforces a bucket-only structural root in
+every vault shard. It moves ordinary root values into an internal quarantine.
+It replays exact RWI rows to their current shard without overwriting conflicts.
+Unknown evidence remains in quarantine. The node moves each conflicting row once
+to a separate conflict area and does not replay it later. That move changes the
+quarantine shard once, so that shard rebuilds its filter once. A replay that
+restores no row does not change a shard, so the saved filters stay valid. A WARN
 record named `vault root record recovery completed` reports the isolated,
-restored, already-present, conflict, and retained totals. A nonzero retained
-total is evidence preservation, not a startup failure; keep the vault and
-existing backups intact when investigating it. No setting or manual migration
-is required. A binary that
-supports clean-shutdown freelist checkpoints must complete one orderly shutdown
-before later planned restarts can load those checkpoints directly. Its first
-start after upgrading from an older binary can therefore still perform the full
-scan, as does every start after an unclean stop. The in-memory word filters are
-rebuilt in the background on every start even when the freelists load directly;
-they cannot delay node readiness. The shipped
+restored, already-present, conflict, and retained totals. The conflict total
+counts only the rows moved in that pass. A nonzero retained total is
+evidence preservation, not a startup failure. Keep the vault and existing
+backups intact when investigating it. No setting or manual migration is required.
+
+A binary with clean-shutdown freelist checkpoints must complete one orderly
+shutdown before later restarts can load those checkpoints directly. The first
+start after an upgrade can still scan the freelists. An unclean stop also causes
+that scan. The shipped
 Compose and systemd definitions allow up to 15 minutes for the node to finish
 draining event persistence and checkpointing its shards; ordinary exits return
 sooner. Event persistence gets five seconds to drain and five more seconds to
@@ -871,7 +886,7 @@ Both product Dockerfiles pin the Go builder and final runtime base images by
 SHA-256 digest. Base-image changes are therefore explicit source changes rather
 than mutable-tag resolution at build time. The readable tags remain beside the
 digests so operators can see the selected release. The crawler Dockerfile also
-pins its Alpine OpenSSL runtime libraries to `3.5.9-r0` and the browser's
+pins its Alpine OpenSSL runtime libraries to `3.5.10-r0` and the browser's
 `libblkid` and `libmount` dependencies to the corrected `2.42.3-r1`; package-index movement
 cannot silently choose another revision during a release build. PCRE2 is pinned
 to `10.49-r0` for the corrected browser runtime.

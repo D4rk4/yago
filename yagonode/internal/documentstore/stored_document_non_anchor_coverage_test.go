@@ -764,7 +764,7 @@ func TestStoredDocumentScannerReportsBoundaryAndPageFailures(t *testing.T) {
 		bucket:    orderedDocumentBucketName,
 		lastKey:   vault.Key("z"),
 	}
-	if err := documents.scanStoredDocumentPartition(
+	if _, err := documents.scanStoredDocumentPartition(
 		t.Context(),
 		boundary,
 		1,
@@ -802,7 +802,7 @@ func TestStoredDocumentScannerReportsAuthorityFailures(t *testing.T) {
 	); !errors.Is(err, context.Canceled) {
 		t.Fatalf("authority cancellation = %v", err)
 	}
-	if err := documents.scanStoredDocumentPartition(
+	if _, err := documents.scanStoredDocumentPartition(
 		t.Context(),
 		storedDocumentPartitionBoundary{
 			partition: legacyDocumentPartition,
@@ -905,7 +905,7 @@ func TestStoredDocumentScanPartitionReportsVisibleCancellation(t *testing.T) {
 		remaining: 5,
 		err:       context.Canceled,
 	}
-	if err := documents.scanStoredDocumentPartition(
+	if _, err := documents.scanStoredDocumentPartition(
 		decodeContext,
 		boundary,
 		1,
@@ -913,7 +913,7 @@ func TestStoredDocumentScanPartitionReportsVisibleCancellation(t *testing.T) {
 	); !errors.Is(err, context.Canceled) {
 		t.Fatalf("decode scan cancellation = %v", err)
 	}
-	if err := documents.scanStoredDocumentPartition(
+	if _, err := documents.scanStoredDocumentPartition(
 		ctx,
 		boundary,
 		1,

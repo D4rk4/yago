@@ -1,5 +1,10 @@
 # Dependency security
 
+Source, package, and container builds require Go 1.26.11. This includes the `net/http`
+request-body limit race correction described in [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859).
+Both container builders pin the same multi-architecture toolchain image. This changes
+neither application dependencies nor stored data or wire formats.
+
 The node and crawler pin gRPC v1.83.2. This includes the receive-memory correction for fragmented HTTP/2
 streams described in [the upstream gRPC advisory](https://github.com/grpc/grpc-go/security/advisories/GHSA-vp52-pcj8-j9qc).
 It also includes the missing-authority-header correction associated with an xDS
@@ -21,17 +26,27 @@ with the earlier release remain readable, and the earlier release reads values w
 The crawler container pins its existing `libblkid` and `libmount` dependencies
 to Alpine `2.42.3-r1`, addressing the util-linux advisories reported against their
 earlier package revision. It also pins the existing libexpat library to
-`2.10.0-r0`, which corrects the NULL pointer dereference reported as
+`2.11.0-r0`. The earlier `2.10.0-r0` pin corrected the NULL pointer dereference reported as
 CVE-2026-117610 and CVE-2026-118370 against `2.9.0-r0`, and refreshes the CA certificates package to `20261020-r0`.
 The crawler image pins PCRE2 to `10.49-r0`, addressing CVE-2026-103111 in
 its earlier runtime package. [PCRE2 10.49](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.49)
 corrects an out-of-bounds write under specific JIT stack conditions; no exploit
 in this project's deployment was established. The existing OpenSSL runtime pins
-are `3.5.9-r0`, available in the same Alpine release on both architectures.
+are `3.5.10-r0`, which corrects CVE-2026-107494 and CVE-2026-124709 against
+`3.5.9-r1`. Both architectures of the same Alpine release publish this revision.
 The crawler image pins musl and musl-utils to `1.2.6-r3`, which corrects the
 regcomp integer overflow reported as CVE-2026-107891 against `1.2.6-r2`, and
 zlib to `1.4-r0`, which corrects the gz_vacate heap buffer overflow reported as
 CVE-2026-85091 against `1.3.2-r0`.
+
+The crawler image pins libxml2 to `2.13.9-r5`. This revision corrects
+CVE-2026-86144 against `2.13.9-r2`, and CVE-2026-86138, CVE-2026-86139,
+CVE-2026-86140, CVE-2026-86142, CVE-2026-86143, and CVE-2026-11979 against
+`2.13.9-r3`.
+
+The crawler image pins BusyBox, `busybox-binsh`, and `ssl_client` to
+`1.37.0-r32`, which corrects CVE-2026-140044 against the `1.37.0-r31` revision
+of the Alpine base image.
 
 Bare-metal installations receive host-library fixes
 through their operating system's security updates.

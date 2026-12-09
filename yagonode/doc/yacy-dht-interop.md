@@ -139,14 +139,20 @@ correlation aid, not durable index state: FIFO eviction or restart can omit a
 reconciliation increment but cannot change accepted postings or metadata.
 
 The peer seed's cumulative sent and received word and URL tallies include
-current in-memory observations. Observations coalesce for one second, then each
-changed counter uses an independent single-record transaction. If a later
-counter fails, only it and the not-yet-attempted counters remain pending, so an
-already committed counter is not replayed. Graceful shutdown drains after HTTP
-and background transfer producers quiesce, using a fresh five-second context; a
-failed flush remains pending for a later attempt. A process or host crash can
-lose all pending observations since the last successful counter flush, including
-more than one interval when storage failures persist.
+current in-memory observations. Observations coalesce for 30 seconds. Each
+changed counter then uses an independent single-record transaction. If a later
+counter fails, only it and the not-yet-attempted counters remain pending. An
+already committed counter is not replayed. While the periodic worker runs, a failed
+flush remains pending. The next cycle retries the pending values. Graceful shutdown
+drains after HTTP and background transfer producers stop. The drain uses a fresh
+five-second context. If the final drain fails, the node logs one warning and does
+not retry. The pending values stay in memory and are lost when the process exits.
+A process or host crash can lose all pending observations since the last successful
+counter flush. Storage failures can extend that period beyond one interval.
+
+The dedicated peer roster skips commits when an observation makes no storage change.
+It also skips a record write when its stored bytes are unchanged. Peer liveness
+windows and timestamp updates remain unchanged.
 
 YaCy promotes a requester to `senior` or `principal` only after a successful
 callback to the requester's advertised `/yacy/query.html?object=rwicount`. A
@@ -410,8 +416,12 @@ Before transfer, YaCy splits a word's RWI rows by the URL hash's vertical DHT
 partition, accumulates each partition into the chunk for its primary target,
 drops rows without local URL metadata, caps a chunk at 1000 RWI rows, and
 dequeues the largest buffered chunk first. The Go exchange queue preserves that
-batch shape. The runtime scheduler feeds an empty outbound queue from stored RWI
-selections. A two-local-Go-node integration test covers stored RWI selection,
+batch shape. The runtime scheduler feeds the outbound queue from stored RWI
+selections when no queued chunk belongs to a ready peer. Chunks of peers in
+retry delay or quarantine do not stop the feed. The fresh selection fits in the
+free space of the fullest delayed chunk. A failed feed returns each delayed
+chunk to its earlier length and restores only the fresh selection. A
+two-local-Go-node integration test covers stored RWI selection,
 `transferRWI.html`, `unknownURL`, `transferURL.html`, sender deletion, and
 receiver durability. Live stock-Java tests additionally prove Java-to-Yago
 transfer, Yago-to-Java two-phase distribution, and Java global search of a

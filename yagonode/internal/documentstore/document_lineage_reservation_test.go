@@ -216,9 +216,18 @@ func TestDocumentLineageReservationRejectsInvalidAndForeignRelease(t *testing.T)
 	_, secondReceiver := openDocuments(t)
 	first := firstReceiver.(documentVault)
 	second := secondReceiver.(documentVault)
+	invalid := strings.Repeat("x", yagomodel.MaximumURLIdentityBytes+1)
+	if err := ValidateDocumentLineageURL(invalid); err == nil {
+		t.Fatal("invalid document lineage URL was accepted")
+	}
+	if err := ValidateDocumentLineageURL(
+		strings.Repeat("x", yagomodel.MaximumURLIdentityBytes),
+	); err != nil {
+		t.Fatalf("valid document lineage URL was refused: %v", err)
+	}
 	if _, err := first.ReserveDocumentLineages(
 		t.Context(),
-		[]string{" ", strings.Repeat("x", yagomodel.MaximumURLIdentityBytes+1)},
+		[]string{" ", invalid},
 	); err == nil {
 		t.Fatal("invalid document lineage URL was reserved")
 	}

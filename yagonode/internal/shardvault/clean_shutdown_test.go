@@ -11,9 +11,87 @@ import (
 	"time"
 
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
+
+func TestCloseAllowsActiveCrossShardReadToFinish(t *testing.T) {
+	engine := openTestEngine(t)
+	first := keyForShard(t, engine, 0)
+	second := keyForShard(t, engine, 1)
+	if err := engine.Update(t.Context(), func(tx vault.EngineTxn) error {
+		if err := tx.Bucket(testBucket).Put(first, []byte("first")); err != nil {
+			return fmt.Errorf("put first value: %w", err)
+		}
+		return tx.Bucket(testBucket).Put(second, []byte("second"))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	held := make(chan struct{})
+	proceed := make(chan struct{})
+	reader := make(chan error, 1)
+	go func() {
+		reader <- engine.View(t.Context(), func(tx vault.EngineTxn) error {
+			if string(tx.Bucket(testBucket).Get(first)) != "first" {
+				return errors.New("first value missing")
+			}
+			close(held)
+			<-proceed
+			if string(tx.Bucket(testBucket).Get(second)) != "second" {
+				return errors.New("second value missing")
+			}
+			return nil
+		})
+	}()
+	<-held
+	closed := make(chan error, 1)
+	go func() { closed <- engine.Close() }()
+	waitForCloseExclusion(t, engine, proceed, reader, closed)
+	close(proceed)
+	select {
+	case err := <-reader:
+		if err != nil {
+			t.Fatalf("cross-shard reader: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("cross-shard reader did not finish during close")
+	}
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("close: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("close did not finish after reader")
+	}
+	if err := engine.View(t.Context(), func(tx vault.EngineTxn) error {
+		_ = tx.Bucket(testBucket).Get(first)
+		return nil
+	}); err == nil {
+		t.Fatal("read after close succeeded")
+	}
+}
+
+func waitForCloseExclusion(
+	t *testing.T,
+	engine *engine,
+	proceed chan struct{},
+	reader, closed <-chan error,
+) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for engine.lifecycle.TryRLock() {
+		engine.lifecycle.RUnlock()
+		if time.Now().After(deadline) {
+			close(proceed)
+			<-reader
+			<-closed
+			t.Fatal("close did not request lifecycle exclusion")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
 
 func TestCleanShutdownPersistsFreelistWithoutRecoveryCommitOnReopen(t *testing.T) {
 	directory := filepath.Join(t.TempDir(), "vault")
@@ -194,19 +272,21 @@ func TestDeferredCheckpointFailureFallsBackToSyncAndClosesEveryShard(t *testing.
 	closeZero := errors.New("close zero")
 	events := make([]string, 0)
 	operations := shardShutdownOperations{
-		checkpoint: func(database *bolt.DB) error {
-			shard := shards[database]
+		checkpoint: func(shard int, database *bolt.DB) (bool, error) {
+			if shards[database] != shard {
+				t.Fatalf("checkpoint received shard %d for database %d", shard, shards[database])
+			}
 			events = append(events, fmt.Sprintf("checkpoint-%d", shard))
 			if database.NoSync || database.NoFreelistSync {
 				t.Fatalf("shard %d checkpoint retained hot-path flags", shard)
 			}
 			switch shard {
 			case 0:
-				return checkpointZero
+				return true, checkpointZero
 			case 1:
-				return checkpointOne
+				return false, checkpointOne
 			default:
-				return nil
+				return false, nil
 			}
 		},
 		sync: func(database *bolt.DB) error {
@@ -236,12 +316,32 @@ func TestDeferredCheckpointFailureFallsBackToSyncAndClosesEveryShard(t *testing.
 		}
 	}
 	want := []string{
-		"checkpoint-0", "sync-0", "close-0",
-		"checkpoint-1", "sync-1", "close-1",
-		"checkpoint-2", "close-2",
+		"checkpoint-0", "sync-0",
+		"checkpoint-1", "sync-1",
+		"checkpoint-2", "close-0", "close-1", "close-2",
 	}
 	if !reflect.DeepEqual(events, want) {
 		t.Fatalf("shutdown events = %v, want %v", events, want)
+	}
+}
+
+func TestCloseReportsMappingLimitForCheckpoint(t *testing.T) {
+	database := &bolt.DB{}
+	closed := false
+	err := closeShardDatabases([]*bolt.DB{database}, false, shardShutdownOperations{
+		checkpoint: func(int, *bolt.DB) (bool, error) {
+			return false, fmt.Errorf("checkpoint: %w", boltErrors.ErrMaxSizeReached)
+		},
+		sync: func(*bolt.DB) error { return nil },
+		close: func(*bolt.DB) error {
+			closed = true
+			return nil
+		},
+	})
+	var refused *ShardMappingLimitError
+	if !errors.As(err, &refused) || refused.ShardID() != 0 ||
+		!errors.Is(err, boltErrors.ErrMaxSizeReached) || !closed {
+		t.Fatalf("checkpoint refusal = %v, closed = %t", err, closed)
 	}
 }
 
@@ -254,7 +354,7 @@ func TestDurableCheckpointFailureDoesNotRequestFallbackSync(t *testing.T) {
 		[]*bolt.DB{database},
 		false,
 		shardShutdownOperations{
-			checkpoint: func(*bolt.DB) error { return checkpointFailure },
+			checkpoint: func(int, *bolt.DB) (bool, error) { return false, checkpointFailure },
 			sync: func(*bolt.DB) error {
 				synced = true
 

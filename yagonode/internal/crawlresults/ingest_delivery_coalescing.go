@@ -26,6 +26,13 @@ func coalesceIngestDeliveries(deliveries []IngestDelivery) []IngestDelivery {
 			continue
 		}
 		group := append([]IngestDelivery(nil), settlements[position]...)
+		for _, delivery := range group {
+			if delivery.observationEvidence != nil {
+				coalesced[position].coalescedEvidence = append(
+					coalesced[position].coalescedEvidence, *delivery.observationEvidence,
+				)
+			}
+		}
 		coalesced[position].Ack = func(ctx context.Context) error {
 			return settleIngestDeliveries(ctx, group, true)
 		}
@@ -38,8 +45,8 @@ func coalesceIngestDeliveries(deliveries []IngestDelivery) []IngestDelivery {
 }
 
 func ingestDeliverySupersedes(candidate, current IngestDelivery) bool {
-	candidateRecord, candidateErr := observationRecord(candidate.Batch)
-	currentRecord, currentErr := observationRecord(current.Batch)
+	candidateRecord, candidateErr := deliveryObservationRecord(candidate)
+	currentRecord, currentErr := deliveryObservationRecord(current)
 	if candidateErr == nil && currentErr != nil {
 		return true
 	}

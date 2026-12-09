@@ -59,7 +59,7 @@ for module in "$@"; do
 	fi
 done
 
-sort -u "$diagnostics" > "$actual"
+LC_ALL=C sort -u "$diagnostics" > "$actual"
 if ! diff -u "$baseline" "$actual"; then
 	echo "nilaway diagnostic baseline changed; review every added, removed, or moved finding" >&2
 	exit 1

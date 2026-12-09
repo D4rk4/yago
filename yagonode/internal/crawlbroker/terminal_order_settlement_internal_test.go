@@ -93,6 +93,44 @@ type exactTerminalAcknowledgmentFixture struct {
 	server  *exchangeServer
 }
 
+func TestTerminalSettlementReportsRecrawlPageBudget(t *testing.T) {
+	maximum := 200
+	for _, tc := range []struct {
+		name    string
+		recrawl bool
+		want    int
+	}{
+		{"recrawl", true, 1},
+		{"ordinary", false, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			order := yagocrawlcontract.CrawlOrder{
+				Recrawl: tc.recrawl, Provenance: []byte("run"),
+				Profile: yagocrawlcontract.CrawlProfile{
+					MaxPagesPerHost: 250, MaxPagesPerRun: &maximum,
+				},
+				Requests: []yagocrawlcontract.CrawlRequest{{URL: "https://example.org/"}},
+			}
+			encoded, err := yagocrawlcontract.MarshalCrawlOrder(order)
+			if err != nil {
+				t.Fatal(err)
+			}
+			settlement, err := terminalSettlementWithOrder(leaseSettlementRecord{
+				OrderIdentity: make([]byte, sha256.Size),
+				Progress: yagocrawlcontract.CrawlRunProgress{
+					WorkerID: "worker", State: yagocrawlcontract.CrawlRunFinished,
+				},
+			}, encoded)
+			if err != nil {
+				t.Fatalf("prepare terminal settlement: %v", err)
+			}
+			if !settlement.Progress.LimitsKnown || settlement.Progress.MaxPagesPerRun != tc.want {
+				t.Fatalf("settlement limits = %+v, want budget %d", settlement.Progress, tc.want)
+			}
+		})
+	}
+}
+
 func TestTerminalOrderAcknowledgmentIsExactAndIdempotent(t *testing.T) {
 	fixture := newExactTerminalAcknowledgmentFixture(t)
 	token := acknowledgeTerminalOrderTwice(t, fixture)

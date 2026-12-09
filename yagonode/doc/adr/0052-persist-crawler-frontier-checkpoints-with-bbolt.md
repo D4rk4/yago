@@ -30,7 +30,7 @@ not compete with search and document data for the main vault's quota, eviction, 
 
 ## Decision
 
-Use `go.etcd.io/bbolt` version `v1.4.3`, licensed under the MIT license, for crawler frontier checkpoints.
+Use `go.etcd.io/bbolt` version `v1.5.0`, licensed under the MIT license, for crawler frontier checkpoints.
 The crawler records a schema version and normalized rows for run definitions, exact visited URLs,
 ordered outstanding pages, URL-to-order positions, host state, global host pace, the complete seed
 manifest, and terminal settlement outbox. Composite keys escape zero bytes and end broker provenance

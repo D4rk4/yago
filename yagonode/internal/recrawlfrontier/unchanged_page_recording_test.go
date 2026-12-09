@@ -15,16 +15,18 @@ func TestRecordUnchangedPageAdvancesTheScheduleOfTheBoundRevision(t *testing.T) 
 	frontier, _ := boundFrontier(t)
 	observedAt := testBase.Add(90 * time.Minute)
 	page := unchangedPage(observedAt)
+	profileInterval := time.Hour
+	page.ProfileInterval = &profileInterval
 	page.Validators = &yagocrawlcontract.HTTPValidators{ETag: `"refreshed"`}
 
 	if !mustRecordUnchanged(t, frontier, page) {
 		t.Fatal("matching not-modified observation was refused")
 	}
 
-	if due := claim(t, frontier, observedAt.Add(time.Hour-time.Second), 1); len(due) != 0 {
+	if due := claim(t, frontier, observedAt.Add(90*time.Minute-time.Second), 1); len(due) != 0 {
 		t.Fatalf("claimed before the advanced due time: %+v", due)
 	}
-	if due := claim(t, frontier, observedAt.Add(time.Hour), 1); len(due) != 1 {
+	if due := claim(t, frontier, observedAt.Add(90*time.Minute), 1); len(due) != 1 {
 		t.Fatalf("claimed at the advanced due time = %+v, want the page", due)
 	}
 	binding, _ := mustBinding(t, frontier)
@@ -37,20 +39,25 @@ func TestRecordUnchangedPageAdvancesTheScheduleOfTheBoundRevision(t *testing.T) 
 func TestRecordUnchangedPageReplayKeepsTheDurableState(t *testing.T) {
 	frontier, engine := boundFrontier(t)
 	page := unchangedPage(testBase.Add(90 * time.Minute))
+	page.ObservationID = "middle"
+	profileInterval := time.Hour
+	page.ProfileInterval = &profileInterval
 	mustRecordUnchanged(t, frontier, page)
 	recorded := storedScheduleBytes(t, engine)
 	dueEntries := len(engine.buckets[dueBucket])
 
 	page.Validators = &yagocrawlcontract.HTTPValidators{ETag: `"replayed"`}
-	if !mustRecordUnchanged(t, frontier, page) {
-		t.Fatal("replayed not-modified observation was not confirmed")
-	}
-
-	if replayed := storedScheduleBytes(t, engine); !bytes.Equal(replayed, recorded) {
-		t.Fatalf("replay changed the schedule: %s, want %s", replayed, recorded)
-	}
-	if len(engine.buckets[dueBucket]) != dueEntries {
-		t.Fatalf("replay changed the due index: %v", engine.buckets[dueBucket])
+	for _, id := range []string{"z-newer", "a-older", ""} {
+		page.ObservationID = id
+		if !mustRecordUnchanged(t, frontier, page) {
+			t.Fatal("replayed not-modified observation was not confirmed")
+		}
+		if replayed := storedScheduleBytes(t, engine); !bytes.Equal(replayed, recorded) {
+			t.Fatalf("replay changed the schedule: %s, want %s", replayed, recorded)
+		}
+		if len(engine.buckets[dueBucket]) != dueEntries {
+			t.Fatalf("replay changed the due index: %v", engine.buckets[dueBucket])
+		}
 	}
 }
 
@@ -108,6 +115,8 @@ func TestRecordUnchangedPageRefusesAnObservationThatDoesNotMatch(t *testing.T) {
 			frontier, engine := boundFrontier(t)
 			before := storedScheduleBytes(t, engine)
 			page := unchangedPage(testBase.Add(time.Hour))
+			profileInterval := time.Hour
+			page.ProfileInterval = &profileInterval
 			tc.change(&page)
 
 			if mustRecordUnchanged(t, frontier, page) {
@@ -153,7 +162,13 @@ func TestValidatorBindingReportsUnreadableSchedules(t *testing.T) {
 	engine.seed(recordBucket, hashKey(t, validatedPageURL), []byte("{corrupt"))
 	ctx := context.Background()
 
-	if err := frontier.BindHTTPValidators(ctx, validatedPageURL, usableBinding()); err == nil {
+	if err := frontier.BindHTTPValidators(
+		ctx,
+		validatedPageURL,
+		usableBinding(),
+		testBase,
+		"",
+	); err == nil {
 		t.Fatal("binding over an unreadable schedule succeeded")
 	}
 	if _, found, err := frontier.ValidatorBinding(ctx, validatedPageURL); err == nil || found {
@@ -189,7 +204,7 @@ func TestValidatorBindingReportsScheduleWriteFailures(t *testing.T) {
 	frontier, engine := boundFrontier(t)
 	engine.failPut[recordBucket] = true
 	if err := frontier.BindHTTPValidators(
-		context.Background(), validatedPageURL, usableBinding(),
+		context.Background(), validatedPageURL, usableBinding(), testBase, "",
 	); err == nil {
 		t.Fatal("binding with a failing schedule write succeeded")
 	}

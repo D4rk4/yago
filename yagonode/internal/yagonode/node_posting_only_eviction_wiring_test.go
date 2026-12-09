@@ -4,7 +4,7 @@ import "testing"
 
 func TestNodeStorageExposesPostingPagesToQuotaEviction(t *testing.T) {
 	vault := openTestVault(t)
-	storage, err := openNodeStorage(vault, "")
+	storage, err := openNodeStorage(t.Context(), vault, "")
 	if err != nil {
 		t.Fatal(err)
 	}

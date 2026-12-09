@@ -29,62 +29,53 @@ func (m layoutManifest) shardCount() int {
 // flat power-of-two Shards count; version 2 records the linear-hashing Level
 // and Split directly.
 type manifestDoc struct {
-	Version int `json:"version"`
-	Shards  int `json:"shards"`
-	Level   int `json:"level"`
-	Split   int `json:"split"`
+	Version int  `json:"version"`
+	Shards  int  `json:"shards"`
+	Level   *int `json:"level"`
+	Split   *int `json:"split"`
 }
 
 // loadOrCreateManifest reads the layout manifest, writing a fresh one at the
 // given initial shard count (a power of two) when the directory is new.
 func loadOrCreateManifest(dir string, initialShards int) (layoutManifest, error) {
-	path := filepath.Join(dir, manifestName)
-	raw, err := os.ReadFile(path) //nolint:gosec // path derives from the configured storage dir.
-	if err == nil {
-		return parseManifest(path, raw)
-	}
-	level, err := exactLog2(initialShards)
-	if err != nil {
-		return layoutManifest{}, fmt.Errorf("initial shard count: %w", err)
-	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return layoutManifest{}, fmt.Errorf("create storage directory: %w", err)
-	}
-	manifest := layoutManifest{Level: level, Split: 0}
-	if err := writeManifest(dir, manifest); err != nil {
-		return layoutManifest{}, err
-	}
-
-	return manifest, nil
+	return prepareManifest(dir, initialShards)
 }
 
 // parseManifest decodes a manifest file, converting a version-1 flat shard
 // count to the equivalent linear-hashing state — a power-of-two N is state
 // (log2 N, 0), so an existing vault adopts the scheme with no data migration.
-func parseManifest(path string, raw []byte) (layoutManifest, error) {
+func parseManifest(path string, raw []byte) (layoutManifest, int, error) {
 	corrupt := func(detail string) error {
 		return fmt.Errorf("corrupt shard manifest at %s: %s", path, detail)
 	}
 	var doc manifestDoc
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return layoutManifest{}, fmt.Errorf("corrupt shard manifest at %s: %w", path, err)
+		return layoutManifest{}, 0, fmt.Errorf("corrupt shard manifest at %s: %w", path, err)
 	}
 	switch doc.Version {
 	case 1:
 		level, err := exactLog2(doc.Shards)
 		if err != nil {
-			return layoutManifest{}, corrupt(err.Error())
+			return layoutManifest{}, 0, corrupt(err.Error())
+		}
+		if doc.Shards > maxShards {
+			return layoutManifest{}, 0, corrupt(fmt.Sprintf("shard count %d", doc.Shards))
 		}
 
-		return layoutManifest{Level: level, Split: 0}, nil
-	case 2:
-		if doc.Level < 0 || doc.Split < 0 || doc.Split >= 1<<doc.Level {
-			return layoutManifest{}, corrupt(fmt.Sprintf("level %d split %d", doc.Level, doc.Split))
+		return layoutManifest{Level: level, Split: 0}, doc.Version, nil
+	case 2, 3:
+		if doc.Level == nil || doc.Split == nil {
+			return layoutManifest{}, 0, corrupt("missing routing fields")
+		}
+		level, split := *doc.Level, *doc.Split
+		if level < 0 || level >= bits.Len(uint(maxShards)) || split < 0 ||
+			split >= 1<<level || split > maxShards-(1<<level) {
+			return layoutManifest{}, 0, corrupt(fmt.Sprintf("level %d split %d", level, split))
 		}
 
-		return layoutManifest{Level: doc.Level, Split: doc.Split}, nil
+		return layoutManifest{Level: level, Split: split}, doc.Version, nil
 	default:
-		return layoutManifest{}, corrupt(fmt.Sprintf("unknown version %d", doc.Version))
+		return layoutManifest{}, 0, corrupt(fmt.Sprintf("unknown version %d", doc.Version))
 	}
 }
 
@@ -93,15 +84,17 @@ func parseManifest(path string, raw []byte) (layoutManifest, error) {
 // half-written manifest.
 func writeManifest(dir string, m layoutManifest) error {
 	path := filepath.Join(dir, manifestName)
-	tmp := path + ".tmp"
-	encoded := fmt.Appendf(nil, `{"version":2,"level":%d,"split":%d}`, m.Level, m.Split)
-	if err := os.WriteFile(tmp, encoded, 0o600); err != nil {
-		return fmt.Errorf("write shard manifest: %w", err)
+	tmp, err := writeManifestFile(path+".tmp", m)
+	if err != nil {
+		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := renameManifestFile(tmp, path); err != nil {
 		_ = os.Remove(tmp)
 
 		return fmt.Errorf("commit shard manifest: %w", err)
+	}
+	if err := syncManifestDirectoryAncestry(dir); err != nil {
+		return &manifestDurabilityError{cause: err}
 	}
 
 	return nil

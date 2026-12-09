@@ -175,7 +175,7 @@
 </div>
 {{else}}
 {{if not .Documents.ScanFailed}}
-<div class="cds-empty" role="status">No documents match.</div>
+<div class="cds-empty" role="status">{{if .Documents.Sampled}}No matching documents were found in the scanned sample. The scan stopped before all documents were examined.{{else}}No documents match.{{end}}</div>
 {{end}}
 {{end}}
 {{end}}

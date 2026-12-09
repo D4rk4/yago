@@ -32,6 +32,7 @@ func (i postingIntake) Receive(
 		return i.busyReceipt(), nil
 	}
 
+	i.warmPostingPages(ctx, entries)
 	referenced, busy, err := i.storeEntries(ctx, entries)
 	if err != nil {
 		return Receipt{}, err

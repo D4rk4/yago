@@ -36,7 +36,7 @@ func selectWaitingPurgePostings(
 	t.Helper()
 
 	v := openTestVault(t)
-	storage, err := openNodeStorage(v, "")
+	storage, err := openNodeStorage(t.Context(), v, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -122,7 +122,7 @@ func distributeSingleDHTSelection(
 ) (nodeStorage, dhtexchange.DistributionReceipt) {
 	t.Helper()
 
-	storage, err := openNodeStorage(openTestVault(t), "")
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -136,7 +136,7 @@ func distributeSingleDHTSelection(
 		storage.urlDirectory,
 		func(context.Context) []yagomodel.Seed { return []yagomodel.Seed{peer} },
 		dhtexchange.OutboundFeederConfig{Redundancy: 1, MinimumPeerAgeDays: -1},
-	).Feed(ctx)
+	).Feed(ctx, nil)
 	if err != nil || feed.State != dhtexchange.OutboundFeedEnqueued {
 		t.Fatalf("Feed = %#v, %v", feed, err)
 	}

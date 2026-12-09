@@ -50,7 +50,7 @@ func (q *DurableOrderQueue) indexedAutomaticDiscoveryLeaseTx(
 	if record.DiscoveryKey == key {
 		return leaseKey, record, true, nil
 	}
-	matches, err := automaticDiscoveryOrderMatchesKey(record.OrderData, key)
+	matches, err := crawlOrderRequestsURL(record.OrderData, key)
 	if err != nil || !matches {
 		return nil, leaseRecord{}, false, err
 	}
@@ -71,7 +71,7 @@ func (q *DurableOrderQueue) scanAutomaticDiscoveryLeaseTx(
 		matches := record.DiscoveryKey == key
 		if !matches {
 			var err error
-			matches, err = automaticDiscoveryOrderMatchesKey(record.OrderData, key)
+			matches, err = crawlOrderRequestsURL(record.OrderData, key)
 			if err != nil {
 				return false, err
 			}

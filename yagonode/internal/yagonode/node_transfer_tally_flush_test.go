@@ -32,6 +32,12 @@ func (f *recordingTransferTallyFlusher) Flush(ctx context.Context) error {
 	return f.err
 }
 
+func TestTransferTallyFlushInterval(t *testing.T) {
+	if transferTallyFlushInterval != 30*time.Second {
+		t.Fatalf("transfer tally flush interval = %v, want 30s", transferTallyFlushInterval)
+	}
+}
+
 func TestTransferTallyFlushesPeriodicallyUntilShutdown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ticks := make(chan time.Time, 1)

@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/blevesearch/bleve/v2"
+
+	"github.com/D4rk4/yago/yagonode/internal/operationerror"
 )
 
 const (
@@ -61,19 +63,28 @@ func (b *BleveDiskIndex) warm(ctx context.Context) {
 		report.attempted++
 		request := bleve.NewSearchRequest(bleve.NewMatchAllQuery())
 		request.Size = 1
-		if _, err := b.alias.SearchInContext(warmupContext, request); err != nil {
+		result, err := b.alias.SearchInContext(warmupContext, request)
+		if err != nil && !operationerror.Only(err, ctx.Err()) {
 			report.recordFailure(-1, "_id", "match-all", err)
+		}
+		if result != nil && result.Status != nil {
+			for _, shardError := range result.Status.Errors {
+				if !operationerror.Only(shardError, ctx.Err()) {
+					report.recordFailure(-1, "_id", "match-all", shardError)
+				}
+			}
 		}
 	}
 	if report.interruption == nil {
 		report.merge(warmBleveLexicalDictionaries(warmupContext, b.shards))
 	}
-	if report.failures == 0 && report.interruption == nil {
+	if report.failures == 0 && (ctx.Err() != nil || report.interruption == nil) {
 		return
 	}
 	attributes := []any{
 		slog.Int("attempted", report.attempted),
 		slog.Int("failures", report.failures),
+		slog.Any("interruption", report.interruption),
 	}
 	if report.firstFailure.err != nil {
 		attributes = append(
@@ -83,9 +94,6 @@ func (b *BleveDiskIndex) warm(ctx context.Context) {
 			slog.String("operation", report.firstFailure.operation),
 			slog.Any("error", report.firstFailure.err),
 		)
-	}
-	if report.interruption != nil {
-		attributes = append(attributes, slog.Any("interruption", report.interruption))
 	}
 	slog.WarnContext(ctx, bleveLexicalWarmupIncompleteMessage, attributes...)
 }

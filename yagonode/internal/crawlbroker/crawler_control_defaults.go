@@ -8,11 +8,12 @@ import (
 
 func crawlerControlDefaultsFor(cfg Config) (crawlerControlDefaults, error) {
 	fetchWorkers := cfg.FetchWorkers
-	if fetchWorkers <= 0 {
+	if fetchWorkers <= 0 || fetchWorkers > yagocrawlcontract.MaximumFetchWorkerConcurrency {
 		fetchWorkers = yagocrawlcontract.DefaultFetchWorkerConcurrency
 	}
 	maximumActiveRuns := cfg.MaximumActiveRuns
-	if maximumActiveRuns <= 0 {
+	if maximumActiveRuns <= 0 ||
+		maximumActiveRuns > yagocrawlcontract.MaximumActiveCrawlRunConcurrency {
 		maximumActiveRuns = yagocrawlcontract.DefaultActiveCrawlRunConcurrency
 	}
 	processPagesPerSecond := cfg.ProcessPagesPerSecond

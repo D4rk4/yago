@@ -170,6 +170,8 @@ components:
     in: internal/rankingmodel/**
   rankingtrain:
     in: internal/rankingtrain/**
+  observationorder:
+    in: internal/observationorder/**
   recrawlfrontier:
     in: internal/recrawlfrontier/**
   remotecrawl:
@@ -178,6 +180,8 @@ components:
     in: internal/searchremote/**
   tracectx:
     in: internal/tracectx/**
+  operationerror:
+    in: internal/operationerror/**
   redirectpurge:
     in: internal/redirectpurge/**
   publicrobots:
@@ -257,7 +261,11 @@ vendors:
       - github.com/D4rk4/yago/yagopdf
       - github.com/D4rk4/yago/yagopdf/**
   bbolt:
-    in: go.etcd.io/bbolt
+    in:
+      - go.etcd.io/bbolt
+      - go.etcd.io/bbolt/errors
+  unix:
+    in: golang.org/x/sys/unix
   raymond:
     in:
       - github.com/mailgun/raymond/v2
@@ -328,6 +336,7 @@ deps:
       - readpriority
     canUse:
       - bbolt
+      - unix
       - xxhash
       - klauspost-compress
       - xorfilter
@@ -683,6 +692,7 @@ deps:
       - readpriority
   searchindex:
     mayDependOn:
+      - operationerror
       - searchindex
       - sitehost
       - documentstore
@@ -701,6 +711,7 @@ deps:
     mayDependOn:
       - searchlocal
       - searchcore
+      - queryidentifier
       - searcheval
       - searchindex
       - stopwords
@@ -767,6 +778,7 @@ deps:
   recrawlfrontier:
     mayDependOn:
       - recrawlfrontier
+      - observationorder
       - vault
       - memvault
       - boltvault
@@ -806,6 +818,9 @@ deps:
     mayDependOn:
       - redirectpurge
       - documentstore
+      - vault
+      - memvault
+      - boltvault
     canUse:
       - yagomodel
   searchremote:
@@ -960,6 +975,7 @@ deps:
   crawlresults:
     mayDependOn:
       - crawlresults
+      - observationorder
       - contentcluster
       - contentprior
       - contentsafety
@@ -1011,6 +1027,7 @@ deps:
       - yagoproto
   yagonode:
     mayDependOn:
+      - operationerror
       - contentcluster
       - tracectx
       - redirectpurge

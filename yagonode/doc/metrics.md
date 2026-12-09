@@ -120,16 +120,18 @@ The registry publishes:
   advances by its bounded item count; a rejection or empty decision advances by
   one. Peer hashes, URLs, and errors are never metric labels.
 
-The DHT Prometheus series are separate from the cumulative sent/received word
-and URL values advertised in the peer seed. Seed tallies include unflushed
-in-memory observations and coalesce them for one second. Each changed counter
-then uses an independent single-record transaction, so a later failure retains
-only that counter and the not-yet-attempted counters without replaying committed
-values. Graceful shutdown drains after HTTP and background transfer producers
-quiesce, using a fresh five-second context. A failed flush remains visible in
-the live seed totals and is retried on a later cycle. A process or host crash can
-lose all pending observations since the last successful counter flush, including
-more than one interval when storage failures persist.
+The DHT Prometheus series are separate from the cumulative sent and received word
+and URL values in the peer seed. Seed tallies include unflushed in-memory
+observations. They coalesce the observations for 30 seconds. Each changed counter
+then uses an independent single-record transaction. A later failure retains only
+that counter and the not-yet-attempted counters. Committed values are not replayed.
+While the periodic worker runs, a failed flush remains pending. The next cycle
+retries the pending values. Graceful shutdown drains after HTTP and background
+transfer producers stop. The drain uses a fresh five-second context. If the final
+drain fails, the node logs one warning and does not retry. The pending values stay
+in memory and are lost when the process exits. A process or host crash can lose
+all pending observations since the last successful counter flush. Storage failures
+can extend that period beyond one interval.
 
 ## Registration
 

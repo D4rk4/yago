@@ -82,7 +82,9 @@ reservation. Ingest reserves the batch source URL plus the document's normalized
 and canonical source identities after admission and holds them through content
 cluster assignment, document and Bleve publication, anchor publication, URL
 metadata, stale-RWI cleanup, posting intake, observation completion, and
-acknowledgement. Deletion canonicalizes, deduplicates, and sorts its known source
+acknowledgement. Posting intake warms posting pages with up to eight background
+readers before the write. Durability, visibility, and recovery do not change.
+Deletion canonicalizes, deduplicates, and sorts its known source
 URLs before reserving them. The reservation is scoped to those sources, so
 unrelated crawls remain concurrent and a global ingest lock is unnecessary.
 

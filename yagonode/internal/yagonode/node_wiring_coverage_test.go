@@ -58,7 +58,7 @@ func TestCrawlQueueDepthSurfacesBrokerError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("memvault: %v", err)
 	}
-	storage, err := openNodeStorage(v, "")
+	storage, err := openNodeStorage(t.Context(), v, "")
 	if err != nil {
 		t.Fatalf("open storage: %v", err)
 	}
@@ -72,6 +72,7 @@ func TestCrawlQueueDepthSurfacesBrokerError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build crawl runtime: %v", err)
 	}
+	t.Cleanup(runtimeProcess.Close)
 	runtime := runtimeProcess.(*crawlRuntime)
 	if err := v.Close(); err != nil {
 		t.Fatalf("close vault: %v", err)

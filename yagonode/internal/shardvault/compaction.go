@@ -2,9 +2,11 @@ package shardvault
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	bolt "go.etcd.io/bbolt"
 
@@ -17,41 +19,40 @@ import (
 // and the exclusive pause stays bounded to the shards that actually need
 // reclaiming. They are vars so a test can lower the size floor.
 var (
-	compactFreeRatio = int64(4)
-	compactMinBytes  = int64(8) << 20
+	compactFreeRatio             = int64(4)
+	compactMinBytes              = int64(8) << 20
+	recoverCompactionRootRecords = (*engine).recoverRootRecordsLocked
 )
 
 const (
-	// compactTxMaxSize bounds bolt.Compact's per-transaction copy so a large
-	// shard does not build one giant write transaction.
-	compactTxMaxSize = int64(16) << 20
-	compactingSuffix = ".compacting"
+	compactingSuffix                 = ".compacting"
+	compactedFillPercent             = 1.0
+	compactedShardSourceCloseMessage = "compacted shard source close failed"
 )
 
 // Compact rewrites the shards whose freelist has grown large, returning the
 // freed pages to the OS (UsedBytes already excludes them, but the files keep
-// their high-water size until compacted). Each shard is compacted under the
-// exclusive gate so no transaction touches it while its file is swapped, and
-// the gate is released between shards, so the pause is bounded to one
-// over-full shard at a time (ADR-0036 C).
+// their high-water size until compacted).
 func (e *engine) Compact(ctx context.Context) (vault.CompactResult, error) {
 	var result vault.CompactResult
-	e.globalGate.Lock()
-	recoveryErr := e.recoverRootRecordsLocked(ctx, slog.Default())
-	e.globalGate.Unlock()
-	if recoveryErr != nil {
-		return result, fmt.Errorf("recover root records before compaction: %w", recoveryErr)
+	select {
+	case e.maintenanceAdmission <- struct{}{}:
+	case <-ctx.Done():
+		return result, fmt.Errorf("acquire maintenance admission: %w", ctx.Err())
 	}
-	// Snapshot the count under the gate: a concurrent split can grow e.shards, and
-	// any shard added after this point is compacted on the next pass.
+	defer func() { <-e.maintenanceAdmission }()
+	if err := e.recoverBeforeMaintenance(ctx); err != nil {
+		return result, fmt.Errorf("recover root records before compaction: %w", err)
+	}
+	if err := acquireGlobalRead(ctx, &e.lifecycle); err != nil {
+		return result, err
+	}
+	defer e.lifecycle.RUnlock()
 	e.globalGate.RLock()
 	count := len(e.shards)
 	e.globalGate.RUnlock()
 	for i := range count {
-		if err := ctx.Err(); err != nil {
-			return result, fmt.Errorf("context: %w", err)
-		}
-		reclaimed, compacted, err := e.compactShard(i)
+		reclaimed, compacted, err := e.compactShard(ctx, i)
 		if err != nil {
 			return result, fmt.Errorf("compact shard %d: %w", i, err)
 		}
@@ -64,14 +65,19 @@ func (e *engine) Compact(ctx context.Context) (vault.CompactResult, error) {
 	return result, nil
 }
 
-// compactShard rewrites one shard under the exclusive gate when its freelist is
-// large enough to be worth reclaiming, reporting the bytes reclaimed and
-// whether it compacted. A failure before the swap leaves the original serving.
-func (e *engine) compactShard(index int) (int64, bool, error) {
-	e.globalGate.Lock()
-	defer e.globalGate.Unlock()
-
+func (e *engine) compactShard(ctx context.Context, index int) (int64, bool, error) {
+	intent := e.shardLeases.intent(index)
+	if err := e.shardLeases.acquireExclusive(ctx, index, intent); err != nil {
+		return 0, false, err
+	}
+	defer e.shardLeases.releaseExclusive(index, intent)
+	e.globalGate.RLock()
 	db := e.shards[index]
+	failure := e.shardFailures[index]
+	e.globalGate.RUnlock()
+	if failure != nil {
+		return 0, false, failure
+	}
 	before, free, err := shardSizeAndFree(db)
 	if err != nil {
 		return 0, false, err
@@ -84,26 +90,34 @@ func (e *engine) compactShard(index int) (int64, bool, error) {
 	tmp := path + compactingSuffix
 	// Compact into a fresh file while the original stays open; any failure here
 	// leaves e.shards[index] untouched and serving.
-	if err := compactInto(db, tmp); err != nil {
+	if err := compactInto(ctx, db, tmp); err != nil {
 		return 0, false, err
 	}
 
-	reopened, err := swapShard(db, tmp, path)
+	reopened, after, err := swapShard(db, tmp, path, index)
+	var uncertain *shardDurabilityError
+	if errors.As(err, &uncertain) {
+		e.globalGate.Lock()
+		e.shardFailures[index] = err
+		e.globalGate.Unlock()
+	}
 	if reopened != nil {
 		reopened.NoSync = e.deferFsync.Load()
+		e.globalGate.Lock()
 		e.shards[index] = reopened
 		e.scheduleWordFilterRebuild(index)
+		e.globalGate.Unlock()
+		if err != nil {
+			slog.WarnContext(
+				ctx,
+				compactedShardSourceCloseMessage,
+				slog.Int("shard", index),
+				slog.Any("error", err),
+			)
+		}
+		return max(before-after, 0), true, nil
 	}
-	if err != nil {
-		return 0, false, err
-	}
-
-	after, _, err := shardSizeAndFree(reopened)
-	if err != nil {
-		return 0, false, err
-	}
-
-	return max(before-after, 0), true, nil
+	return 0, false, err
 }
 
 // worthCompacting reports whether a shard's freelist is large enough that a
@@ -114,7 +128,7 @@ func worthCompacting(size, free int64) bool {
 
 // compactInto copies the live pages of src into a fresh temporary file at tmp,
 // clearing any stale leftover first. It does not touch src beyond reading it.
-func compactInto(src *bolt.DB, tmp string) error {
+func compactInto(ctx context.Context, src *bolt.DB, tmp string) error {
 	if err := validateStructuralRoot(src); err != nil {
 		return err
 	}
@@ -126,13 +140,16 @@ func compactInto(src *bolt.DB, tmp string) error {
 	if err != nil {
 		return fmt.Errorf("open compaction target: %w", err)
 	}
-	if err := bolt.Compact(dst, src, compactTxMaxSize); err != nil {
+	if err := copyShardRecords(ctx, src, dst, shardRecordSelection{
+		keeps:       func([]byte, []byte) bool { return true },
+		fillPercent: compactedFillPercent,
+	}); err != nil {
 		_ = dst.Close()
 		_ = os.Remove(tmp)
 
 		return fmt.Errorf("compact: %w", err)
 	}
-	if err := closeDB(dst); err != nil {
+	if err := closeCopiedShard(dst); err != nil {
 		_ = os.Remove(tmp)
 
 		return fmt.Errorf("close compaction target: %w", err)
@@ -141,30 +158,36 @@ func compactInto(src *bolt.DB, tmp string) error {
 	return nil
 }
 
-// swapShard closes the original shard, renames the compacted temporary over it,
-// and reopens it. It returns the handle to install: the compacted file on
-// success, or — if the rename fails, leaving the untouched original at path —
-// the reopened original alongside the error, so the shard keeps serving.
-func swapShard(src *bolt.DB, tmp, path string) (*bolt.DB, error) {
-	if err := closeDB(src); err != nil {
+func swapShard(src *bolt.DB, tmp, path string, shard int) (*bolt.DB, int64, error) {
+	info, err := os.Stat(tmp)
+	if err != nil {
+		return nil, 0, fmt.Errorf("inspect compaction target: %w", err)
+	}
+	reopened, err := openReservedShard(tmp, shard)
+	if err != nil {
 		_ = os.Remove(tmp)
 
-		return nil, fmt.Errorf("close shard: %w", err)
+		return nil, 0, fmt.Errorf("reopen compacted shard %d at %s: %w", shard, tmp, err)
+	}
+	if err := syncDB(reopened); err != nil {
+		_ = closeDB(reopened)
+		_ = os.Remove(tmp)
+
+		return nil, 0, fmt.Errorf("sync compacted shard: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
+		_ = closeDB(reopened)
 		_ = os.Remove(tmp)
-		reopened, reopenErr := openBolt(path, 0o600, openTimeoutOptions())
-		if reopenErr != nil {
-			return nil, fmt.Errorf("swap shard: %w (reopen failed: %w)", err, reopenErr)
-		}
 
-		return reopened, fmt.Errorf("swap shard: %w", err)
+		return nil, 0, fmt.Errorf("swap shard: %w", err)
+	}
+	if err := syncShardDirectoryAncestry(filepath.Dir(path)); err != nil {
+		_ = closeDB(reopened)
+		return nil, 0, &shardDurabilityError{cause: err}
+	}
+	if err := closeDB(src); err != nil {
+		return reopened, info.Size(), fmt.Errorf("close shard: %w", err)
 	}
 
-	reopened, err := openBolt(path, 0o600, openTimeoutOptions())
-	if err != nil {
-		return nil, fmt.Errorf("reopen compacted shard: %w", err)
-	}
-
-	return reopened, nil
+	return reopened, info.Size(), nil
 }

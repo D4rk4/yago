@@ -62,6 +62,7 @@ type BleveDiskIndex struct {
 	searchReadAdmission chan struct{}
 	randomIndex         func(int) (int, error)
 	now                 func() time.Time
+	indexChangeVersion
 }
 
 // diskShard picks the shard for one document id.
@@ -214,6 +215,7 @@ func (b *BleveDiskIndex) Index(
 	if !b.unconfirmedWrites.contains(shardNumber) && shardHoldsIndexedForm(shard, id, indexed) {
 		return nil
 	}
+	b.recordWriteAttempt()
 	err = shard.Index(id, indexed)
 	b.unconfirmedWrites.record(shardNumber, err)
 	if err != nil {
@@ -240,6 +242,7 @@ func (b *BleveDiskIndex) Delete(ctx context.Context, docID string) error {
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
+	b.recordWriteAttempt()
 	if err := diskShard(b.shards, docID).Delete(docID); err != nil {
 		return fmt.Errorf("delete document: %w", err)
 	}
@@ -335,7 +338,7 @@ func (b *BleveDiskIndex) collectHits(
 // stored document can answer, forcing the hit loop to hydrate past a full
 // page for honest totals.
 func hasPostFilters(req SearchRequest) bool {
-	return req.SafeSearch ||
+	return req.SafeSearch || req.HyphenatedIdentifier.First != "" ||
 		req.Language != "" ||
 		req.SiteHost != "" ||
 		len(req.IncludeDomain) > 0 ||

@@ -193,11 +193,12 @@ func assembleNode(
 	vault *vault.Vault,
 	client *http.Client,
 	telemetry nodeTelemetry,
-) (node, error) {
+) (_ node, err error) {
 	identity, storage, err := openNodeCore(ctx, config, vault, telemetry.storagePressure)
 	if err != nil {
 		return node{}, err
 	}
+	defer closeIndexOnFailure(storage.searchIndex, &err)
 	storage = storageWithGrowthAdmission(storage, telemetry.storagePressure)
 	remoteCrawl, err := openNodeRemoteCrawlBroker(config, vault, storage, telemetry)
 	if err != nil {
@@ -260,7 +261,6 @@ func assembleNode(
 		rwiBackfill: backfill,
 	})
 	assembledLifecycle = true
-
 	return assembled, nil
 }
 
@@ -732,7 +732,7 @@ func openNodeCore(
 	if err != nil {
 		return nodeidentity.Identity{}, nodeStorage{}, err
 	}
-	storage, err := openRuntimeNodeStorage(vault, config.SearchIndexPath, admissions...)
+	storage, err := openRuntimeNodeStorage(ctx, vault, config.SearchIndexPath, admissions...)
 	if err != nil {
 		return nodeidentity.Identity{}, nodeStorage{}, err
 	}

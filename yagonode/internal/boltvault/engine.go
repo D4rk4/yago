@@ -7,6 +7,7 @@ package boltvault
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -97,9 +98,15 @@ func (e *engine) Update(ctx context.Context, fn func(vault.EngineTxn) error) err
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("context: %w", err)
 		}
+		if !holdsPendingWrites(tx) {
+			return errNoPendingWrites
+		}
 
 		return nil
 	}); err != nil {
+		if errors.Is(err, errNoPendingWrites) {
+			return nil
+		}
 		if storageAtCapacityError(err) {
 			return vault.ErrAtCapacity
 		}
@@ -156,6 +163,12 @@ func (b boltBucket) Contains(key vault.Key) bool {
 }
 
 func (b boltBucket) Put(key vault.Key, val []byte) error {
+	if existing := b.bucket.Get(
+		key,
+	); b.bucket.Writable() && existing != nil &&
+		bytes.Equal(existing, val) {
+		return nil
+	}
 	if err := b.bucket.Put(key, val); err != nil {
 		return fmt.Errorf("store: %w", err)
 	}

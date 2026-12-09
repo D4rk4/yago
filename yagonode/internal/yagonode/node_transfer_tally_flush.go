@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	transferTallyFlushInterval = time.Second
+	transferTallyFlushInterval = 30 * time.Second
 	transferTallyDrainTimeout  = 5 * time.Second
 )
 

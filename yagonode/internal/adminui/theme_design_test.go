@@ -119,7 +119,9 @@ func TestPortalDesignTabsRenderEditors(t *testing.T) {
 		"/admin/assets/vendor/grapes.min.js",
 		"/admin/assets/vendor/codemirror.min.js",
 		"/admin/assets/vendor/cm-simple.min.js",
+		embeddedAdminAssetCatalog["portal_script_preservation.js"].reference,
 		embeddedAdminAssetCatalog["portal_designer.js"].reference,
+		`class="designer-alert designer-visual-alert" role="alert" hidden`,
 	} {
 		if !strings.Contains(got.body, want) {
 			t.Errorf("design tabs missing %q", want)
@@ -129,6 +131,14 @@ func TestPortalDesignTabsRenderEditors(t *testing.T) {
 	handlebars := strings.Index(got.body, "/cm-handlebars.min.js")
 	if simple < 0 || handlebars < 0 || simple > handlebars {
 		t.Error("CodeMirror simple mode must load before Handlebars mode")
+	}
+	preservation := strings.Index(
+		got.body,
+		embeddedAdminAssetCatalog["portal_script_preservation.js"].reference,
+	)
+	designer := strings.Index(got.body, embeddedAdminAssetCatalog["portal_designer.js"].reference)
+	if preservation < 0 || designer < 0 || preservation > designer {
+		t.Error("script preservation must load before the designer")
 	}
 	if got.header.Get("Content-Security-Policy") != portalContentPol {
 		t.Errorf("portal page CSP = %q, want the editor policy",
@@ -382,6 +392,7 @@ func TestPortalDesignVendorAssetsServed(t *testing.T) {
 		"/admin/assets/vendor/font-awesome.min.css",
 		"/admin/assets/fonts/fontawesome-webfont.woff2",
 		"/admin/assets/portal_designer.js",
+		"/admin/assets/portal_script_preservation.js",
 		"/admin/assets/portal_designer.css",
 	} {
 		got := do(t, console, path)
@@ -438,11 +449,10 @@ func assertPortalDesignerBootstrap(t *testing.T, path string, got capture) {
 			`avoidProtected: true, keepUnusedStyles: true`,
 			`webpagePlugin(editor, { useCustomTheme: false })`,
 			`cssIcons: "/admin/assets/vendor/font-awesome.min.css?v=4.7.0"`,
-			`preserveScripts(tplCM.getValue())`,
-			`docParts = splitDocument(preservedScripts.document)`,
-			`data-yago-preserved-script=`,
-			`docParts.prefix + visualComponents(grapes) + docParts.suffix`,
-			`document.replace(marker, function (placeholder, token, rawIndex)`,
+			`window.yagoPortalScriptPreservation.preserve(tplCM.getValue())`,
+			`window.yagoPortalScriptPreservation.restore(`,
+			`visualComponents(grapes), docParts`,
+			`alert.hidden = false`,
 			`grapes.destroy()`,
 		} {
 			if !strings.Contains(got.body, want) {

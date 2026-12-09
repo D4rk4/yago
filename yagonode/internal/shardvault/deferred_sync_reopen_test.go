@@ -14,7 +14,7 @@ func TestCompactedShardKeepsDeferredFsyncMode(t *testing.T) {
 			e.SetDeferredFsync(deferred)
 			index := firstCompactableShard(t, e)
 
-			_, compacted, err := e.compactShard(index)
+			_, compacted, err := e.compactShard(context.Background(), index)
 			if err != nil || !compacted {
 				t.Fatalf("compactShard = %v, %v", compacted, err)
 			}

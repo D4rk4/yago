@@ -85,7 +85,10 @@ func (e *engine) noteWordKey(bucket vault.Name, key vault.Key) {
 	if e.wordFilterBucket == "" || bucket != e.wordFilterBucket || len(key) < e.wordFilterWidth {
 		return
 	}
-	e.wordFilters[e.route(bucket, key)].add(xxhash.Sum64(key[:e.wordFilterWidth]))
+	e.globalGate.RLock()
+	filter := e.wordFilters[e.route(bucket, key)]
+	filter.add(xxhash.Sum64(key[:e.wordFilterWidth]))
+	e.globalGate.RUnlock()
 }
 
 // canSkipShard reports whether shard index provably lacks the term whose key is
@@ -98,5 +101,9 @@ func (e *engine) canSkipShard(index int, bucket vault.Name, prefix vault.Key) bo
 		return false
 	}
 
-	return !e.wordFilters[index].mayContain(xxhash.Sum64(prefix))
+	e.globalGate.RLock()
+	filter := e.wordFilters[index]
+	result := !filter.mayContain(xxhash.Sum64(prefix))
+	e.globalGate.RUnlock()
+	return result
 }

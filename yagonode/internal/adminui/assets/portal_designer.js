@@ -7,74 +7,6 @@
   var CSS_START = "/* grapes:start */";
   var CSS_END = "/* grapes:end */";
 
-  function splitDocument(src) {
-    var match = src.match(/^([\s\S]*?<body[^>]*>)([\s\S]*?)(<\/body>[\s\S]*)$/i);
-    if (!match) {
-      return { prefix: "", body: src, suffix: "" };
-    }
-    return { prefix: match[1], body: match[2], suffix: match[3] };
-  }
-
-  function preservationToken(src) {
-    var used = Object.create(null);
-    var pattern = /yago-preserved-markup-(\d+)-marker/g;
-    var match = null;
-    while ((match = pattern.exec(src)) !== null) {
-      used[match[1]] = true;
-    }
-    var sequence = 0;
-    while (used[sequence]) {
-      sequence++;
-    }
-    return "yago-preserved-markup-" + sequence + "-marker";
-  }
-
-  function preserveScripts(src) {
-    var token = preservationToken(src);
-    var blocks = [];
-    var document = src.replace(
-      /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,
-      function (block) {
-        var index = blocks.length;
-        blocks.push(block);
-        return '<template data-yago-preserved-script="' + token + ":" +
-          index + '"></template>';
-      }
-    );
-    return { document: document, blocks: blocks, token: token };
-  }
-
-  function restoreScripts(document, preservation) {
-    var restored = [];
-    var marker = /<template\b(?=[^>]*\bdata-yago-preserved-script=["'](yago-preserved-markup-\d+-marker):(\d+)["'])[^>]*>[\s\S]*?<\/template\s*>/gi;
-    var html = document.replace(marker, function (placeholder, token, rawIndex) {
-      if (token !== preservation.token) {
-        return placeholder;
-      }
-      var index = Number(rawIndex);
-      if (!Number.isInteger(index) || !preservation.blocks[index] || restored[index]) {
-        return "";
-      }
-      restored[index] = true;
-      return preservation.blocks[index];
-    });
-    var missing = "";
-    for (var j = 0; j < preservation.blocks.length; j++) {
-      if (!restored[j]) {
-        missing += preservation.blocks[j];
-      }
-    }
-    if (missing) {
-      var bodyEnd = html.toLowerCase().lastIndexOf("</body>");
-      if (bodyEnd === -1) {
-        html += missing;
-      } else {
-        html = html.slice(0, bodyEnd) + missing + html.slice(bodyEnd);
-      }
-    }
-    return html;
-  }
-
   function visualComponents(editor) {
     var wrapper = editor.getWrapper();
     if (wrapper && typeof wrapper.getInnerHTML === "function") {
@@ -126,7 +58,8 @@
     var cssArea = root.querySelector("textarea[data-designer-styles]");
     var canvas = root.querySelector(".designer-canvas");
     var toggle = root.querySelector(".designer-toggle");
-    if (!form || !tplArea || !cssArea || !canvas || !toggle ||
+    var alert = root.querySelector(".designer-visual-alert");
+    if (!form || !tplArea || !cssArea || !canvas || !toggle || !alert ||
         typeof CodeMirror === "undefined") {
       return;
     }
@@ -156,9 +89,8 @@
       if (!grapes || !docParts) {
         return;
       }
-      tplCM.setValue(restoreScripts(
-        docParts.prefix + visualComponents(grapes) + docParts.suffix,
-        docParts.preservation
+      tplCM.setValue(window.yagoPortalScriptPreservation.restore(
+        visualComponents(grapes), docParts
       ));
       cssCM.setValue(mergeGrapesCss(
         cssCM.getValue(),
@@ -170,9 +102,17 @@
       if (typeof grapesjs === "undefined") {
         return;
       }
-      var preservedScripts = preserveScripts(tplCM.getValue());
-      docParts = splitDocument(preservedScripts.document);
-      docParts.preservation = preservedScripts;
+      var preservedScripts = window.yagoPortalScriptPreservation.preserve(tplCM.getValue());
+      if (preservedScripts.error) {
+        alert.textContent = preservedScripts.error === "script" ?
+          "Complete the script element before you open the visual editor." :
+          "The visual editor cannot preserve this markup. Use the code editor.";
+        alert.hidden = false;
+        return;
+      }
+      alert.textContent = "";
+      alert.hidden = true;
+      docParts = preservedScripts;
       var styleParts = splitPortalStyles(cssCM.getValue());
       var plugins = [];
       if (typeof window["grapesjs-preset-webpage"] !== "undefined") {

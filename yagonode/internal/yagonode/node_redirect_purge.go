@@ -2,8 +2,10 @@ package yagonode
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 
+	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/eviction"
 	"github.com/D4rk4/yago/yagonode/internal/redirectpurge"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
@@ -13,12 +15,24 @@ type redirectCorpusPurge interface {
 	Run(context.Context)
 }
 
+const messageRedirectPurgeCheckpointsUnavailable = "redirect purge checkpoints unavailable"
+
 func newNodeRedirectPurge(storage nodeStorage, v *vault.Vault) redirectCorpusPurge {
-	stored := storage.storedDocuments()
+	batches, _ := storage.documentDirectory.(documentstore.StoredDocumentBatchReader)
 	documents := storage.documentEvictor()
-	if v == nil || stored == nil || documents == nil || storage.searchIndex == nil ||
+	if v == nil || batches == nil || documents == nil || storage.searchIndex == nil ||
 		storage.postingPurger == nil || storage.references == nil ||
 		storage.urlEvictor == nil || storage.urlDirectory == nil {
+		return nil
+	}
+	checkpoints, err := redirectpurge.OpenSweepCheckpoints(v)
+	if err != nil {
+		slog.WarnContext(
+			context.Background(),
+			messageRedirectPurgeCheckpointsUnavailable,
+			slog.Any("error", err),
+		)
+
 		return nil
 	}
 	purger := eviction.NewEvictor(
@@ -30,7 +44,7 @@ func newNodeRedirectPurge(storage nodeStorage, v *vault.Vault) redirectCorpusPur
 		storage.urlDirectory,
 	)
 
-	return redirectpurge.New(stored, purger.PurgeResolved)
+	return redirectpurge.New(batches, checkpoints, purger.PurgeResolved)
 }
 
 // runRedirectPurge sweeps pre-SEARCH-28 search-engine tracking redirects out

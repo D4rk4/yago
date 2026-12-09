@@ -4,11 +4,15 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 func TestOpenReportsStableSequentialShardAndWordFilterProgress(t *testing.T) {
@@ -55,11 +59,12 @@ func TestOpenReportsStableSequentialShardAndWordFilterProgress(t *testing.T) {
 	}
 
 	records := decodeStartupRecords(t, output.Bytes())
-	if len(records) != minShards*2+2 {
-		t.Fatalf("records = %d, want %d", len(records), minShards*2+2)
+	if len(records) != minShards*2+3 {
+		t.Fatalf("records = %d, want %d", len(records), minShards*2+3)
 	}
 	assertStartupShardRecords(t, records, directory)
-	assertStartupWordFilterRecords(t, records[minShards*2:])
+	assertWordFilterRestoreRecord(t, records[minShards*2], 0, minShards)
+	assertStartupWordFilterRecords(t, records[minShards*2+1:])
 }
 
 func assertStartupShardRecords(t *testing.T, records []map[string]any, directory string) {
@@ -98,19 +103,30 @@ func assertStartupShardRecords(t *testing.T, records []map[string]any, directory
 	}
 }
 
+func assertWordFilterRestoreRecord(t *testing.T, record map[string]any, restored, rebuilding int) {
+	t.Helper()
+	if record["msg"] != wordFilterRestoreCompleted || record["level"] != "INFO" ||
+		record["total"] != float64(
+			restored+rebuilding,
+		) || record["restored"] != float64(restored) ||
+		record["rebuilding"] != float64(rebuilding) {
+		t.Fatalf("word-filter restore record = %#v", record)
+	}
+}
+
 func assertStartupWordFilterRecords(t *testing.T, records []map[string]any) {
 	t.Helper()
 	building := records[0]
 	built := records[1]
 	if building["msg"] != vaultWordFilterBuildingMessage ||
-		building["level"] != "DEBUG" ||
+		building["level"] != "INFO" ||
 		building["total"] != float64(minShards) ||
 		building["completed"] != float64(0) ||
 		building["duration"] != float64(0) {
 		t.Fatalf("word-filter building record = %#v", building)
 	}
 	if built["msg"] != vaultWordFilterCompleteMessage ||
-		built["level"] != "DEBUG" ||
+		built["level"] != "INFO" ||
 		built["total"] != float64(minShards) ||
 		built["completed"] != float64(minShards) ||
 		built["degradedShards"] != float64(0) ||
@@ -169,8 +185,8 @@ func TestOpenAtPublishesRuntimeStartupProgress(t *testing.T) {
 	}
 
 	records := decodeStartupRecords(t, output.Bytes())
-	if len(records) < minShards*2+1 || len(records) > minShards*2+2 {
-		t.Fatalf("records = %d, want %d or %d", len(records), minShards*2+1, minShards*2+2)
+	if len(records) < minShards*2+1 || len(records) > minShards*2+3 {
+		t.Fatalf("records = %d, want %d to %d", len(records), minShards*2+1, minShards*2+3)
 	}
 	assertStartupRecord(
 		t,
@@ -179,12 +195,14 @@ func TestOpenAtPublishesRuntimeStartupProgress(t *testing.T) {
 		0,
 		shardPath(legacyPath+".vault", 0),
 	)
-	if records[minShards*2]["msg"] != vaultWordFilterBuildingMessage {
-		t.Fatalf("word-filter record = %#v", records[minShards*2])
+	assertWordFilterRestoreRecord(t, records[minShards*2], 0, minShards)
+	if len(records) >= minShards*2+2 &&
+		records[minShards*2+1]["msg"] != vaultWordFilterBuildingMessage {
+		t.Fatalf("word-filter building record = %#v", records[minShards*2+1])
 	}
-	if len(records) == minShards*2+2 &&
-		records[minShards*2+1]["msg"] != vaultWordFilterCompleteMessage {
-		t.Fatalf("word-filter completion record = %#v", records[minShards*2+1])
+	if len(records) == minShards*2+3 &&
+		records[minShards*2+2]["msg"] != vaultWordFilterCompleteMessage {
+		t.Fatalf("word-filter completion record = %#v", records[minShards*2+2])
 	}
 }
 
@@ -213,9 +231,7 @@ func TestQuarantineWarningUsesHumanShardOrdinal(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	path := filepath.Join(t.TempDir(), "000000.vlt")
-	if err := os.WriteFile(path, bytes.Repeat([]byte{0xff}, 4096), 0o600); err != nil {
-		t.Fatalf("write damaged shard: %v", err)
-	}
+	checksumDamagedShard(t, path, false)
 	database, err := openOrQuarantineShard(path, 0)
 	if err != nil {
 		t.Fatalf("open quarantined shard: %v", err)
@@ -228,6 +244,62 @@ func TestQuarantineWarningUsesHumanShardOrdinal(t *testing.T) {
 		records[0]["level"] != "WARN" || records[0]["shard"] != float64(1) ||
 		records[0]["path"] != path {
 		t.Fatalf("quarantine record = %#v", records)
+	}
+}
+
+func TestQuarantineRefusalOmitsWarning(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*testing.T, string)
+		cause error
+	}{
+		{
+			name: "open timeout",
+			setup: func(t *testing.T, _ string) {
+				swapOpenBolt(t, func(string, os.FileMode, *bolt.Options) (*bolt.DB, error) {
+					return nil, boltErrors.ErrTimeout
+				})
+			},
+			cause: boltErrors.ErrTimeout,
+		},
+		{
+			name: "existing archive",
+			setup: func(t *testing.T, path string) {
+				checksumDamagedShard(t, path, false)
+				if err := os.WriteFile(
+					path+quarantineSuffix,
+					[]byte("previous archive"),
+					0o600,
+				); err != nil {
+					t.Fatalf("write archive: %v", err)
+				}
+			},
+			cause: os.ErrExist,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "000000.vlt")
+			test.setup(t, path)
+			previous := slog.Default()
+			var output bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&output, nil)))
+			t.Cleanup(func() { slog.SetDefault(previous) })
+
+			database, err := openOrQuarantineShard(path, 0)
+			if database != nil {
+				_ = database.Close()
+				t.Fatal("shard open succeeded")
+			}
+			if !errors.Is(err, test.cause) {
+				t.Fatalf("shard open error = %v, want %v", err, test.cause)
+			}
+			for _, record := range decodeStartupRecords(t, output.Bytes()) {
+				if record["msg"] == "vault shard quarantined" {
+					t.Errorf("unexpected quarantine record = %#v", record)
+				}
+			}
+		})
 	}
 }
 

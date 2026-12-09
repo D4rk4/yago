@@ -107,9 +107,12 @@ does not close outbound DHT distribution.
 
 The node binds every configured peer, operations, and public-search HTTP
 listener before starting its peer-presence loops. If any HTTP bind fails, it
-closes the listeners already opened and starts no announcement work. A first
-outbound greeting therefore cannot classify the node before its advertised peer
-HTTP endpoint is listening.
+closes the listeners already opened and starts no announcement work. It then
+stops the crawl broker and the peer lifecycle workers before it closes storage.
+The node waits for active crawl RPC handlers and broker workers before it closes
+the crawl state. The peer reputation writer gets the same bounded drain time as
+at a normal shutdown. A first outbound greeting therefore cannot classify the node before
+its advertised peer HTTP endpoint is listening.
 
 ### Storage admission
 
@@ -181,6 +184,11 @@ the applicable reserve and hysteresis when pressure persists. Use a filesystem
 or project quota, or a quota-capable volume, when an exact aggregate maximum is
 required.
 
+The node allows 30 seconds for dial-time DNS resolution and all connection attempts.
+An earlier deadline passed directly to the dialer takes precedence.
+The HTTP transport detaches its dial context from the request deadline.
+The dial budget therefore runs independently of the HTTP request deadline.
+
 | Variable | Default | Description |
 | --- | --- | --- |
 | `LOG_LEVEL` | `INFO` | Bootstrap log threshold: `DEBUG`, `INFO`, `WARN`, or `ERROR`. Admin key: `logging.level` in Configuration → Monitoring; persisted changes and Reset apply live to the active node logger. |
@@ -203,7 +211,7 @@ required.
 | `YAGO_REMOTE_CRAWL_OUTSTANDING_PER_PEER` | `10` | Maximum simultaneously leased remote-crawl URLs for one trusted peer (1–100). Admin key: `swarm.remote_crawl.outstanding_per_peer`; takes effect after restart. |
 | `YAGO_REMOTE_CRAWL_LEASE_TTL` | `10m` | Durable lease lifetime before unfinished work returns to the delegation queue (1 second–24 hours). Admin key: `swarm.remote_crawl.lease_ttl`; takes effect after restart. |
 | `YAGO_REMOTE_CRAWL_QUEUE_CAPACITY` | `1000` | Maximum distinct locally accepted URLs retained in the durable delegation queue (1–100,000). A full delegation queue never rejects or removes the authoritative local crawler order. Admin key: `swarm.remote_crawl.queue_capacity`; takes effect after restart. |
-| `YAGO_SEEDLIST_URLS` | _(empty)_ | Comma-separated YaCy seedlist URLs to discover peers from. |
+| `YAGO_SEEDLIST_URLS` | _(empty)_ | Comma-separated YaCy seedlist URLs. HTTPS requires a trusted certificate chain and a matching hostname. Certificate failure does not retry the seedlist through HTTP. |
 | `YAGO_LAN_DISCOVERY` | `false` | Announce this node over the local UDP discovery beacon and greet announcing neighbors through the verified YaCy hello exchange. Admin key: `network.lan_discovery`; takes effect after restart. |
 | `YAGO_ADVERTISE_HOST` | _(auto)_ | Public IP or DNS name other peers use to reach you. When unset and the node announces to the network (`YAGO_SEEDLIST_URLS` set), it auto-detects the first non-loopback IPv4 address. Set it explicitly behind NAT or Docker bridge networking, where the guess is wrong. Validated external hello observations classify public reachability; without current peer evidence or an explicitly pinned public self-test URL, the status remains unconfirmed without disabling outbound DHT distribution. |
 | `YAGO_ADVERTISE_PORT` | _(the `YAGO_PEER_ADDR` port)_ | Port other peers use to reach you. Admin key: `network.advertise.port`; an empty value follows the peer listener, and a pinned 1–65535 value takes effect after restart. |
@@ -250,7 +258,7 @@ required.
 | `YAGO_ADMIN_CORS_ORIGINS` | _(empty)_ | Comma-separated origin allowlist for cross-origin browser requests to the operations surface. Empty denies all cross-origin requests. Use `*` to echo any origin (required for a credentialed admin UI on an unknown origin, but broad). |
 | `YAGO_SEARCH_CORS_ORIGINS` | _(empty)_ | Comma-separated origin allowlist for cross-origin browser requests to the public search endpoints on the public listener. Empty denies all cross-origin requests; `*` allows any origin without credentials. |
 | `YAGO_SEARCH_REMOTE_PEER_TIMEOUT` | `1200ms` | Maximum contribution time for one YaCy peer inside an interactive search. |
-| `YAGO_SEARCH_REMOTE_TIMEOUT` | `1300ms` | Aggregate YaCy peer fan-out budget. The public pipeline enforces a 1.8-second end-to-end deadline. Public search endpoints admit no more than 16 concurrent requests; an admitted request waits for one of four outer pipeline slots only within that deadline instead of reporting a false miss during a short burst. An empty incomplete exact stage gets one local-exact retry inside the same boundary: 150 milliseconds for ordinary incomplete failures and 500 milliseconds only when the exact stage reports capacity exhaustion. The capacity-only retry may wait for its own four-slot admission within those 500 milliseconds; ordinary and fuzzy retry admission remains nonblocking. Every web fallback mode gives the exact local-plus-swarm and peer-evidence stage up to 1400ms, so slow peers and a cold local index can still publish their rows without extending the hard response boundary. Miss-triggered web fallback decides on the completed stage when it finishes within 600ms; otherwise it starts the provider at that point beside the still-running stage, keeping one second for web retrieval and 100ms for assembly. `always` mode runs the provider concurrently from the start. Four remote branches may run process-wide; a branch retains that admission until peer fan-out actually returns even when its local answer has already been released. One query additionally shares fixed limits of 8 MiB response data, 1,024 metadata rows, and 8,192 abstract hashes across exact and morphology passes; each query starts at most 32 peer HTTP attempts. The default primary fan-out retains at most 16 peers, enough for one eligible peer in every freeworld exponent-4 vertical partition and enough remaining calls for one secondary retrieval per primary peer. Ordinary attempts share 32 process-wide slots; exact multiword primary calls request `abstracts=auto` and do not issue separate exact-term probes. Optional morphology abstract jobs can consume at most 20 calls per query and additionally share eight process-wide morphology slots; single-word variants and secondary metadata calls use the total and ordinary process ceilings. Enabled multiword swarm morphology retains one exact primary request and adds an index-abstract plan with at most 12 corpus-observed or analyzer-verified generated forms per original requirement, 20 forms across the query, and two peers per form. It unions forms within a requirement and intersects across requirements, so work is linear and capped rather than Cartesian. These limits preserve partial swarm results and do not penalize a peer when local admission is saturated. |
+| `YAGO_SEARCH_REMOTE_TIMEOUT` | `1300ms` | Aggregate YaCy peer fan-out budget. The public pipeline enforces a 3.6-second end-to-end deadline. Public search endpoints admit no more than 16 concurrent requests; an admitted request waits for one of four outer pipeline slots only within that deadline instead of reporting a false miss during a short burst. An empty incomplete exact stage gets one local-exact retry inside the same boundary: 150 milliseconds for ordinary incomplete failures and 500 milliseconds only when the exact stage reports capacity exhaustion. The capacity-only retry may wait for its own four-slot admission within those 500 milliseconds; ordinary and fuzzy retry admission remains nonblocking. Every web fallback mode gives the exact local-plus-swarm and peer-evidence stage up to 1400ms, so slow peers and a cold local index can still publish their rows without extending the hard response boundary. Miss-triggered web fallback decides on the completed stage when it finishes within 600ms; otherwise it starts the provider at that point beside the still-running stage, keeping one second for web retrieval and 100ms for assembly. `always` mode runs the provider concurrently from the start. Four remote branches may run process-wide; a branch retains that admission until peer fan-out actually returns even when its local answer has already been released. One query additionally shares fixed limits of 8 MiB response data, 1,024 metadata rows, and 8,192 abstract hashes across exact and morphology passes; each query starts at most 32 peer HTTP attempts. The default primary fan-out retains at most 16 peers, enough for one eligible peer in every freeworld exponent-4 vertical partition and enough remaining calls for one secondary retrieval per primary peer. Ordinary attempts share 32 process-wide slots; exact multiword primary calls request `abstracts=auto` and do not issue separate exact-term probes. Optional morphology abstract jobs can consume at most 20 calls per query and additionally share eight process-wide morphology slots; single-word variants and secondary metadata calls use the total and ordinary process ceilings. Enabled multiword swarm morphology retains one exact primary request and adds an index-abstract plan with at most 12 corpus-observed or analyzer-verified generated forms per original requirement, 20 forms across the query, and two peers per form. It unions forms within a requirement and intersects across requirements, so work is linear and capped rather than Cartesian. These limits preserve partial swarm results and do not penalize a peer when local admission is saturated. |
 | `YAGO_PEER_SNIPPET_FETCH` | `true` | Permit bounded, egress-guarded body fetches for the first peer rows whose visible title, snippet, and decoded URL do not prove every query requirement. Admin setting: `search.peer.snippet_fetch`. |
 | `YAGO_SWARM_MORPHOLOGY` | `false` | Add bounded corpus-observed and analyzer-verified surface forms to YaCy swarm retrieval while preserving exact RWI wire hashes. Admin setting: `swarm.morphology.enabled`. |
 | `YAGO_WEB_FALLBACK_ENABLED` | _(migration only)_ | Legacy on/off input accepted only when `YAGO_WEB_FALLBACK_PRIVACY` is unset (`true` becomes `enabled`, `false` becomes `disabled`). Canonical deployment examples omit it. |
@@ -258,7 +266,7 @@ required.
 | `YAGO_WEB_FALLBACK_PROVIDER` | _(migration only)_ | Legacy provider-family input; if present it must be exactly `ddgs`. The runtime provider is fixed, while `YAGO_WEB_FALLBACK_BACKEND` selects its engine. Canonical deployment examples omit this input. |
 | `YAGO_WEB_FALLBACK_BACKEND` | `auto` | Engine selection for the fallback. `auto` starts DuckDuckGo HTML first, then hedges DuckDuckGo Lite, Brave, and Mojeek at 50ms intervals until one answer survives relevance checks. Internal dash punctuation is sent as word boundaries so engines do not reinterpret a compound query as exclusion; an explicit leading minus and structured modifier values remain intact. At most eight engine fetch-and-parse attempts run process-wide. An engine that answers with any status other than 200, or with a page that yields no results, such as a captcha or challenge page, is paused for 30 seconds, doubling on each repeat up to 15 minutes; its first answer with results ends the pause. `mojeek`, `bing`, `brave`, or `duckduckgo` restrict the engine set. See `doc/adr/0021-in-house-metasearch-backend.md`. |
 | `YAGO_WEB_FALLBACK_MAX_RESULTS` | `10` | Maximum fallback results (1–20). |
-| `YAGO_WEB_FALLBACK_TIMEOUT` | `10s` | Per-engine timeout ceiling. Interactive search additionally caps the complete hedged web stage at the shared 1.8-second response deadline, reserving 100ms for final assembly. Conditional searches reserve at least one second for web work when the caller deadline permits; execution-slot waiting reduces the primary budget. A smaller per-engine timeout still applies. |
+| `YAGO_WEB_FALLBACK_TIMEOUT` | `10s` | Per-engine timeout ceiling. Interactive search additionally caps the complete hedged web stage at the shared 3.6-second response deadline, reserving 100ms for final assembly. Conditional searches reserve at least one second for web work when the caller deadline permits; execution-slot waiting reduces the primary budget. A smaller per-engine timeout still applies. |
 | `YAGO_WEB_FALLBACK_SAFESEARCH` | `moderate` | Provider safe-search preference for requests that do not require safe search (`strict`, `moderate`, `off`). A request with `safe_search=true` overrides this preference for that request, uses the strongest documented engine filter, and excludes engines without an implemented filter before egress. Filtered and unfiltered answers have separate cache identities. |
 | `YAGO_WEB_FALLBACK_CACHE_TTL` | `5m` | How long to cache a fallback response to respect engine rate limits and reduce repeat egress. Normalized responses share a fixed 4 MiB/256-entry byte-aware cache, retain at most 20 rows per query, and bound each title, URL, and snippet before insertion. |
 | `YAGO_WEB_FALLBACK_SEED_CRAWL` | `false` | When on (and crawling is enabled), URLs surfaced by the fallback are published as conservative crawl orders so later queries can be answered locally. Editable live as `web.fallback.seed_crawl`: the seeder is wired whenever the node has a crawl queue, and this switch admits or silences it on the next search. The node logs `web-search crawl seeding wiring` at startup naming whether seeding can run and why not. Publishing runs after the search response through two background workers, a process-wide queue of at most 128 pending jobs, and a ten-second deadline that begins when each job starts. A full queue warns and skips only new optional warming work. Each URL gets a 50-millisecond stored-document presence check before an absent or indeterminate URL attempts recovery-intent-backed durable publication. Publication coalesces the normalized URL only while its order is pending or leased. Acknowledgement, terminal failure, or cancellation permits a later surfaced result to retry. Successful lease-authorized ingest attempts to persist the live lease's profile before recording the fetch. A profile or schedule write failure is logged and cannot reject or roll back the fetched document. No effect when crawling is disabled. |
@@ -266,7 +274,7 @@ required.
 | `YAGO_WEB_FALLBACK_SEED_MAX_PAGES` | `25` | Whole-run page cap for each web-discovery crawl task when enabled. The global crawler run cap may reduce it further. Note the multiplier: one fallback query surfaces up to `YAGO_WEB_FALLBACK_MAX_RESULTS` URLs, so the default caps one query at 2 500 queued pages against a fleet paced by `YAGO_CRAWLER_MAX_PAGES_PER_SECOND`. Editable live as `web.fallback.seed_max_pages`. |
 | `YAGO_QUERY_LOG_MODE` | `off` | How much of a search query is written to the node's logs. `off` records nothing; `aggregate` records the query length and result count but never the text; `full` records the query text. In either enabled mode, an incomplete response also records `partialFailures` and at most eight ordered unique `failureSources`. The default keeps queries out of the logs. |
 | `YAGO_INDEX_REMOTE_RESULTS` | `true` | Cache the metadata of results returned by peers into the local index after a swarm search, mirroring YaCy's `addResultsToLocalIndex`, so a later query for the same content is answered locally without re-fetching. Metadata only (title, snippet, URL — no crawl); a URL already in the store is never overwritten, so a locally crawled full page is preserved. The new results from one search are stored and indexed together in one write. Writes run off the request path, are limited to two concurrent operations with a 30-second deadline, and are skipped while that bounded admission is saturated. Set to `false` to leave the index unchanged by searches (a node that indexes only what it crawls). |
-| `YAGO_PEER_HTTPS_PREFERRED` | `false` | Prefer HTTPS for outbound YaCy peer-protocol calls (hello, remote search, transferRWI/transferURL, back-ping) to peers that advertise an SSL port and the SSL seed flag, mirroring YaCy's `network.unit.protocol.https.preferred`. A failed HTTPS transport attempt retries the same peer over plain HTTP, YaCy-style. Peer certificates in the wild are self-signed, so certificate verification is disabled for the peer-protocol client only — peer authenticity on the YaCy wire comes from protocol-level checks (target hash, network name, hello magic), not PKI — and the egress guard still applies. For the hello greeting and the hello back-ping, the preference also tries a peer that advertises a DNS name at `https://<name>:443` before its plain HTTP endpoints; peers advertised by IP address get no such extra attempt. Admin key: `network.peer.https_preferred`; a change takes effect after restart. |
+| `YAGO_PEER_HTTPS_PREFERRED` | `false` | Prefer advertised HTTPS endpoints for outbound YaCy peer calls. This matches YaCy's `network.unit.protocol.https.preferred` setting. HTTPS requires TLS 1.2 or later, a trusted certificate chain, and a matching hostname or IP address. A transport failure, including a certificate error, can retry the advertised HTTP endpoint. Network observers can read these HTTP requests. This preference does not require encryption or authenticate the YaCy peer identity. Hello greetings and back-pings also try `https://<name>:443` for peers with DNS names before HTTP. IP-only advertisements receive no extra attempt. The egress guard applies to every attempt. Admin key: `network.peer.https_preferred`. Changes take effect after restart. |
 | `YAGO_SEARCH_LINKS_NEW_TAB` | `false` | Open result links on the public portal, admin console search, and /yacysearch.html in a new tab. Off by default per NN/G guidance (opening new tabs breaks the back button and takes control from the user); when on, links carry `rel="noopener noreferrer nofollow"` and an accessible "opens in new tab" indicator (visible ↗ plus screen-reader text). |
 | `YAGO_SEARCH_CLICK_CAPTURE` | `true` | Record aggregate query-to-result clicks and supply crawler demand signals. Admin key: `search.click.capture`; takes effect after restart. Query text is stored only in the demand and click-evidence databases, not added to ordinary logs. |
 | `YAGO_SEARCH_SESSION_TTL` | `5m` | How long a materialized public result window stays navigable, so a reader can page back into it. Accepts 30s to 1h. Admin key: `search.session.ttl`; applies live to sessions stored afterwards. The 500-row window size is a retrieval invariant, not a setting. |
@@ -536,8 +544,8 @@ Automatic swarm crawls are enabled by default at depth 5 and 250 pages per
 task. Web-discovery crawling remains disabled until the operator enables it;
 its ready profile uses the same depth and whole-run page cap. Both automatic paths crawl
 query-bearing URLs, accept untrusted TLS certificate authorities, use the HTTP
-fast path without browser rendering, honor robots.txt, skip links marked
-`rel=nofollow`, and schedule indexed pages for refresh after 30 days. These
+fast path without browser rendering, honor robots.txt, and skip links marked
+`rel=nofollow`. Both paths use a base recrawl interval of 30 days. These
 values are editable under Admin → Configuration → Crawler; runtime overrides
 take precedence over the environment-derived defaults. The three web-discovery
 knobs — `web.fallback.seed_crawl`, `web.fallback.seed_depth`, and
@@ -548,13 +556,36 @@ also carried in the crawler runtime policy for both named automatic-discovery
 profiles. Connected crawlers gracefully rebuild their working session and
 recover pending or leased work under the current cap, so a durable task does not
 keep a broader limit merely because it was created before the setting changed.
-Recovery removes already-pending pages beyond the current depth before applying
-the current whole-run page ceiling; new seed requests beyond the compiled depth
-are refused at admission.
+Recovery scans pending pages in bounded batches. It removes pages beyond the
+current depth before it applies the current whole-run page ceiling. Batches
+without removals do not commit. A restart scans pending pages again. The crawler
+refuses new seed requests beyond the compiled depth at admission.
 That tab contains
 separate Crawler, Automatic discovery, and Document formats fieldsets. The
 legacy `/admin/autocrawler` URLs redirect to this tab and do not keep a second
 settings surface.
+
+`autocrawler.crawl.recrawl_interval` sets the base recrawl interval for new automatic crawl profiles.
+Use `30d`, `2w`, or `720h` to set the base interval.
+Use `off` or `0` to disable the schedule.
+An unchanged page increases the learned interval by half.
+An unchanged page has the same body, title, links, metadata, and other stored fields.
+Fetch and index times do not affect this check.
+The node also accepts a matching HTTP 304 as an unchanged page.
+A redirected fetch resets the requested URL's interval to the base interval.
+The learned interval stays between the base interval and eight times that interval.
+Growth stops at 365 days.
+A base interval above 365 days stays unchanged.
+A repeated delivery of the same observation does not increase the interval again.
+A changed page resets the learned interval to the base interval.
+A sitemap `lastmod` value can schedule an earlier fetch.
+HTTP `Last-Modified` is a validator and can affect the stored page date.
+After a setting change, a schedule keeps its learned interval until an observation updates it.
+That observation uses the base interval from its crawl profile.
+An accepted HTTP 304 keeps the learned interval if no crawl profile is available.
+A v0.0.85 or earlier node uses the learned interval to advance each claimed schedule.
+On a v0.0.76 to v0.0.85 node, an accepted HTTP 304 keeps the learned interval.
+On the next full fetch observation, an older node replaces it with the profile interval.
 
 When web-fallback crawl seeding is enabled, every eligible surfaced URL enters
 the bounded background warming path described by `YAGO_WEB_FALLBACK_SEED_CRAWL`.
@@ -580,16 +611,16 @@ order while that work remains active.
 both the node and crawler. The node records the effective value in every new
 manual and scheduled profile. A swarm- or web-discovery task uses the smaller
 of its dedicated automatic-task cap and this global cap when the global value
-is positive; global `0` never removes the dedicated automatic cap. Recrawls
-retain the profile value under which the URL was first scheduled.
+is positive. Global `0` never removes the dedicated automatic cap.
 Configuration → Crawler changes the default live for subsequent manual tasks and
 the current execution ceiling for automatic-discovery tasks; the manual crawl
 form can override it per task. A value of `0` is deliberately
 unlimited for profiles that do not carry a separate dedicated cap.
-Manual and recrawl profiles retain the whole-run value recorded in the
-profile. A recrawl is re-dispatched under the priority its profile was first
-dispatched with, so an automatic task stays an automatic task and keeps that
-priority's page bounds. Legacy automatic-discovery profiles that predate the
+Manual profiles retain their recorded whole-run value. The stored profile stays
+unchanged for a recrawl. A recrawl order fetches only its requested URLs, with
+one page for each request. The node does not publish a recrawl for a URL while an
+earlier order for that URL waits in the queue or runs on a crawler. That URL
+becomes due again after its recrawl interval. Legacy automatic-discovery profiles that predate the
 whole-run field derive that limit from their stored positive per-host cap, so
 an old automatic task cannot expand to the crawler bootstrap default. If its
 persistent frontier already contains more work than the derived cap permits,
@@ -685,7 +716,7 @@ them in Admin → Index.
 | `YAGO_CRAWLER_ALLOW_CIDRS` | _(empty)_ | Comma-separated private CIDRs admitted without opening all private space, limited to 64 RFC 1918 or IPv6 ULA subnets. Admin key: `crawler.allow_cidrs`. It cannot widen access to loopback, link-local, metadata, carrier-grade NAT, multicast, or reserved ranges. |
 | `YAGO_CRAWLER_BROWSER_SANDBOX` | `false` | Bootstrap Firefox content-process sandbox policy in both service environments. Admin key: `crawler.browser_sandbox`. A sandbox-only live change lets an active render finish, then retires every pooled Firefox session before that slot's next render. Enable it only when the deployment permits Firefox's required unprivileged namespaces. |
 | `YAGO_CRAWLER_BROWSER_FAILURE_THRESHOLD` | `5` | Consecutive browser launch or render/navigation failures before the slow-path circuit opens (0–1,000; `0` disables the circuit breaker so every browser-eligible fetch may attempt the browser path). Admin key: `crawler.browser_failure_threshold`. |
-| `YAGO_CRAWLER_CONNECT_TIMEOUT` | `5s` | Origin TCP connection timeout from 1 millisecond through 2 minutes. Admin key: `crawler.connect_timeout`. |
+| `YAGO_CRAWLER_CONNECT_TIMEOUT` | `5s` | Total time for dial-time DNS resolution and all connection attempts. Crawler admission lookups use the crawl context, not this timeout. The range is 1 millisecond through 2 minutes. Admin key: `crawler.connect_timeout`. |
 | `YAGO_CRAWLER_CRAWL_DELAY` | `1s` | Default same-host delay from zero through 1 hour when a crawl profile or robots policy does not require a larger delay. Admin key: `crawler.crawl_delay`. |
 | `YAGO_CRAWLER_HEADER_TIMEOUT` | `10s` | Origin response-header timeout from 1 millisecond through 2 minutes. Admin key: `crawler.header_timeout`. |
 | `YAGO_CRAWLER_MAX_DEPTH` | `5` | Hard execution ceiling for link depth in every crawl profile (1–64). The default preserves the shipped depth-five automatic-discovery profiles. Admin key: `crawler.max_depth`. |

@@ -462,8 +462,8 @@ func TestSequenceCodecRejectsBadLength(t *testing.T) {
 
 func TestNewDurableOrderQueueRegisterErrors(t *testing.T) {
 	for _, bucket := range []vault.Name{
-		orderBucket, normalOrderIndexBucket, automaticOrderIndexBucket,
-		seqBucket, idempotencyBucket, leaseBucket, leaseSettlementBucket,
+		orderBucket, normalOrderIndexBucket, automaticOrderIndexBucket, recrawlOrderIndexBucket,
+		recrawlRelocationBucket, seqBucket, idempotencyBucket, leaseBucket, leaseSettlementBucket,
 		leaseSettlementOrderBucket, leaseSettlementExpiryBucket, leaseControlTargetBucket,
 		completedLeaseControlTargetBucket, terminalSettlementSecretBucket,
 	} {

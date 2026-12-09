@@ -7,8 +7,6 @@ import (
 	"slices"
 	"sync"
 
-	bolt "go.etcd.io/bbolt"
-
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -88,9 +86,23 @@ func (e *engine) updateContended(ctx context.Context, update func(vault.EngineTx
 	if err != nil {
 		return err
 	}
-	defer release()
+	var waiting *shardMaintenanceWaitError
+	func() {
+		defer release()
+		err = e.runUpdateContext(ctx, update, false)
+	}()
+	var refusal *ShardMappingLimitError
+	if errors.As(err, &refusal) {
+		return err
+	}
+	if errors.As(err, &waiting) {
+		if err := e.waitForShard(ctx, waiting); err != nil {
+			return err
+		}
+		return e.updateContended(ctx, update)
+	}
 
-	return e.runUpdate(update, false)
+	return err
 }
 
 func (e *engine) updateInContendedGroup(
@@ -117,14 +129,10 @@ func (e *engine) admitContendedWrite(ctx context.Context) (func(), error) {
 	}
 	if err := acquireGlobalRead(ctx, &e.globalGate); err != nil {
 		e.writeAdmission.leaveContended()
-
 		return nil, err
 	}
-
-	return func() {
-		e.globalGate.RUnlock()
-		e.writeAdmission.leaveContended()
-	}, nil
+	e.globalGate.RUnlock()
+	return e.writeAdmission.leaveContended, nil
 }
 
 func (e *engine) abandonContendedWrite(write *contendedWrite, err error) error {
@@ -137,7 +145,13 @@ func (e *engine) abandonContendedWrite(write *contendedWrite, err error) error {
 
 func (e *engine) commitContendedGroup(group []*contendedWrite) {
 	if len(group) == 1 {
-		group[0].settle(e.runUpdate(group[0].update, false))
+		err := e.runUpdateContext(context.WithoutCancel(group[0].waiting), group[0].update, false)
+		var waiting *shardMaintenanceWaitError
+		var refusal *ShardMappingLimitError
+		if !errors.As(err, &refusal) && errors.As(err, &waiting) {
+			err = errContendedGroupRolledBack
+		}
+		group[0].settle(err)
 
 		return
 	}
@@ -148,13 +162,18 @@ func (e *engine) commitContendedGroup(group []*contendedWrite) {
 }
 
 func (e *engine) commitContendedWrites(group []*contendedWrite) error {
-	txn := &shardTxn{engine: e, writable: true, open: make([]*bolt.Tx, len(e.shards))}
+	txn := e.newShardTxn(context.Background(), true, false)
+	defer txn.release()
 	if !txn.applyContendedWrites(group) {
 		txn.rollback()
 
 		return errContendedGroupRolledBack
 	}
 	if err := txn.commit(); err != nil {
+		var refusal *ShardMappingLimitError
+		if errors.As(err, &refusal) {
+			return updateCommitError(err)
+		}
 		if errors.Is(err, errStructuralRootRecord) {
 			return errContendedGroupRolledBack
 		}

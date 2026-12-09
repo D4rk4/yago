@@ -45,6 +45,7 @@ type corpusSignalRefresh struct {
 	hostLinkGraph        hostlinks.Graph
 	hostLinksReady       bool
 	completedAtUnixMilli int64
+	scannedInput         corpusSignalScannedInput
 	checkpoints          corpusSignalCheckpointRepository
 	initialRefreshDelay  time.Duration
 	readTime             func() time.Time
@@ -65,8 +66,8 @@ func runCorpusSignalRefreshLoop(ctx context.Context, refresh *corpusSignalRefres
 	}
 	for ctx.Err() == nil {
 		started := refresh.currentTime()
-		refresh.scanAndPublish(ctx)
-		rest := corpusSignalRefreshRest(refresh.currentTime().Sub(started))
+		paced := refresh.scanAndPublish(ctx)
+		rest := corpusSignalRefreshRest(refresh.currentTime().Sub(started) - paced)
 		if !refresh.waitFor(ctx, rest) {
 			return
 		}
@@ -92,11 +93,33 @@ func (r *corpusSignalRefresh) waitFor(ctx context.Context, interval time.Duratio
 	}
 }
 
-func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
+func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) time.Duration {
 	if r.documents == nil {
-		return
+		return 0
+	}
+	generation, known := corpusSignalInputGeneration(r.documents)
+	if r.scannedInput.matches(generation, known) {
+		slog.DebugContext(
+			ctx,
+			corpusSignalRefreshUnchangedMessage,
+			slog.Uint64("writeGeneration", generation),
+		)
+
+		return 0
 	}
 
+	pacing := newCorpusSignalScanPacing(r.currentTime)
+	if r.publishCorpusScan(ctx, pacing) {
+		r.scannedInput = corpusSignalScannedInput{generation: generation, recorded: true}
+	}
+
+	return pacing.rested
+}
+
+func (r *corpusSignalRefresh) publishCorpusScan(
+	ctx context.Context,
+	pacing *corpusSignalScanPacing,
+) bool {
 	citationSample := hostrank.NewCitationSample()
 	spellFrequency := spellcheck.NewFrequencySynopsis(spellVocabularyTerms)
 	var wordFormsFrequency *spellcheck.FrequencySynopsis
@@ -107,6 +130,7 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
 	err := scanCorpusSignalDocuments(
 		ctx,
 		r.documents,
+		pacing,
 		func(doc documentstore.Document) (bool, error) {
 			visitDocumentAuthorityCitations(doc, func(citation hostrank.Citation) {
 				citationSample.Add(citation)
@@ -121,7 +145,7 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
 	if err != nil {
 		slog.WarnContext(ctx, corpusSignalRefreshFailedMessage, slog.Any("error", err))
 
-		return
+		return false
 	}
 
 	citations := citationSample.Citations()
@@ -132,7 +156,7 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
 		if err != nil {
 			slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", err))
 
-			return
+			return false
 		}
 		authority = table
 	}
@@ -153,10 +177,12 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) {
 		CompletedAtUnixMilli: r.currentTime().UnixMilli(),
 	}, trustPolicy)
 	if ctx.Err() != nil {
-		return
+		return false
 	}
 	r.persistCheckpoint(ctx, checkpoint)
 	r.acceptCheckpoint(checkpoint)
+
+	return true
 }
 
 func (r *corpusSignalRefresh) publishAuthority(ctx context.Context) {

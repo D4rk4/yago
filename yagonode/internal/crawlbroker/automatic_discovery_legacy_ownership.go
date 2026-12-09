@@ -17,7 +17,7 @@ func (q *DurableOrderQueue) legacyAutomaticDiscoveryOutstandingTx(
 		return false, fmt.Errorf("read legacy pending crawl discovery: %w", err)
 	}
 	if pending {
-		matches, err := automaticDiscoveryOrderMatchesKey(data, key)
+		matches, err := crawlOrderRequestsURL(data, key)
 		if err != nil || !matches {
 			return false, err
 		}

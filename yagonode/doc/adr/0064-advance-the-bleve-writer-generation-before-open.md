@@ -31,8 +31,9 @@ directory.
 
 ## Decision
 
-Pin Bleve v2.6.1, zapx v17.2.3, and the exact companion API versions selected by
-that release.
+Pin Bleve v2.6.3, zapx v17.2.5, and the selected companion API versions.
+Keep the v2 generation marker from Bleve v2.6.1 and zapx v17.2.3.
+An index with that marker opens without a document rebuild.
 
 Treat only the exact ADR-0062 v1 generation as a compatible predecessor. Before
 Scorch opens that index, persist the v2 generation marker and continue without

@@ -300,6 +300,7 @@ func TestSweepRedispatchProfileLookupError(t *testing.T) {
 		frontier:    frontier,
 		conditional: conditionalRecrawl{frontier: frontier, documents: scriptedDocumentDirectory{}},
 		publisher:   publisher,
+		backlog:     publisher,
 		mint:        func() []byte { return []byte("p") },
 		now:         func() time.Time { return sweepBase.Add(2 * time.Hour) },
 		batch:       16,

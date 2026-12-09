@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -19,11 +21,18 @@ const (
 	observationApply observationDisposition = iota
 	observationDuplicate
 	observationSuperseded
+	observationScheduleOnly
 )
 
 type urlObservationRecord struct {
-	ObservedAt    time.Time
-	ObservationID string
+	ObservedAt         time.Time
+	ObservationID      string
+	AbsorbedRevision   *yagocrawlcontract.DocumentRevision `json:",omitempty"`
+	FingerprintVersion int                                 `json:",omitempty"`
+	Fingerprint        string                              `json:",omitempty"`
+	Requested          *urlObservationRecord               `json:",omitempty"`
+	TargetOnly         bool                                `json:",omitempty"`
+	RequestedOnly      bool                                `json:",omitempty"`
 }
 
 type urlObservationCodec = vault.JSONCodec[urlObservationRecord]
@@ -36,6 +45,8 @@ type observationHistory interface {
 type URLObservationHistory struct {
 	vault   *vault.Vault
 	records *vault.Collection[urlObservationRecord]
+	gate    sync.Mutex
+	fault   error
 }
 
 func OpenURLObservationHistory(v *vault.Vault) (*URLObservationHistory, error) {
@@ -51,88 +62,73 @@ func (h *URLObservationHistory) Begin(
 	ctx context.Context,
 	batches []yagocrawlcontract.IngestBatch,
 ) ([]observationDisposition, error) {
-	dispositions := make([]observationDisposition, len(batches))
-	err := h.vault.View(ctx, func(tx *vault.Txn) error {
-		clear(dispositions)
-		for index, batch := range batches {
-			candidate, err := observationRecord(batch)
-			if err != nil {
-				return err
-			}
-			key := observationURLKey(batch.SourceURL)
-			current, found, err := h.records.Get(tx, key)
-			if err != nil {
-				return fmt.Errorf("read URL observation %q: %w", batch.SourceURL, err)
-			}
-			if !found {
-				continue
-			}
-			switch compareObservations(candidate, current) {
-			case -1:
-				dispositions[index] = observationSuperseded
-			case 0:
-				dispositions[index] = observationDuplicate
-			}
-		}
-
-		return nil
-	})
+	h.gate.Lock()
+	defer h.gate.Unlock()
+	if h.fault != nil {
+		return nil, fmt.Errorf("begin URL observations: %w", h.fault)
+	}
+	candidates, err := prepareObservationCandidates(batches, nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin URL observations: %w", err)
 	}
+	dispositions := make([]observationDisposition, len(candidates))
+	for index, candidate := range candidates {
+		disposition, err := h.candidateDisposition(ctx, candidate)
+		if err != nil {
+			return nil, fmt.Errorf("begin URL observations: %w", err)
+		}
+		dispositions[index] = disposition
+	}
 
 	return dispositions, nil
+}
+
+func observationRecordDisposition(
+	record, current urlObservationRecord,
+	found bool,
+) (observationDisposition, error) {
+	if !found {
+		return observationApply, nil
+	}
+	switch compareObservations(record, current) {
+	case -1:
+		return observationSuperseded, nil
+	case 0:
+		if err := compareObservationEvidence(record, current); err != nil {
+			return observationApply, err
+		}
+		return observationDuplicate, nil
+	default:
+		return observationApply, nil
+	}
 }
 
 func (h *URLObservationHistory) Complete(
 	ctx context.Context,
 	batches []yagocrawlcontract.IngestBatch,
 ) error {
-	if err := h.vault.Update(ctx, func(tx *vault.Txn) error {
-		for _, batch := range batches {
-			if err := h.completeOne(tx, batch); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	}); err != nil {
-		return fmt.Errorf("complete URL observations: %w", err)
-	}
-
-	return nil
-}
-
-func (h *URLObservationHistory) completeOne(
-	tx *vault.Txn,
-	batch yagocrawlcontract.IngestBatch,
-) error {
-	candidate, err := observationRecord(batch)
-	if err != nil {
-		return err
-	}
-	key := observationURLKey(batch.SourceURL)
-	current, found, err := h.records.Get(tx, key)
-	if err != nil {
-		return fmt.Errorf("read URL observation %q: %w", batch.SourceURL, err)
-	}
-	if found {
-		comparison := compareObservations(candidate, current)
-		if comparison < 0 {
-			return fmt.Errorf("URL observation %q is no longer current", batch.SourceURL)
-		}
-		if comparison == 0 {
-			return nil
-		}
-	}
-	if err := h.records.Put(tx, key, candidate); err != nil {
-		return fmt.Errorf("complete URL observation %q: %w", batch.SourceURL, err)
-	}
-
-	return nil
+	return h.CompleteAbsorbed(
+		ctx,
+		batches,
+		make([]*yagocrawlcontract.DocumentRevision, len(batches)),
+	)
 }
 
 func observationRecord(batch yagocrawlcontract.IngestBatch) (urlObservationRecord, error) {
+	if batch.ObservationID != "" {
+		return observationRecordWithEncodedBatch(batch, nil), nil
+	}
+	data, err := yagocrawlcontract.MarshalIngestBatch(batch)
+	if err != nil {
+		return urlObservationRecord{}, fmt.Errorf("identify URL observation: %w", err)
+	}
+	return observationRecordWithEncodedBatch(batch, data), nil
+}
+
+func observationRecordWithEncodedBatch(
+	batch yagocrawlcontract.IngestBatch,
+	data []byte,
+) urlObservationRecord {
 	observedAt := batch.ObservedAt
 	if observedAt.IsZero() {
 		observedAt = batch.Document.FetchedAt
@@ -142,10 +138,6 @@ func observationRecord(batch yagocrawlcontract.IngestBatch) (urlObservationRecor
 	}
 	observationID := batch.ObservationID
 	if observationID == "" {
-		data, err := yagocrawlcontract.MarshalIngestBatch(batch)
-		if err != nil {
-			return urlObservationRecord{}, fmt.Errorf("identify URL observation: %w", err)
-		}
 		identity := sha256.Sum256(data)
 		observationID = hex.EncodeToString(identity[:])
 	}
@@ -153,24 +145,15 @@ func observationRecord(batch yagocrawlcontract.IngestBatch) (urlObservationRecor
 	return urlObservationRecord{
 		ObservedAt:    observedAt,
 		ObservationID: observationID,
-	}, nil
+	}
 }
 
 func compareObservations(candidate, current urlObservationRecord) int {
-	if candidate.ObservedAt.Before(current.ObservedAt) {
-		return -1
-	}
-	if candidate.ObservedAt.After(current.ObservedAt) {
-		return 1
-	}
-	if candidate.ObservationID < current.ObservationID {
-		return -1
-	}
-	if candidate.ObservationID > current.ObservationID {
-		return 1
-	}
-
-	return 0
+	return observationorder.Observation{
+		ObservedAt: candidate.ObservedAt, ObservationID: candidate.ObservationID,
+	}.Compare(observationorder.Observation{
+		ObservedAt: current.ObservedAt, ObservationID: current.ObservationID,
+	})
 }
 
 func observationURLKey(sourceURL string) vault.Key {

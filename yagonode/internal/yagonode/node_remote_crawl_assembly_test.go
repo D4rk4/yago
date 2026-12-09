@@ -32,6 +32,9 @@ func TestAssembleNodeLeavesRemoteCrawlObserverDetachedWhenDisabled(t *testing.T)
 	crawl.ListenAddr = "127.0.0.1:0"
 	config.Crawl = crawl
 	assembled := assembleTestNode(t, config, openTestVault(t))
+	if assembled.crawl != nil {
+		t.Cleanup(assembled.crawl.Close)
+	}
 	runtime, ok := assembled.crawl.(*crawlRuntime)
 	if !ok {
 		t.Fatalf("crawl runtime = %T", assembled.crawl)

@@ -1,8 +1,10 @@
 package yagonode
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 )
@@ -35,6 +37,26 @@ func bindHTTPServers(servers []namedServer) ([]boundHTTPServer, error) {
 	}
 
 	return bound, nil
+}
+
+func serveBoundHTTPServers(ctx context.Context, servers []boundHTTPServer) <-chan error {
+	serveListener := serveHTTPListener
+	errs := make(chan error, len(servers))
+	for _, binding := range servers {
+		go func(binding boundHTTPServer) {
+			slog.InfoContext(
+				ctx,
+				"serving",
+				slog.String("service", binding.name),
+				slog.String("addr", binding.listener.Addr().String()),
+			)
+			err := serveListener(binding.server, binding.listener)
+			_ = binding.listener.Close()
+			errs <- err
+		}(binding)
+	}
+
+	return errs
 }
 
 func closeBoundHTTPServers(servers []boundHTTPServer) error {

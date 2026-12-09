@@ -175,7 +175,7 @@ it is not an assumed deployment dependency.
   durable and cleanup SHALL resume from its last durable cursor. Admission SHALL
   persist recovery evidence before cross-shard mutation and clear it only after
   replay or rollback and idempotent reconciliation complete.
-* The node SHALL report cumulative counts of words and URLs sent to and received from peers in its advertised seed statistics. Each resource in a successful outbound remote-search response SHALL increment both received totals once; a failed or empty response SHALL change neither total. Current values SHALL include unflushed observations. A periodic worker SHALL attempt persistence on a one-second cadence, with each changed counter using an independent single-record transaction. A failed counter update SHALL retain that counter and every not-yet-attempted counter without replaying a committed counter. A graceful stop SHALL drain after HTTP and background transfer producers quiesce, using a fresh bounded context. Persisted totals SHALL survive restart. A process or host crash MAY lose every pending observation since the last successful counter flush, including observations retained across repeated storage failures.
+* The node SHALL report cumulative counts of words and URLs sent to and received from peers in its advertised seed statistics. Each resource in a successful outbound remote-search response SHALL increment both received totals once; a failed or empty response SHALL change neither total. Current values SHALL include unflushed observations. A periodic worker SHALL attempt persistence on a 30-second cadence. Each changed counter SHALL use an independent single-record transaction. A failed counter update SHALL retain that counter and every not-yet-attempted counter without replaying a committed counter. A graceful stop SHALL drain after HTTP and background transfer producers quiesce, using a fresh bounded context. Persisted totals SHALL survive restart. A process or host crash MAY lose every pending observation since the last successful counter flush, including observations retained across repeated storage failures.
 * The node SHALL reject peer-liveness callers that present this node's immutable
   peer hash as their own identity. A distinct hash sharing the advertised
   endpoint SHALL remain a distinct peer.
@@ -200,6 +200,13 @@ it is not an assumed deployment dependency.
 * The node SHALL honor the requested peer count in peer-liveness requests and
   select the freshest eligible peers with a stable hash tie-break.
 * The node SHALL receive inbound DHT RWI postings.
+* Sharded vault collection writes SHALL check record presence and stored bytes with one lookup.
+  An identical posting SHALL still update its URL reference projection when needed.
+  Collection lengths, synchronous commit rules, and stored formats SHALL NOT change.
+* Before an accepted RWI posting batch is written, the node SHALL warm its
+  posting pages with up to eight background readers. This applies to crawl ingest
+  and inbound DHT transfers. A failed warm-up SHALL NOT change the receipt or
+  the write. Durability, visibility, and recovery SHALL NOT change.
 * Inbound RWI and URL-metadata DHT transfers SHALL require the authenticated
   sender hash to resolve in the persistent peer roster before storage. A known
   inactive or junior sender SHALL remain eligible; an unknown sender SHALL be
@@ -292,6 +299,7 @@ it is not an assumed deployment dependency.
   deadline across those candidates rather than restarting it for each address.
 * The node SHALL choose outbound DHT transfer targets using YaCy DHT ring ordering and advertised remote-index capability.
 * The node SHALL recover outbound RWI postings selected for DHT handoff after restart when they have not been confirmed as accepted by every queued redundancy target. A successful copy SHALL NOT clear the recovery record while another in-memory copy remains.
+* The outbound DHT feed SHALL select fresh RWI postings when every queued chunk belongs to a peer in retry delay or quarantine. A queued chunk of a ready peer SHALL stop the feed. The fresh selection SHALL NOT exceed the free space of the fullest delayed chunk, so no chunk grows past 1000 RWI rows. A failed feed SHALL return each delayed chunk to its length before the feed, remove the chunks that the feed created, and restore only the fresh selection.
 * Outbound RWI selection SHALL commit its complete recovery journal before a separate update removes live postings. Restoration SHALL commit live postings before a separate update releases their recovery entries. A failed cross-shard phase MAY retain duplicate live and recovery rows, but after reopen every affected posting SHALL remain present in at least one location and recovery SHALL converge idempotently. A restore never replaces a posting written after selection, and selection never removes a posting that changed after it was chosen.
 * A restore or confirmation SHALL act only on a recovery entry that still holds the posting its own batch selected. An entry replaced by a later selection of the same posting SHALL remain in place, and the earlier batch SHALL neither restore nor release it. Restart recovery SHALL restore every remaining recovery entry whose live posting is absent and release it.
 * A posting purge of a posting that is still live, including URL deletion, SHALL drop the matching postings that are waiting for DHT transfer in the same transaction, so a later restore or restart recovery SHALL NOT bring them back. A posting already sent to a peer SHALL NOT be recalled.
@@ -355,6 +363,10 @@ it is not an assumed deployment dependency.
   the primary stage budget while reserving one second for web retrieval and
   100 milliseconds for response assembly. Local recovery MAY overlap web work. First-seen-bounded
   requests SHALL NOT reserve time for an ineligible external provider.
+* A standalone identifier can have two mixed alphanumeric parts with a dash between them. Local search requires both parts and the dash in one indexed field value. Letter case and the Unicode dash variant can differ.
+* An unscored fuzzy candidate branch stops when a required term has no possible match on that shard. Other analyzer branches remain eligible.
+* An empty verified web result set does not require a duplicate check against primary results.
+  The next eligible engine can start while primary search continues.
 * The node SHALL expose YaCy-compatible public search JSON, RSS, HTML, OpenSearch description, and suggestion subsets backed by local full-text search and DHT-selected reachable-peer search where applicable.
 * A local full-text `site:` constraint SHALL admit only the exact normalized host and its counterpart with one leading `www.` label. No other host, including arbitrary subdomains and suffix-confusion hosts, SHALL be admitted. A request containing only operators SHALL remain keyword-seeded and SHALL NOT trigger a full-corpus match-all scan.
 * The node SHALL support federated search across local and DHT-selected reachable peer results. Remote targets SHALL pass advertised RWI-inventory gates, balance redundant candidates randomly within each vertical partition, and retain partition coverage before redundancy. With the default exponent 4 and an eligible candidate in every partition, a one-word request SHALL query all 16 vertical partitions within the fixed 32-attempt budget. Global peer-query hashing SHALL preserve every nonblank parsed term because the wire boundary has no reliable document language for language-specific function-word decisions. Every multiword primary request SHALL carry stock YaCy `abstracts=auto`, and exact secondary recovery SHALL consume only the index abstracts returned by those primary requests without separate per-term abstract probes. When swarm morphology is enabled, a multiword query SHALL retain one exact conjunctive primary request. Its bounded abstract recovery MAY address corpus-observed forms and regular forms verified by supported Snowball-rule analyzers, SHALL union forms within each original query requirement, SHALL intersect across every original requirement, and SHALL use the original query for evidence and ranking. It SHALL retain at most 12 forms per requirement, 20 forms across the request, and two peers per form. Candidate generation SHALL NOT claim to identify a single query language. It SHALL retain every applicable rule-backed analyzer identity even when its stem is unchanged or equal to another analyzer's stem, SHALL round-robin proposals across those identities under a 2,048-attempt cap, and SHALL retain a proposal only when its proposing analyzer maps it back to that analyzer's query stem. Duplicate surfaces SHALL collect their distinct verifying analyzer identities. One global order SHALL prefer distinct-analyzer agreement, shorter edit distance and length difference, greater retained prefix and rule support, analyzer priority, and lexical order; the original form SHALL remain first and the result SHALL contain no more than 12 surfaces in total. Rule-based generation SHALL accept only terms from four through 32 Unicode runes and SHALL return only the normalized base form outside that range. After intersection, each peer SHALL receive at most one stock-compatible secondary metadata request. That request SHALL carry the union of term hashes and selected URL hashes that the peer proved through its own abstracts, matching Java YaCy's `SecondarySearchSuperviser` rather than a Yago-only extension. Primary, abstract, and metadata work SHALL share the existing aggregate remote deadline, actual-attempt ceiling, and response, metadata-row, and abstract-entry budgets. A resource-producing request to a cooperating Yago peer MAY additionally use its negotiated wire requirements, whose hash multiset SHALL match that exact primary wire request, for one strict analyzer-backed candidate search inside the same peer request. A requester MAY map a validated single-word variant ordinal back to its original ranking requirement only through its own one-to-one morphology plan; a peer SHALL NOT supply remapping data. That search SHALL retain at most 32 candidates, SHALL stop after 100 milliseconds, SHALL preserve every wire requirement, and SHALL NOT add a variant request or network round. Stock YaCy peers SHALL retain exact RWI behavior. The rule-derived supplement can address common regular siblings absent from the requester's corpus, but a suppletive or analyzer-unconnected form remains undiscoverable unless it was observed or a cooperating peer supplies analyzer recall.
@@ -412,13 +424,14 @@ it is not an assumed deployment dependency.
 * Learned scoring SHALL reorder at most the configured leading fused candidate window regardless of local, peer, or web provenance. A row without any known ranking evidence SHALL keep its fused slot, and missing evidence SHALL retain the active model format's missing-value semantics. Rows after the candidate window SHALL remain unchanged. Global serving SHALL request the same bounded candidate window as local serving and SHALL NOT add provider calls or over-fetch candidates solely for learned scoring.
 * Learned model promotion SHALL compare the proposal with both lexical ranking and the active incumbent on one frozen candidate pool, SHALL require at least 20 independent held-out query clusters and a non-negative 95% cluster-level paired-bootstrap lower bound, SHALL include chronological evidence when timestamps are present, and SHALL reject recall, discounted top-rank safety/spam exposure, named-slice, or rerank wall-latency regressions. Peer-traffic and timeout metrics SHALL be unavailable when not measured and SHALL gate promotion only when both compared arms measured them.
 * Click-derived ranking evidence SHALL be tied to a short-lived authenticated impression containing the exposed result identities, positions, and measured propensities; only bounded aggregates SHALL be retained. The response path SHALL wait at most 50 milliseconds for optional impression preparation and persistence and SHALL retain at most four context-insensitive tasks until they return. Capacity, a planning timeout, or a persistence error returned within the budget SHALL preserve the original order without capture metadata; persistence pending at the deadline SHALL continue independently in its retained slot until it returns. A completed task SHALL return its admission slot before publishing its terminal outcome, while shutdown SHALL continue to join the task through outcome delivery or abandonment before storage closes. A click SHALL wait for the matching in-flight persistence outcome before token validation. An emitted token whose persistence fails SHALL remain rejected until expiry in a bounded registry; at registry capacity new impression preparation SHALL fail without issuing a token. A comparable active revision SHALL be team-draft interleaved with the lexical baseline for online comparison; otherwise the node SHALL use adjacent FairPairs. Only statistically confident FairPairs winners SHALL become implicit relevance judgments, and team-draft credit SHALL NOT become qrels.
-* Domain authority SHALL use a bounded citation sample and SHALL allow an operator to persist at most 256 canonical trusted domains or IP literals with a TrustRank blend in `[0,1]`. The default trusted set SHALL be empty. Authority, spelling, enabled swarm morphology, and YaCy host-link signals SHALL refresh from one full-corpus pass, and the next periodic pass SHALL wait, after the previous pass finishes, its complete interval or nine times that pass's scan time, whichever is longer. The pass SHALL briefly fence document admission to capture the last key of both the legacy and admission-ordered document partitions, SHALL read through those boundaries in fixed 16-document raw keyset pages, SHALL release each storage View before document decoding and analysis, SHALL defer later admissions to the next pass, and SHALL NOT make ingest writers yield as though it were an interactive read. Boundary acquisition SHALL honor cancellation. The last successfully completed bounded signal set SHALL replace one atomic vault checkpoint and SHALL load before search listeners open. A checkpoint completed within the refresh interval SHALL delay the first scan only until its original due time; a stale, future-dated, morphology-incomplete, or host-link-incomplete checkpoint SHALL remain usable while an immediate replacement scan runs. Failed or cancelled scans SHALL NOT replace the checkpoint. Policy changes SHALL recompute authority immediately from the retained citation sample without starting another corpus pass or changing the corpus completion time.
+* Domain authority SHALL use a bounded citation sample and SHALL allow an operator to persist at most 256 canonical trusted domains or IP literals with a TrustRank blend in `[0,1]`. The default trusted set SHALL be empty. Authority, spelling, enabled swarm morphology, and YaCy host-link signals SHALL refresh from one full-corpus pass, and the next periodic pass SHALL wait, after the previous pass finishes, its complete interval or nine times that pass's busy scan time, whichever is longer. Busy scan time SHALL exclude pacing rests. The pass SHALL briefly fence document admission to capture the last key of both the legacy and admission-ordered document partitions, SHALL read through those boundaries in batches of at most 16 documents, SHALL hold the document scan admission only while it reads one batch, SHALL release each storage View before document decoding and analysis, SHALL rest for an equal time after each 100 milliseconds of busy scan time, SHALL end a rest on cancellation, SHALL defer later admissions to the next pass, and SHALL NOT make ingest writers yield as though it were an interactive read. Boundary acquisition SHALL honor cancellation. The last successfully completed bounded signal set SHALL replace one atomic vault checkpoint and SHALL load before search listeners open. A checkpoint completed within the refresh interval SHALL delay the first scan only until its original due time; a stale, future-dated, morphology-incomplete, or host-link-incomplete checkpoint SHALL remain usable while an immediate replacement scan runs. Failed or cancelled scans SHALL NOT replace the checkpoint. A periodic pass SHALL NOT scan when no stored document write has completed since the start of the last successful pass in the same process. A failed or cancelled pass SHALL NOT record its starting write state. Policy changes SHALL recompute authority immediately from the retained citation sample without starting another corpus pass or changing the corpus completion time.
 * Publication, modification, first-seen, and content-change times SHALL remain
   distinct. An unknown publication time SHALL remain empty through storage,
   result projection, JSON serialization, and human display; fetch or index time
   SHALL NOT be substituted for it, and year 1 SHALL NOT be rendered as a date.
 * Duplicate consolidation SHALL use persistent content identities and clusters. Similar unclustered results SHALL NOT be hard-deleted by request-time text fingerprints.
 * Document ingest SHALL cluster and index the canonical committed document, including merged lifecycle dates and inbound anchors. Every accepted duplicate URL SHALL remain stored. Admin deletion, quota eviction, redirect purge, and crawl tombstones SHALL remove the document's index, outbound-anchor, and cluster lineage and SHALL refresh any surviving representative.
+* The redirect purge SHALL read the stored corpus in batches of at most 100 documents. It SHALL release the scan admission between batches. It SHALL keep a versioned checkpoint in the node vault. A complete pass without a failed lineage removal SHALL record completion for the current rule version. Later boots SHALL skip the scan until the rule version changes. An interrupted pass SHALL resume from the last recorded position. A failed corpus read SHALL clear the position, and the next boot SHALL start a new pass.
 * A retained published URL fingerprint SHALL be the bounded repair source for its derived content-cluster membership. Normal lookup and candidate matching SHALL treat a missing cluster projection, or one whose visible members omit that URL, as absent. The next replacement or deletion of that URL SHALL use the ordinary durable transition under the existing URL, candidate, and projection reservations to restore or clear its membership. Repair SHALL inspect only the touched fingerprint and bounded cluster members, SHALL NOT scan the cluster collection, and SHALL NOT let structural absence alone defer unrelated rows in the same ingest microbatch. A replacement SHALL reuse the prior cluster only while visible membership after earlier plans in the same batch leaves member capacity and otherwise SHALL choose a deterministic distinct cluster. Malformed stored rows SHALL remain errors.
 * Replacement and deletion SHALL persist replay evidence before changing content-cluster projections. Reconciliation SHALL prepare postings, publish the fingerprint, and clean prior projections in one idempotent vault update; the persisted evidence SHALL remain available through dependent document and search-index writes until finalization. A partial cross-shard update SHALL be repaired by replaying that evidence.
 * Existing URL-keyed document rows SHALL remain readable after upgrade without a bulk migration. New URL admission SHALL append an uncounted composite admission-and-URL row before publishing its URL locator. A missing, malformed, orphaned, or identity-mismatched row SHALL NOT poison later ingest; it SHALL remain invisible and a later ingest SHALL repair it through a new row before replacing the stale locator. Candidate presence checks SHALL validate the expected composite key without decoding the document body. URL and scan-boundary waits SHALL honor cancellation.
@@ -668,6 +681,15 @@ it is not an assumed deployment dependency.
   indexed form SHALL NOT be rewritten. A failed index write SHALL remain
   retryable even when the document record was already committed. Duplicate
   document identities in a batch SHALL retain last-write ordering.
+* The node SHALL compare a fetched page with its stored document before it
+  writes. When the page is unchanged and the ingest of the stored revision
+  completed, the node SHALL record the fetch, complete the observation, and
+  acknowledge the delivery without document, full-text, anchor, URL metadata,
+  or RWI posting writes. The URL observation record SHALL keep the content
+  hash, extraction generation, and fetch time of the stored revision whose
+  ingest completed. A changed page, a first fetch, an interrupted earlier
+  ingest, a removal, and a batch without a document SHALL receive the full
+  ingest. A failed comparison SHALL return the delivery to the queue.
 * Each Scorch shard SHALL use one in-memory persister worker with at most 32 MiB
   of segment input per flush, and SHALL cap a merged segment at 100,000
   documents. Merge planning SHALL use a 2 MiB floor segment size, and every
@@ -699,6 +721,14 @@ it is not an assumed deployment dependency.
   remain reclaimable operating-system cache; deployments claiming a cold-search
   latency budget SHALL leave enough memory for active roots and their page
   tables and SHALL validate CPU and cache capacity on their actual corpus.
+* A stop signal during index preparation or outbound RWI recovery SHALL cancel
+  startup at the next cancellation check. Cancellation is cooperative. A held
+  Bleve shard lock or operating-system read can delay the stop until it returns.
+  The node does not promise a bounded stop time. Startup SHALL exit successfully
+  when cancellation is the only failure. If storage setup or node assembly fails,
+  the node SHALL close the opened search index. A close error of that index or
+  of the main storage SHALL remain an error. Other fatal startup failures SHALL
+  also remain errors.
 * The node SHALL generate snippets from the document store where document text is available.
 * The node SHALL support bounded quoted-phrase preference plus ordered and unordered proximity evidence through the local stored-position path.
 * The node SHALL expose machine-readable compatibility status for implemented and missing YaCy surfaces.
@@ -730,18 +760,29 @@ it is not an assumed deployment dependency.
   transaction or hand vault close to a goroutine that can outlive process
   return. Startup SHALL open shards sequentially and emit stable INFO records
   before and after each open with human ordinal, completed and total shards,
-  path, byte size, and duration. A configured RWI filter SHALL then install one
-  conservative answer per shard without scanning the RWI bucket and SHALL NOT
-  delay the serving boundary. One owned worker SHALL build one shard at a time
-  after open through bbolt snapshots of at most 4,096 records. It SHALL yield at
-  page boundaries to interactive reads and admitted writes, retain concurrent
-  term writes in the existing side set, and publish a completed filter only
-  under the engine's exclusive gate. Split and compaction SHALL schedule this
-  maintenance rather than scan synchronously. Cancellation, collection failure,
-  construction failure, and close SHALL leave the conservative answer in place;
-  close SHALL cancel and join the worker before closing shards. Worker start and
-  successful completion SHALL use DEBUG; failure SHALL use WARN and include the
-  degraded-shard total.
+  path, byte size, and duration. A configured RWI filter SHALL restore a valid
+  saved filter synchronously before serving. A missing or invalid filter SHALL
+  install a conservative answer without scanning the RWI bucket. The node SHALL
+  durably consume the shard generation before it uses a saved filter. A failed
+  generation delete SHALL stop startup. Sidecar removal failure SHALL log WARN
+  and SHALL NOT stop startup. The node SHALL reject symbolic links and
+  non-regular sidecars. It SHALL check the header format, identity, generation,
+  geometry, side set size, and exact file size before it reads the body. It SHALL
+  check the checksum while it reads the body. A side set larger in bytes than
+  its fingerprint array SHALL cause a rebuild.
+  One owned worker SHALL build one shard at a time after open through bbolt
+  snapshots of at most 4,096 records. It SHALL yield at page boundaries to
+  interactive reads and admitted writes. It SHALL retain concurrent term writes
+  in the side set and publish only under the engine's exclusive gate. Split and
+  compaction SHALL schedule this maintenance rather than scan synchronously.
+  Cancellation, collection failure, construction failure, and close SHALL leave
+  the conservative answer in place. Close SHALL cancel and join the worker before
+  it checkpoints all shards. Only a successful generation checkpoint permits a
+  filter save. The node SHALL check the side set size limit before the
+  checkpoint. It SHALL NOT stamp or save a filter that exceeds the limit, and it
+  SHALL log WARN.
+  Worker start and successful completion SHALL use INFO. Failure SHALL use WARN
+  and include the degraded-shard total.
 * Every serving-vault bbolt root SHALL contain buckets only. Each application
   update SHALL validate that invariant before committing. Startup, shard split,
   and compaction SHALL atomically move any ordinary root values into a flat
@@ -752,11 +793,16 @@ it is not an assumed deployment dependency.
   currently routed `rwi` bucket before deleting quarantine evidence, SHALL NOT
   overwrite a different live value, SHALL change collection length only for a
   missing insertion, and SHALL converge after interruption at either commit.
-  Invalid, malformed, and conflicting evidence SHALL remain verbatim in
-  quarantine. Split, compaction, commit, and retained legacy migration SHALL
+  A replay that inserts no row SHALL commit no destination shard change.
+  Invalid and malformed evidence SHALL remain verbatim in quarantine.
+  Recovery SHALL move each conflicting row verbatim, in one transaction on its
+  quarantine shard, to a separate conflict bucket. Recovery SHALL NOT replay a
+  row from the conflict bucket, so a later deletion of the live row stays in
+  effect. Split, compaction, commit, and retained legacy migration SHALL
   return an error for an unresolved structural-root record rather than panic.
   Any intervention SHALL emit one stable WARN record carrying isolated,
-  restored, already-present, conflict, and retained totals.
+  restored, already-present, conflict, and retained totals. The conflict total
+  SHALL count only the rows moved in that pass.
 * Concurrent storage-capacity preflights SHALL share one successful live-byte observation for at most one second and SHALL compare it with the current quota on every call. Exact usage reads SHALL remain exact and SHALL refresh the shared observation. A newer exact observation SHALL supersede an older in-flight preflight. One non-context measurement failure SHALL be returned to its leader and every current waiter but SHALL NOT be cached for a later caller wave. A cancellation or deadline from the measurement leader SHALL allow a healthy waiter to open one replacement measurement; a cancelled waiter SHALL return promptly. The preflight is advisory; commit-time operating-system capacity failures SHALL remain final backpressure.
 * A sharded-vault collection length SHALL remain exact without making every
   mutation write one shared counter shard. The retained legacy length SHALL be
@@ -871,7 +917,7 @@ it is not an assumed deployment dependency.
 * The node SHALL set explicit limits on all caches, queues, buffers, batches, and request bodies.
 * Unauthenticated administrator login and setup bodies SHALL be limited to 16 KiB and admitted through one 32-slot process-wide predecode gate shared by JSON and HTML forms. JSON login and setup SHALL require the `application/json` media type. The first-run HTML setup GET SHALL issue a short-lived unpredictable signed token in a host-only `HttpOnly`, `SameSite=Strict` cookie and the rendered hidden field; its POST SHALL validate both copies and the signature and expiry before creating credentials, then clear the cookie. Usernames SHALL be limited to 256 bytes, passwords to 1 KiB, tracked login identities and failures SHALL be bounded, and at most two Argon2 operations SHALL run process-wide.
 * Dynamic authentication and administrator HTML SHALL be `private, no-store`. Authentication pages SHALL permit only same-origin static styles and images, SHALL reject framing, and SHALL disable all other content sources. The login page SHALL leave the account name empty and SHALL expose only bounded node name, advertised swarm endpoint, processor model and logical processor count with architecture fallback, total/free memory, configured data-filesystem free space, version, and uptime values; an unavailable individual value SHALL NOT prevent the remaining values from rendering. The authentication stylesheet's exact current content revision MAY be cached as immutable, its canonical unversioned path SHALL revalidate, and every wrong, duplicate, extra, encoded, malformed, or noncanonical revision request SHALL return a no-store `404`.
-* The local index-result cache SHALL retain at most 256 entries and 16 MiB in byte-aware LRU order, deep-clone retained payloads, release stale generations immediately after successful index mutations, and serve but not retain an entry that exceeds the budget by itself.
+* The local index-result cache SHALL retain at most 256 entries and 16 MiB in byte-aware LRU order, deep-clone retained payloads, release stale generations immediately after an index, batch, or delete call that attempted a write, including a failed attempt, keep its entries after a call that attempted no write, share one index search among identical concurrent misses of one generation, and serve but not retain an entry that exceeds the budget by itself.
 * The node SHALL complete requests within bounded deadlines.
 * The node SHALL prefer availability and data integrity over ingestion throughput.
 * The node SHALL support low-resource Linux-class devices, including Raspberry-Pi-class hardware.

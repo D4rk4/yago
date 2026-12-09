@@ -48,7 +48,7 @@ func (f *Frontier) fetchBatchProfiles(
 
 func fetchBatchObservations(
 	urls, profileHandles []string,
-	fetchedAt, sourceModifiedAt []time.Time,
+	times fetchBatchTimes,
 	profiles map[string]fetchBatchProfile,
 ) []fetchObservation {
 	observations := make([]fetchObservation, 0, len(urls))
@@ -58,16 +58,20 @@ func fetchBatchObservations(
 			continue
 		}
 		modifiedAt := time.Time{}
-		if sourceModifiedAt != nil {
-			modifiedAt = sourceModifiedAt[index]
+		if times.sourceModified != nil {
+			modifiedAt = times.sourceModified[index]
 		}
-		observations = append(observations, fetchObservation{
+		observation := fetchObservation{
 			url:              rawURL,
 			profileHandle:    profileHandles[index],
 			interval:         profile.interval,
-			fetchedAt:        fetchedAt[index],
+			fetchedAt:        times.fetched[index],
 			sourceModifiedAt: modifiedAt,
-		})
+		}
+		if times.observations != nil {
+			observation.observation = times.observations[index]
+		}
+		observations = append(observations, observation)
 	}
 
 	return observations

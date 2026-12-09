@@ -214,7 +214,7 @@ var (
 	crawlerConnectTimeoutSetting = crawlerRuntimeDurationSetting{
 		key:         settingKeyCrawlerConnectTimeout,
 		title:       "Crawler connect timeout",
-		description: "Maximum time to establish an origin TCP connection. Connected crawlers restart automatically.",
+		description: "Maximum total time for dial-time DNS resolution and all connection attempts. Admission lookups use the crawl context. Connected crawlers restart automatically.",
 		minimum:     yagocrawlcontract.MinimumCrawlerPositiveTimeout,
 		maximum:     yagocrawlcontract.MaximumCrawlerPhaseTimeout,
 		read: func(policy yagocrawlcontract.CrawlerRuntimePolicy) time.Duration {

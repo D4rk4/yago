@@ -134,6 +134,25 @@ being styled) is accepted.
   round-trip and the exact legacy default OpenSearch advertisement without
   rewriting operator-authored examples, scripts, or custom discovery markup.
 
+### Bounded visual-editor entry
+
+Script scanning, body splitting, and script restoration use bounded source passes.
+Script bytes remain unchanged through supported visual edits.
+If the visual editor removes a script marker, restoration adds that script at the end of the body.
+The visual editor can normalize other markup, so this guarantee does not apply to the complete template.
+The scanner recognizes quoted attributes, HTML script escape states, and non-script custom elements.
+Script-like text in ordinary comments, attributes, and raw-text elements is not treated as an executable script.
+
+An incomplete script element keeps the form in code mode and shows an accessible error message.
+Ambiguous markup in SVG, MathML, or `noscript` content also keeps the form in code mode.
+Markup delimiters inside parser-dependent text spans require code mode, even when the text does not contain a script.
+Ordinary SVG and MathML with unambiguous text remain available for visual editing.
+Parser-dependent text elements inside a selection control also require code mode because supported browsers interpret them differently.
+Ordinary selection controls and options remain available for visual editing.
+Refusal does not change the template or CSS and does not start the visual canvas.
+The operator can continue editing and saving through the code form.
+This preservation step is not an HTML sanitizer.
+
 ## Consequences
 
 ### Security

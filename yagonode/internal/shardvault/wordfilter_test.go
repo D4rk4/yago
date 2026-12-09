@@ -3,6 +3,8 @@ package shardvault
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -164,6 +166,32 @@ func TestEngineWordFilterSkipsEmptyShardsThenFindsWrites(t *testing.T) {
 	}
 }
 
+func TestWordFilterScanDoesNotOpenSkippedShards(t *testing.T) {
+	e := openFilterEngine(t)
+	err := e.Update(t.Context(), func(tx vault.EngineTxn) error {
+		shards := tx.(*shardTxn)
+		if err := tx.Bucket(testBucket).
+			Scan(vault.Key("word0001"), func(vault.Key, []byte) (bool, error) {
+				return true, nil
+			}); err != nil {
+			return fmt.Errorf("scan fixture: %w", err)
+		}
+		for index, opened := range shards.open {
+			if opened != nil {
+				return fmt.Errorf("skipped shard %d has a transaction", index)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("scan skipped shards: %v", err)
+	}
+	putWord(t, e, "word0001", "url")
+	if got := scanWord(t, e, "word0001"); got != 1 {
+		t.Fatalf("scan after write = %d, want 1", got)
+	}
+}
+
 func TestEngineWordFilterBuildsStaticOnReopen(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")
 	e := openFilterEngineAt(t, dir)
@@ -172,6 +200,12 @@ func TestEngineWordFilterBuildsStaticOnReopen(t *testing.T) {
 	}
 	if err := e.Close(); err != nil {
 		t.Fatalf("close: %v", err)
+	}
+	for shard := range minShards {
+		err := os.Remove(shardPath(dir, shard) + wordFilterFileSuffix)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
 	}
 
 	reopened := openFilterEngineAt(t, dir)
@@ -187,9 +221,11 @@ func TestEngineWordFilterDegradesOnBuildError(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "vault")
 	e := openFilterEngineAt(t, dir)
 	putWord(t, e, "word0001", "url")
+	shard := e.route(testBucket, vault.Key("word0001url"))
 	if err := e.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
+	assertNoRestartFile(t, dir, shard)
 
 	restore := buildFuse
 	buildFuse = func([]uint64) (*xorfilter.BinaryFuse[uint8], error) {
@@ -199,23 +235,32 @@ func TestEngineWordFilterDegradesOnBuildError(t *testing.T) {
 
 	// A degraded filter admits everything, so the written word is still found.
 	reopened := openFilterEngineAt(t, dir)
+	if !reopened.wordFilters[shard].degraded {
+		t.Fatal("failed construction did not retain the conservative filter")
+	}
 	if got := scanWord(t, reopened, "word0001"); got != 1 {
 		t.Fatalf("degraded word scan = %d, want 1 (never skips)", got)
 	}
 }
 
 func TestBuildWordFilterReportsCollectError(t *testing.T) {
-	db, err := openBolt(filepath.Join(t.TempDir(), "shard.db"), 0o600, openTimeoutOptions())
+	directory := t.TempDir()
+	path := shardPath(directory, 0)
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	db, err := openBolt(path, 0o600, openTimeoutOptions())
 	if err != nil {
 		t.Fatalf("openBolt: %v", err)
+	}
+	e := &engine{dir: directory, wordFilterBucket: testBucket, wordFilterWidth: testWordWidth}
+	e.shards = []*bolt.DB{db}
+	if err := e.installConservativeWordFilters(startupProgress{}); err != nil {
+		t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-
-	e := &engine{wordFilterBucket: testBucket, wordFilterWidth: testWordWidth}
-	e.shards = []*bolt.DB{db}
-	e.installConservativeWordFilters(startupProgress{})
 	e.startWordFilterMaintenance()
 	waitForWordFilterMaintenance(t, e)
 	e.stopWordFilterMaintenance()

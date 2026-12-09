@@ -36,8 +36,7 @@ func (t *shardTxn) recordCollectionLengthChange(
 	record vault.Key,
 	addition bool,
 ) error {
-	shard := t.engine.route(collection, record)
-	tx, err := t.shard(shard)
+	tx, err := t.shardForKey(collection, record)
 	if err != nil {
 		return err
 	}
@@ -86,9 +85,13 @@ func applyCollectionLengthChanges(
 }
 
 func (t *shardTxn) CollectionLengthChanges(collection vault.Name) (int, int, error) {
+	count, err := t.pinShardSet()
+	if err != nil {
+		return 0, 0, err
+	}
 	var additions uint64
 	var removals uint64
-	for shard := range t.engine.shards {
+	for shard := range count {
 		tx, err := t.shard(shard)
 		if err != nil {
 			return 0, 0, err

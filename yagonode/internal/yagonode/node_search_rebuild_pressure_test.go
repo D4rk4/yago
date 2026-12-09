@@ -24,7 +24,7 @@ func TestOpenNodeStoragePassesSearchRebuildAdmission(t *testing.T) {
 
 		return stubSearchIndex{}, nil
 	}
-	storage, err := openNodeStorage(openTestVault(t), "search", admission)
+	storage, err := openNodeStorage(t.Context(), openTestVault(t), "search", admission)
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}

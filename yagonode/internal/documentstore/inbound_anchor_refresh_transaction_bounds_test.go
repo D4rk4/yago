@@ -8,7 +8,7 @@ func TestInboundAnchorRefreshStoresPageWithinMutationRowLimit(t *testing.T) {
 		transactions int
 	}{
 		{targets: outboundAnchorTargetPageSize, transactions: 2},
-		{targets: outboundAnchorMutationMaximumRows + 1, transactions: 4},
+		{targets: outboundAnchorMutationMaximumRows + 1, transactions: 5},
 	} {
 		_, receiver, engine := openPagedDocuments(t)
 		targets := outboundAnchorReplacementTargets(page.targets)

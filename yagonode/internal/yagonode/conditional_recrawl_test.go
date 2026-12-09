@@ -40,7 +40,7 @@ func openConditionalRecrawlNode(
 	if err != nil {
 		t.Fatalf("open node vault: %v", err)
 	}
-	storage, err := openNodeStorage(storageVault, "")
+	storage, err := openNodeStorage(t.Context(), storageVault, "")
 	if err != nil {
 		t.Fatalf("open node storage: %v", err)
 	}
@@ -129,6 +129,7 @@ func (n *conditionalRecrawlNode) dueRequests(
 	recrawlSweeper{
 		frontier:    n.ingest.frontier,
 		publisher:   publisher,
+		backlog:     publisher,
 		mint:        func() []byte { return []byte("recrawl") },
 		now:         func() time.Time { return now },
 		batch:       8,
@@ -294,7 +295,10 @@ func TestConditionalRecrawlConfirmsAnUnchangedPageWithoutRewritingIt(t *testing.
 		t.Fatalf("requests before the advanced due time = %+v", requests)
 	}
 	node = node.restart(t, path)
-	again := soleConditionalFetch(t, node.dueRequests(t, observedAt.Add(time.Hour)))
+	if requests := node.dueRequests(t, observedAt.Add(time.Hour)); len(requests) != 0 {
+		t.Fatalf("requests before learned interval = %+v", requests)
+	}
+	again := soleConditionalFetch(t, node.dueRequests(t, observedAt.Add(90*time.Minute)))
 	if again == nil || !reflect.DeepEqual(*again, *fetch) {
 		t.Fatalf("conditional fetch after restart = %+v, want %+v", again, fetch)
 	}

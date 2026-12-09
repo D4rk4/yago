@@ -129,8 +129,15 @@ func TestRunShardGrowthLoopGrowsOnTick(t *testing.T) {
 
 	grower := &fakeGrower{splits: 1, signal: make(chan struct{}, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go runShardGrowthLoop(ctx, grower, fakeAutosplit{enabled: true})
+	done := make(chan struct{})
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	go func() {
+		defer close(done)
+		runShardGrowthLoop(ctx, grower, fakeAutosplit{enabled: true})
+	}()
 
 	ticks <- time.Now()
 	select {

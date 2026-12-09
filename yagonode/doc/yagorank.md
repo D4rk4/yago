@@ -17,7 +17,11 @@ remote-index write, or crawl seed. Every search follows these stages:
 1. Build a candidate window from strict all-term fielded BM25. Queries with at
    least three distinct terms also run a relaxed branch requiring the ceiling of
    60% term coverage; strict matches always precede relaxed-only matches after
-   reciprocal-rank fusion and before stored documents are inspected. A mixed
+   reciprocal-rank fusion and before stored documents are inspected. A
+   relaxed-only match is kept only when one bounded passage of a single field
+   shows that coverage exactly, counting at most three terms, so a long
+   natural-language query still returns documents that discuss its terms
+   together. A mixed
    alphanumeric identifier remains a mandatory exact clause in that relaxed
    branch and must occur inside the accepted exact-surface passage. Web rows must
    show the same identifier exactly in their visible title, snippet, or URL
@@ -133,7 +137,10 @@ completion-relative background pass. Its full-document view does not claim the
 interactive-read preference that briefly defers ingest writes. The next pass
 starts ten minutes after the previous pass finishes, so slow scans cannot form a
 continuous backlog. A trust-policy change recomputes authority from the retained
-citation sample and does not rescan the corpus.
+citation sample and does not rescan the corpus. A due pass does not scan when
+no document write has completed since the last successful pass started. The
+first pass after a node start always scans. A failed or cancelled pass does not
+count as a successful pass.
 
 The last successfully completed pass is stored as one atomic vault checkpoint.
 It contains the bounded authority table, citation sample, spelling vocabulary,
@@ -153,6 +160,15 @@ Admin deletion, quota eviction, redirect purge, and crawl tombstones share one
 lineage cleanup that removes the source's anchors and cluster membership, then
 refreshes any surviving representative in storage and search.
 
+The redirect purge reads the stored corpus in batches of at most 100 documents.
+It releases the scan admission between batches. It keeps a versioned checkpoint
+in the node vault and records its position every 10 batches. A complete pass
+without a failed removal records completion for the current rule. Later boots
+skip the scan until the rule changes. An interrupted pass resumes from the last
+recorded position. A failed removal keeps the earlier position, so the next
+boot tries that document again. A failed corpus read clears the position, and
+the next boot starts a new pass.
+
 Content quality is computed during ingest as signed evidence in `[-1,1]`.
 Unknown, short, or unsupported-script evidence is neutral. It never receives a
 maximum-quality bonus.
@@ -165,8 +181,10 @@ The committed canonical document, including merged lifecycle dates and inbound
 anchors, is the exact value sent to clustering and the search index.
 
 Published URL fingerprints are the point-repair source for derived cluster
-membership. When a later replacement or lineage deletion finds the projection
-missing or not listing that URL, the ordinary durable transition restores or
+membership. Fingerprints remain in the existing JSON format.
+Reads do not rewrite stored fingerprints.
+When a later replacement or lineage deletion finds the projection missing or not
+listing that URL, the ordinary durable transition restores or
 clears the affected membership under the existing reservations. Healthy ingest
 and search perform no cluster-wide repair scan; until the URL is touched, an
 incomplete projection remains absent from cluster lookup and candidate matching.
@@ -302,7 +320,7 @@ vault-backed trusted-domain list and TrustRank blend.
 
 The Search Explain panel accepts local or global scope. Admin Search hands its
 query and scope to this panel. Local scope retains custom profile previews;
-global scope uses the active live profile and normal 1.8-second interactive
+global scope uses the active live profile and normal 3.6-second interactive
 budget. Each row reports human-facing `local`, `peer`, or `web` provenance,
 retrieval and final scores, field and raw evidence, reciprocal-rank branch
 contributions, partial failures, learned feature contributions, and histogram

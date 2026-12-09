@@ -7,6 +7,7 @@ import (
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagomodel"
+	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -23,7 +24,9 @@ type UnchangedPage struct {
 	Revision         yagocrawlcontract.DocumentRevision
 	Validators       *yagocrawlcontract.HTTPValidators
 	ObservedAt       time.Time
+	ObservationID    string
 	SourceModifiedAt time.Time
+	ProfileInterval  *time.Duration
 }
 
 func (b ValidatorBinding) usable() bool {
@@ -45,16 +48,24 @@ func (f *Frontier) BindHTTPValidators(
 	ctx context.Context,
 	url string,
 	binding ValidatorBinding,
+	observedAt time.Time,
+	observationID string,
 ) error {
+	observation := observationorder.Observation{
+		ObservedAt:    observedAt,
+		ObservationID: observationID,
+	}
 	if err := f.vault.Update(ctx, func(tx *vault.Txn) error {
 		key := scheduleKey(url)
 		record, found, err := f.records.Get(tx, key)
 		if err != nil {
 			return fmt.Errorf("read recrawl record: %w", err)
 		}
-		if !found {
+		if !found || observation.Compare(record.observation()) < 0 {
 			return nil
 		}
+		record.ObservedAt = observation.ObservedAt
+		record.ObservationID = observation.ObservationID
 		record.ValidatorBinding = nil
 		if binding.usable() {
 			record.ValidatorBinding = &binding
@@ -119,11 +130,27 @@ func (f *Frontier) recordUnchangedPageInTx(tx *vault.Txn, page UnchangedPage) (b
 		return false, nil
 	}
 	binding := *record.ValidatorBinding
-	if page.ObservedAt.Equal(binding.ObservedAt) {
+	interval, err := f.unchangedPageProfileInterval(tx, page)
+	if err != nil {
+		return false, err
+	}
+	if interval != nil && *interval <= 0 {
+		err := f.observeInTx(tx, fetchObservation{url: page.URL})
+
+		return err == nil, err
+	}
+	watermark := record.observation().ObservedAt
+	if page.ObservedAt.Before(watermark) {
+		return false, nil
+	}
+	if page.ObservedAt.Equal(watermark) {
 		return true, nil
 	}
-	if _, _, err := f.clearDue(tx, key); err != nil {
+	if err := f.clearDue(tx, key, record, true); err != nil {
 		return false, err
+	}
+	if interval != nil {
+		record.Interval = learnedRecrawlInterval(record.Interval, *interval, true, true)
 	}
 	record.NextDueAt, record.SourceModifiedAt = nextRecrawlDue(
 		record,
@@ -137,6 +164,8 @@ func (f *Frontier) recordUnchangedPageInTx(tx *vault.Txn, page UnchangedPage) (b
 		binding.Validators = *page.Validators
 	}
 	record.ValidatorBinding = &binding
+	record.ObservedAt = page.ObservedAt.UTC()
+	record.ObservationID = page.ObservationID
 
 	return true, f.schedule(tx, key, record)
 }
@@ -147,5 +176,5 @@ func unchangedPageMatches(record scheduleRecord, page UnchangedPage) bool {
 	return record.hasUsableBinding() &&
 		record.ProfileHandle == page.ProfileHandle &&
 		binding.Revision.Matches(page.Revision) &&
-		!page.ObservedAt.Before(binding.ObservedAt)
+		!page.ObservedAt.IsZero()
 }

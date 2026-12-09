@@ -7,18 +7,23 @@ import (
 	"log/slog"
 
 	bolt "go.etcd.io/bbolt"
+	boltErrors "go.etcd.io/bbolt/errors"
 )
 
 const vaultShardFreelistsCheckpointedMessage = "vault shard freelists checkpointed"
 
 type shardShutdownOperations struct {
-	checkpoint func(*bolt.DB) error
-	sync       func(*bolt.DB) error
-	close      func(*bolt.DB) error
+	checkpoint     func(int, *bolt.DB) (bool, error)
+	saveWordFilter func(int, *bolt.DB)
+	sync           func(*bolt.DB) error
+	close          func(*bolt.DB) error
 }
 
 func (e *engine) Close() error {
+	e.stopShardMappingExtensions()
 	e.stopWordFilterMaintenance()
+	e.lifecycle.Lock()
+	defer e.lifecycle.Unlock()
 	e.globalGate.Lock()
 	defer e.globalGate.Unlock()
 
@@ -26,9 +31,10 @@ func (e *engine) Close() error {
 		e.shards,
 		e.deferFsync.Load(),
 		shardShutdownOperations{
-			checkpoint: checkpointShardFreelist,
-			sync:       syncDB,
-			close:      closeDB,
+			checkpoint:     e.checkpointShutdownShard,
+			saveWordFilter: e.saveWordFilter,
+			sync:           syncDB,
+			close:          closeDB,
 		},
 	)
 	if err == nil {
@@ -48,26 +54,50 @@ func closeShardDatabases(
 	operations shardShutdownOperations,
 ) error {
 	failures := make([]error, 0)
+	stamped := make([]bool, len(shards))
 	for shard, database := range shards {
-		database.NoSync = false
-		database.NoFreelistSync = false
-		if err := operations.checkpoint(database); err != nil {
-			failures = append(failures, fmt.Errorf("checkpoint shard %d: %w", shard, err))
-			if deferredFsync {
-				if syncErr := operations.sync(database); syncErr != nil {
-					failures = append(
-						failures,
-						fmt.Errorf("sync shard %d after checkpoint failure: %w", shard, syncErr),
-					)
-				}
-			}
+		var err error
+		stamped[shard], err = checkpointClosingShard(shard, database, deferredFsync, operations)
+		if err != nil {
+			failures = append(failures, err)
 		}
+	}
+	for shard, database := range shards {
+		if stamped[shard] {
+			operations.saveWordFilter(shard, database)
+		}
+	}
+	for shard, database := range shards {
 		if err := wrapCloseError(operations.close(database)); err != nil {
 			failures = append(failures, fmt.Errorf("shard %d: %w", shard, err))
 		}
 	}
 
 	return errors.Join(failures...)
+}
+
+func checkpointClosingShard(
+	shard int, database *bolt.DB, deferredFsync bool, operations shardShutdownOperations,
+) (bool, error) {
+	database.NoSync = false
+	database.NoFreelistSync = false
+	stamped, err := operations.checkpoint(shard, database)
+	if err == nil {
+		return stamped, nil
+	}
+	if errors.Is(err, boltErrors.ErrMaxSizeReached) {
+		err = &ShardMappingLimitError{shard: shard, cause: err}
+	}
+	failure := fmt.Errorf("checkpoint shard %d: %w", shard, err)
+	if deferredFsync {
+		if syncErr := operations.sync(database); syncErr != nil {
+			return false, errors.Join(
+				failure,
+				fmt.Errorf("sync shard %d after checkpoint failure: %w", shard, syncErr),
+			)
+		}
+	}
+	return false, failure
 }
 
 func checkpointShardFreelist(database *bolt.DB) error {

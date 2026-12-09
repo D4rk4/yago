@@ -12,7 +12,8 @@ func (b *shardBucket) advancePastForeignEntries(
 	key vault.Key,
 	storedValue []byte,
 ) (vault.Key, []byte) {
-	for key != nil && b.txn.engine.route(b.name, key) != shardIndex {
+	routing := b.txn.engine.routingSnapshot()
+	for key != nil && routing.route(b.name, key) != shardIndex {
 		key, storedValue = cursor.Next()
 	}
 
@@ -25,7 +26,8 @@ func (b *shardBucket) retreatPastForeignEntries(
 	key vault.Key,
 	storedValue []byte,
 ) (vault.Key, []byte) {
-	for key != nil && b.txn.engine.route(b.name, key) != shardIndex {
+	routing := b.txn.engine.routingSnapshot()
+	for key != nil && routing.route(b.name, key) != shardIndex {
 		key, storedValue = cursor.Prev()
 	}
 
