@@ -1,22 +1,27 @@
 # Dependency security
 
-Source, package, and container builds require Go 1.26.11. This includes the `net/http`
-request-body limit race correction described in [GO-2026-6859](https://pkg.go.dev/vuln/GO-2026-6859).
+Source, package, and container builds require Go 1.26.12. This includes the `net/http`
+corrections described in [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037),
+[GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049), [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051),
+and [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), and the `mime/multipart` correction described in
+[GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039).
 Both container builders pin the same multi-architecture toolchain image. This changes
-neither application dependencies nor stored data or wire formats.
+neither stored data nor wire formats.
 
 The node and crawler pin gRPC v1.83.2. This includes the receive-memory correction for fragmented HTTP/2
 streams described in [the upstream gRPC advisory](https://github.com/grpc/grpc-go/security/advisories/GHSA-vp52-pcj8-j9qc).
 It also includes the missing-authority-header correction associated with an xDS
 routing panic in [GO-2026-6443](https://pkg.go.dev/vuln/GO-2026-6443).
 
-The node and isolated end-to-end test graphs pin x/crypto revision v0.58.1-0.20261009181718-2f1f834330b2, which
-includes the authentication restriction correction described in [GO-2026-6303](https://pkg.go.dev/vuln/GO-2026-6303)
+The node and isolated end-to-end test graphs pin x/crypto v0.60.0, which includes the authentication
+restriction correction described in [GO-2026-6303](https://pkg.go.dev/vuln/GO-2026-6303)
 and removes the unmaintained OpenPGP packages described in [GO-2026-5932](https://pkg.go.dev/vuln/GO-2026-5932).
 
-The node, crawler, crawl contract, and isolated end-to-end test graphs pin x/net v0.62.0. This includes the HTML
-text-node coalescing correction described in [GO-2026-6860](https://pkg.go.dev/vuln/GO-2026-6860) and the raw-text
-namespace rendering correction described in [GO-2026-6866](https://pkg.go.dev/vuln/GO-2026-6866).
+The node, crawler, crawl contract, and isolated end-to-end test graphs pin x/net v0.64.0. This includes the HTML
+text-node coalescing correction described in [GO-2026-6860](https://pkg.go.dev/vuln/GO-2026-6860), the raw-text
+namespace rendering correction described in [GO-2026-6866](https://pkg.go.dev/vuln/GO-2026-6866), and the IDNA and
+proxy trailer corrections described in [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
+[GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
 
 The node, crawler, and isolated end-to-end test graphs pin klauspost/compress v1.20.2, which includes the dictionary
 integer-overflow correction described in [GO-2026-5841](https://pkg.go.dev/vuln/GO-2026-5841) and the two-block

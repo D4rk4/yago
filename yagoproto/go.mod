@@ -1,6 +1,6 @@
 module github.com/D4rk4/yago/yagoproto
 
-go 1.26.11
+go 1.26.12
 
 require github.com/D4rk4/yago/yagomodel v0.0.0
 

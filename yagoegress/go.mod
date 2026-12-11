@@ -1,3 +1,3 @@
 module github.com/D4rk4/yago/yagoegress
 
-go 1.26.11
+go 1.26.12
