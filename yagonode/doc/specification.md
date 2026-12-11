@@ -1163,7 +1163,10 @@ it is not an assumed deployment dependency.
   lease. The current crawler SHALL confirm an ordinary lease before decoding its
   payload and SHALL reconnect if settlement of an undecodable payload fails. The
   node SHALL hold neither a database transaction nor a worker-session registry
-  lock while awaiting confirmation.
+  lock while awaiting confirmation. The node SHALL wait for one confirmation for
+  at most the lease time-to-live. When that time expires, the node SHALL end the
+  order stream with gRPC status `ABORTED`, so that the crawler reconnects and the
+  node adopts the same leases again.
 * One crawler order-stream attempt SHALL carry its own cancellation through
   decoding, lease confirmation, and delivery to local active-run admission. A
   node-reported process-session loss SHALL interrupt a confirmed delivery blocked
@@ -1184,7 +1187,9 @@ it is not an assumed deployment dependency.
 * A current heartbeat SHALL carry optional presence that distinguishes delivery
   confirmation from lease keepalive. Explicit false SHALL renew its submitted
   active set without releasing delivery credit. Explicit true SHALL release only
-  an expected delivery whose renewed lease set matches exactly. An absent marker
+  an expected delivery whose renewed lease set matches exactly. A crawler SHALL
+  treat a recovery batch as confirmed only when the heartbeat result renews every
+  lease in that batch, and SHALL reconnect otherwise. An absent marker
   SHALL retain the legacy subset-confirmation rule for older crawlers. Periodic
   heartbeats SHALL continue to carry the complete active lease set with explicit
   false. A current crawler SHALL accept the older single-batch or unmarked replay

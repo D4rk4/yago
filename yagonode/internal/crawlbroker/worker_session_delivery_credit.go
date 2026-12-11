@@ -109,7 +109,7 @@ func (c *crawlOrderDeliveryConfirmation) wait(ctx context.Context) error {
 	case <-c.stopped:
 		return errLeaseLost
 	case <-ctx.Done():
-		return fmt.Errorf("await crawl order delivery confirmation: %w", ctx.Err())
+		return fmt.Errorf("await crawl order delivery confirmation: %w", context.Cause(ctx))
 	}
 }
 

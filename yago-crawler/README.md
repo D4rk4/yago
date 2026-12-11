@@ -90,7 +90,10 @@ retains the 1,024-active-lease safety ceiling but frames adopted work as ordered
 batches of at most 16. The first frame carries that batch's complete lease-ID
 header. The crawler validates and confirms only those IDs before exposing the
 first order, and the node waits for that confirmation before sending the batch
-remainder.
+remainder. The crawler exposes the first order only when the node renews every
+lease in the batch. Otherwise it reconnects its order stream. The node waits for
+one confirmation for at most the lease time-to-live. Then it ends the order
+stream, the crawler reconnects, and the node adopts the same leases again.
 Subsequent payloads must match the header and final marker. Periodic heartbeats
 still carry the complete active lease set, and a current crawler continues to
 accept the older single-batch recovery shape. Order payloads are never retained

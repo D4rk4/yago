@@ -106,7 +106,10 @@ func (s *exchangeServer) streamRecoveredOrderBatch(
 			return fmt.Errorf("send recovered crawl order: %w", err)
 		}
 		if index == 0 {
-			if err := confirmation.wait(stream.Context()); err != nil {
+			if err := confirmation.waitWithin(
+				stream.Context(),
+				s.sessions.deliveryConfirmationWindow(),
+			); err != nil {
 				return streamLeaseError(stream.Context(), stream.Context(), err)
 			}
 		}
@@ -146,7 +149,10 @@ func (s *exchangeServer) streamNewOrders(
 		); err != nil {
 			return fmt.Errorf("send crawl order: %w", err)
 		}
-		if err := confirmation.wait(ctx); err != nil {
+		if err := confirmation.waitWithin(
+			ctx,
+			s.sessions.deliveryConfirmationWindow(),
+		); err != nil {
 			return streamLeaseError(ctx, stream.Context(), err)
 		}
 	}
@@ -159,6 +165,9 @@ func streamLeaseError(
 ) error {
 	if errors.Is(err, errLeaseLost) {
 		return status.Error(codes.FailedPrecondition, err.Error())
+	}
+	if errors.Is(err, errCrawlOrderDeliveryConfirmationExpired) {
+		return status.Error(codes.Aborted, err.Error())
 	}
 	if streamContext.Err() != nil {
 		return status.FromContextError(sessionContext.Err()).Err()

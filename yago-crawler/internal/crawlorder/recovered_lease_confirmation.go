@@ -56,6 +56,9 @@ func (d heartbeatDelivery) exchangeRecoveredLeases(
 		d.acknowledgments.add(applied)
 		d.confirmAppliedForLeases(ctx, leaseIDs, confirmDeliveries)
 	}
+	if confirmDeliveries && !nodeRenewedEveryLease(ctx, result, leaseIDs) {
+		return false
+	}
 	for _, leaseID := range leaseIDs {
 		if !d.leaseGrants.Confirmed(leaseID) {
 			return false
