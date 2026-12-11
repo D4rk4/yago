@@ -53,6 +53,11 @@ longer present in the Alpine package index. Firefox ESR 153.8 corrects the
 high-impact advisories of MFSA 2026-133. The complete pinned package set
 resolves on both release architectures.
 
+Maintenance update, 2026-12-11: `dbus-libs=1.16.6-r0` and
+`sqlite-libs=3.54.1-r0` address HIGH advisories in the earlier revisions of
+these browser dependencies. The complete pinned package set resolves on both
+release architectures.
+
 Alpine Linux is distributed under multiple open-source licenses. Firefox ESR is
 MPL-2.0 with GPL and LGPL components, CA certificates are MPL-2.0 and MIT, and
 Liberation fonts are OFL-1.1. The statically linked Go crawler remains unchanged.
