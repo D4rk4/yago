@@ -127,7 +127,8 @@ func TestDDGSProviderFetchRequestBuildError(t *testing.T) {
 	provider := NewDDGSProvider(DDGSConfig{Backend: backendMojeek, Now: fixedClock()})
 	bad := engine{name: "bad", endpoint: "http://\x7f", queryKey: "q"}
 
-	if _, _, err := provider.fetch(context.Background(), bad, "example", ""); err == nil {
+	attempt := provider.fetch(t.Context(), bad, newProviderQuery("example"))
+	if attempt.err == nil || attempt.outcome != "request_error" {
 		t.Fatal("expected request build error for malformed endpoint")
 	}
 }
@@ -177,35 +178,6 @@ func TestDDGSProviderErrorsOnParseError(t *testing.T) {
 
 	if _, err := provider.Search(context.Background(), "example", 10); err == nil {
 		t.Fatal("expected error when the parser rejects the body")
-	}
-}
-
-func TestRecordBackoffDoublesCapsAndStaysPerEngine(t *testing.T) {
-	provider := NewDDGSProvider(DDGSConfig{Backend: backendMojeek, Now: fixedClock()})
-
-	provider.recordBackoff(engineDDGHTML)
-	if got := provider.backoffs[engineDDGHTML].backoff; got != minBackoff {
-		t.Fatalf("first backoff = %v, want %v", got, minBackoff)
-	}
-	provider.recordBackoff(engineDDGHTML)
-	if got := provider.backoffs[engineDDGHTML].backoff; got != 2*minBackoff {
-		t.Fatalf("second backoff = %v, want %v", got, 2*minBackoff)
-	}
-	for range 12 {
-		provider.recordBackoff(engineDDGHTML)
-	}
-	if got := provider.backoffs[engineDDGHTML].backoff; got != maxBackoff {
-		t.Fatalf("capped backoff = %v, want %v", got, maxBackoff)
-	}
-	if provider.backedOff(engineBrave) {
-		t.Fatal("a limited DuckDuckGo must not pause the other engines")
-	}
-	if !provider.backedOff(engineDDGHTML) {
-		t.Fatal("the limited engine must be skipped inside its window")
-	}
-	provider.resetBackoff(engineDDGHTML)
-	if provider.backedOff(engineDDGHTML) {
-		t.Fatal("a successful answer must clear the engine's backoff")
 	}
 }
 

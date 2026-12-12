@@ -1,6 +1,7 @@
 package websearch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -47,13 +48,8 @@ type DDGSProvider struct {
 	admission  *engineFetchAdmission
 
 	mu                  sync.Mutex
-	backoffs            map[string]*engineBackoff
+	circuits            map[string]engineCircuit
 	unavailableReported bool
-}
-
-type engineBackoff struct {
-	until   time.Time
-	backoff time.Duration
 }
 
 func NewDDGSProvider(config DDGSConfig) *DDGSProvider {
@@ -80,7 +76,7 @@ func NewDDGSProvider(config DDGSConfig) *DDGSProvider {
 		cache:      newQueryCache(config.CacheTTL, cacheMax, defaultCacheBytes, now),
 		accept:     config.Accept,
 		admission:  processEngineFetchAdmission,
-		backoffs:   map[string]*engineBackoff{},
+		circuits:   make(map[string]engineCircuit),
 	}
 }
 
@@ -107,12 +103,7 @@ func (p *DDGSProvider) searchProviderQuery(
 		len(novelContribution(cached, query.known(ctx))) > 0 {
 		return capResults(novelContribution(cached, query.known(ctx)), p.limit(limit)), nil
 	}
-	results, rateLimited, err := p.query(ctx, query)
-	if rateLimited {
-		p.reportUnavailable(ctx, errWebSearchEnginesUnavailable)
-
-		return nil, errWebSearchEnginesUnavailable
-	}
+	results, err := newEngineRace(p, ctx, query).run()
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
 			p.reportUnavailable(ctx, err)
@@ -132,53 +123,65 @@ func (p *DDGSProvider) searchProviderQuery(
 	return capResults(results, p.limit(limit)), nil
 }
 
-func (p *DDGSProvider) query(
-	ctx context.Context,
-	query providerQuery,
-) ([]Result, bool, error) {
-	return newEngineRace(p, ctx, query).run()
-}
-
 func (p *DDGSProvider) fetch(
 	ctx context.Context,
 	backend engine,
-	query string,
-	safeSearch string,
-) ([]Result, bool, error) {
+	query providerQuery,
+) engineAttempt {
+	attempt := engineAttempt{backend: backend}
 	if p.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, p.timeout)
 		defer cancel()
 	}
-	endpoint := backend.endpoint + "?" + backend.params(query, safeSearch).Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	params := backend.params(query.outboundText, query.safeSearch)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		backend.endpoint+"?"+params.Encode(),
+		nil,
+	)
 	if err != nil {
-		return nil, false, fmt.Errorf("build %s request: %w", backend.name, err)
+		attempt.outcome = "request_error"
+		attempt.err = fmt.Errorf("build %s request: %w", backend.name, err)
+		return attempt
 	}
 	req.Header.Set("User-Agent", ddgsUserAgent)
 	req.Header.Set("Accept", "text/html")
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return nil, false, fmt.Errorf("%s request: %w", backend.name, err)
+		attempt.outcome = "transport_error"
+		attempt.err = fmt.Errorf("%s request: %w", backend.name, err)
+		return attempt
 	}
 	defer func() { _ = resp.Body.Close() }()
+	attempt.status = resp.StatusCode
 	if resp.StatusCode != http.StatusOK {
-		return nil, true, nil
+		attempt.outcome = engineRefusal(resp)
+		attempt.retryAfter = engineRetryAfter(resp.Header.Get("Retry-After"), p.now())
+		attempt.err = errWebSearchEnginesUnavailable
+		return attempt
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResultBytes))
 	if err != nil {
-		return nil, false, fmt.Errorf("read %s body: %w", backend.name, err)
+		attempt.outcome = "read_error"
+		attempt.err = fmt.Errorf("read %s body: %w", backend.name, err)
+		return attempt
 	}
 	results, err := backend.parse(body)
-	if err != nil {
-		return nil, false, err
+	switch {
+	case err != nil:
+		attempt.outcome = "parse_error"
+		attempt.err = err
+	case len(results) == 0:
+		attempt.outcome = emptyPageOutcome(bytes.NewReader(body), "no_results")
+		attempt.err = errWebSearchEnginesUnavailable
+	default:
+		attempt.outcome = "answered"
+		attempt.results = markAdultContentFiltered(results, backend, query.safeSearch)
 	}
-	if len(results) == 0 {
-		return nil, true, nil
-	}
-	results = markAdultContentFiltered(results, backend, safeSearch)
 
-	return results, false, nil
+	return attempt
 }
 
 func (p *DDGSProvider) limit(callerLimit int) int {
@@ -187,39 +190,6 @@ func (p *DDGSProvider) limit(callerLimit int) int {
 	}
 
 	return callerLimit
-}
-
-func (p *DDGSProvider) backedOff(name string) bool {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	entry, ok := p.backoffs[name]
-
-	return ok && p.now().Before(entry.until)
-}
-
-func (p *DDGSProvider) recordBackoff(name string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	entry, ok := p.backoffs[name]
-	if !ok {
-		entry = &engineBackoff{}
-		p.backoffs[name] = entry
-	}
-	if entry.backoff == 0 {
-		entry.backoff = minBackoff
-	} else {
-		entry.backoff *= 2
-	}
-	if entry.backoff > maxBackoff {
-		entry.backoff = maxBackoff
-	}
-	entry.until = p.now().Add(entry.backoff)
-}
-
-func (p *DDGSProvider) resetBackoff(name string) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	delete(p.backoffs, name)
 }
 
 func capResults(results []Result, limit int) []Result {

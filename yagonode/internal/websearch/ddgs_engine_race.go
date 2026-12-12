@@ -2,25 +2,11 @@ package websearch
 
 import (
 	"context"
-	"log/slog"
 	"slices"
 	"time"
-
-	"github.com/D4rk4/yago/yagonode/internal/tracectx"
 )
 
-const (
-	engineHedgeDelay          = 50 * time.Millisecond
-	msgWebSearchEngineAttempt = "web-search engine attempt"
-)
-
-type engineAttempt struct {
-	preference  int
-	backend     engine
-	results     []Result
-	rateLimited bool
-	err         error
-}
+const engineHedgeDelay = 50 * time.Millisecond
 
 type engineRace struct {
 	provider *DDGSProvider
@@ -31,7 +17,6 @@ type engineRace struct {
 	launched int
 	finished int
 	errors   []error
-	limited  []bool
 }
 
 func newEngineRace(
@@ -42,7 +27,7 @@ func newEngineRace(
 	engines := make([]engine, 0, len(provider.engines))
 	for _, backend := range provider.engines {
 		if enginePermitsSafeSearch(backend, query.safeSearch) &&
-			!provider.backedOff(backend.name) {
+			provider.engineReady(backend.name) {
 			engines = append(engines, backend)
 		}
 	}
@@ -54,13 +39,12 @@ func newEngineRace(
 		engines:  engines,
 		attempts: make(chan engineAttempt, len(engines)),
 		errors:   make([]error, len(engines)),
-		limited:  make([]bool, len(engines)),
 	}
 }
 
-func (r *engineRace) run() ([]Result, bool, error) {
+func (r *engineRace) run() ([]Result, error) {
 	if len(r.engines) == 0 {
-		return nil, true, nil
+		return nil, errWebSearchEnginesUnavailable
 	}
 	ctx, cancel := context.WithCancel(r.ctx)
 	defer cancel()
@@ -76,16 +60,17 @@ func (r *engineRace) run() ([]Result, bool, error) {
 		}
 		select {
 		case <-r.ctx.Done():
-			results, err := r.completedResults()
-			return results, false, err
+			return r.completedResults()
 		case admission <- struct{}{}:
-			pendingLaunches--
-			r.launchNext()
+			if r.launchNext() {
+				pendingLaunches--
+			}
+			pendingLaunches = min(pendingLaunches, len(r.engines)-r.launched)
 			resetHedge(hedge, r.launched+pendingLaunches < len(r.engines))
 		case attempt := <-r.attempts:
 			ready := r.drainReady(attempt)
 			if results := r.evaluate(ready); len(results) > 0 {
-				return results, false, nil
+				return results, nil
 			}
 			remaining := len(r.engines) - r.launched - pendingLaunches
 			pendingLaunches += min(len(ready), remaining)
@@ -98,35 +83,30 @@ func (r *engineRace) run() ([]Result, bool, error) {
 		}
 	}
 
-	rateLimited, err := r.exhaustedOutcome()
-
-	return nil, rateLimited, err
+	return nil, r.exhaustedOutcome()
 }
 
-func (r *engineRace) launchNext() {
+func (r *engineRace) launchNext() bool {
 	preference := r.launched
 	backend := r.engines[preference]
 	r.launched++
-	go func() {
-		attempt := func() engineAttempt {
-			defer r.provider.admission.release()
-			results, rateLimited, err := r.provider.fetch(
-				r.ctx,
-				backend,
-				r.query.outboundText,
-				r.query.safeSearch,
-			)
+	generation, admitted := r.provider.admitEngine(backend.name)
+	if !admitted {
+		r.provider.admission.release()
+		r.finished++
+		r.errors[preference] = errWebSearchEnginesUnavailable
 
-			return engineAttempt{
-				preference:  preference,
-				backend:     backend,
-				results:     results,
-				rateLimited: rateLimited,
-				err:         err,
-			}
-		}()
+		return false
+	}
+	go func() {
+		attempt := r.provider.fetch(r.ctx, backend, r.query)
+		attempt.preference = preference
+		r.provider.finishEngine(r.ctx, generation, attempt)
+		r.provider.admission.release()
 		r.attempts <- attempt
 	}()
+
+	return true
 }
 
 func (r *engineRace) drainReady(first engineAttempt) []engineAttempt {
@@ -163,23 +143,7 @@ func (r *engineRace) evaluate(attempts []engineAttempt) []Result {
 				)
 			}
 		}
-		slog.InfoContext(
-			r.ctx,
-			msgWebSearchEngineAttempt,
-			slog.String("engine", attempt.backend.name),
-			slog.Int("fetched", fetched),
-			slog.Int("accepted", len(attempt.results)),
-			slog.Bool("rateLimited", attempt.rateLimited),
-			slog.String("failure", webSearchFailureReason(attempt.err)),
-			tracectx.ServerSpanAttribute(r.ctx),
-		)
-		if attempt.rateLimited {
-			r.provider.recordBackoff(attempt.backend.name)
-			r.limited[attempt.preference] = true
-
-			continue
-		}
-		r.provider.resetBackoff(attempt.backend.name)
+		attempt.log(r.ctx, fetched)
 		r.errors[attempt.preference] = attempt.err
 		if attempt.err == nil && len(attempt.results) > 0 {
 			return attempt.results

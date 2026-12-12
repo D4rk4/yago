@@ -254,7 +254,7 @@ The dial budget therefore runs independently of the HTTP request deadline.
 | `YAGO_WEB_FALLBACK_ENABLED` | _(migration only)_ | Legacy on/off input accepted only when `YAGO_WEB_FALLBACK_PRIVACY` is unset (`true` becomes `enabled`, `false` becomes `disabled`). Canonical deployment examples omit it. |
 | `YAGO_WEB_FALLBACK_PRIVACY` | `disabled` | Controls the `Web search fallback (DDGS)` Admin setting. `disabled` never sends a query; `explicit` requires request consent; `enabled` supplements an exact local-plus-swarm window containing fewer than 100 verified unique candidates before pagination, overlapping any bounded local recovery; `always` starts bounded web retrieval alongside local and swarm for every eligible global query, then rank-fuses and deduplicates all completed results. Every Tavily search depth uses global local-plus-peer retrieval and carries fallback consent, while this operator setting remains authoritative: `enabled` also sends sparse nonempty searches externally and `always` starts it in parallel for every depth. `basic`, `fast`, and `ultra-fast` use `verify=false`; `advanced` uses `verify=ifexist`. Every depth applies the same bounded query-relevance check to provider rows before serving or crawl seeding. YaCy `resource=local` and admin `scope=local` never use the provider. |
 | `YAGO_WEB_FALLBACK_PROVIDER` | _(migration only)_ | Legacy provider-family input; if present it must be exactly `ddgs`. The runtime provider is fixed, while `YAGO_WEB_FALLBACK_BACKEND` selects its engine. Canonical deployment examples omit this input. |
-| `YAGO_WEB_FALLBACK_BACKEND` | `auto` | Engine selection for the fallback. `auto` starts DuckDuckGo HTML first, then hedges DuckDuckGo Lite, Brave, and Mojeek at 50ms intervals until one answer survives relevance checks. Internal dash punctuation is sent as word boundaries so engines do not reinterpret a compound query as exclusion; an explicit leading minus and structured modifier values remain intact. At most eight engine fetch-and-parse attempts run process-wide. An engine that answers with any status other than 200, or with a page that yields no results, such as a captcha or challenge page, is paused for 30 seconds, doubling on each repeat up to 15 minutes; its first answer with results ends the pause. `mojeek`, `bing`, `brave`, or `duckduckgo` restrict the engine set. See `doc/adr/0021-in-house-metasearch-backend.md`. |
+| `YAGO_WEB_FALLBACK_BACKEND` | `auto` | Engine selection for the fallback. `auto` starts DuckDuckGo HTML first, then hedges DuckDuckGo Lite, Brave, and Mojeek at 50ms intervals until one answer survives relevance checks. Internal dash punctuation is sent as word boundaries so engines do not reinterpret a compound query as exclusion; an explicit leading minus and structured modifier values remain intact. At most eight engine fetch-and-parse attempts run process-wide. Each engine has an independent circuit breaker. After a pause, only one eligible search can test the engine. `mojeek`, `bing`, `brave`, or `duckduckgo` restrict the engine set. See `doc/adr/0021-in-house-metasearch-backend.md`. |
 | `YAGO_WEB_FALLBACK_MAX_RESULTS` | `10` | Maximum fallback results (1–20). |
 | `YAGO_WEB_FALLBACK_TIMEOUT` | `10s` | Per-engine timeout ceiling. Interactive search additionally caps the complete hedged web stage at the shared 3.6-second response deadline, reserving 100ms for final assembly. Conditional searches reserve at least one second for web work when the caller deadline permits; execution-slot waiting reduces the primary budget. A smaller per-engine timeout still applies. |
 | `YAGO_WEB_FALLBACK_SAFESEARCH` | `moderate` | Provider safe-search preference for requests that do not require safe search (`strict`, `moderate`, `off`). A request with `safe_search=true` overrides this preference for that request, uses the strongest documented engine filter, and excludes engines without an implemented filter before egress. Filtered and unfiltered answers have separate cache identities. |
@@ -345,6 +345,20 @@ cannot enforce that requirement. An explicitly selected unsupported engine
 returns the ordinary recoverable web partial failure without sending the query.
 Rows fetched under the required filter carry internal evidence through the
 bounded cache; unknown web rows remain ineligible for a safe response.
+
+**Web engine recovery.** The node pauses an engine after a non-200 response, a page without parsed results, or a request, read, or parse failure.
+The local pause starts at 30 seconds. Each failed recovery doubles that pause to a maximum of 15 minutes.
+A longer `Retry-After` delay on a non-200 response takes precedence. The node accepts seconds and HTTP dates.
+The next eligible search tests the engine. Concurrent searches skip that engine until the test ends.
+Cancellation does not increase the pause. The node sends no background requests.
+A page with parsed results resets the pause, even if the filters reject every result.
+A web failure does not remove local or peer results.
+
+The `web-search engine attempt` log entry includes `engine`, `status`, `outcome`, `failure`, and `serverSpanId` when available.
+Status `0` means that the node received no HTTP status. Only HTTP 429 sets `rateLimited` to `true`.
+The node reports `challenge` only for recognized challenge markup on HTTP 202 or an HTTP 200 page without parsed results.
+Without that evidence, these responses have outcomes `http_accepted` and `no_results`, respectively.
+The node logs failures at WARN and answers at DEBUG. These entries omit queries, URLs, response bodies, and header values.
 
 The former `YAGO_WEB_FALLBACK_TRIGGER` input is accepted only to migrate old
 deployments. `enabled` plus legacy `parallel` becomes `always`; saved legacy

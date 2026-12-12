@@ -1,18 +1,17 @@
 package websearch
 
-func (r *engineRace) exhaustedOutcome() (bool, error) {
-	allRateLimited := true
-	var lastErr error
-	for preference, err := range r.errors {
-		if r.limited[preference] {
-			continue
-		}
+import "errors"
+
+func (r *engineRace) exhaustedOutcome() error {
+	lastErr := errWebSearchEnginesUnavailable
+	for _, err := range r.errors {
 		if err == nil {
-			return false, nil
+			return nil
 		}
-		allRateLimited = false
-		lastErr = err
+		if !errors.Is(err, errWebSearchEnginesUnavailable) {
+			lastErr = err
+		}
 	}
 
-	return allRateLimited, lastErr
+	return lastErr
 }
