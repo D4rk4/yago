@@ -268,7 +268,7 @@ http {
 
 func newWebFallbackCertificate(t *testing.T) webFallbackCertificate {
 	t.Helper()
-	authorityKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	authorityKey, err := rsa.GenerateKey(rand.Reader, 3072)
 	if err != nil {
 		t.Fatalf("generate web fallback authority key: %v", err)
 	}
@@ -292,7 +292,7 @@ func newWebFallbackCertificate(t *testing.T) webFallbackCertificate {
 	if err != nil {
 		t.Fatalf("create web fallback authority: %v", err)
 	}
-	serverKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	serverKey, err := rsa.GenerateKey(rand.Reader, 3072)
 	if err != nil {
 		t.Fatalf("generate web fallback server key: %v", err)
 	}
