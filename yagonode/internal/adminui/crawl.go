@@ -69,8 +69,9 @@ type CrawlFormatsSource interface {
 type CrawlScheduleView struct {
 	ID       string
 	Name     string
-	Seeds    int
+	SeedURLs []string
 	Scope    string
+	MaxDepth int
 	Interval string
 	LastRun  string
 	Enabled  bool
@@ -91,6 +92,8 @@ type CrawlScheduleRequest struct {
 type CrawlScheduleSource interface {
 	Schedules(ctx context.Context) ([]CrawlScheduleView, error)
 	CreateSchedule(ctx context.Context, req CrawlScheduleRequest) error
+	UpdateSchedule(ctx context.Context, req CrawlScheduleRequest) error
+	RunSchedule(ctx context.Context, id string) error
 	DeleteSchedule(ctx context.Context, id string) error
 	SetScheduleEnabled(ctx context.Context, id string, enabled bool) error
 }

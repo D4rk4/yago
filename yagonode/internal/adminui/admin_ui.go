@@ -1734,14 +1734,11 @@ func (c *Console) handleCrawlSchedule(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch r.PostFormValue("action") {
 	case "create":
-		depth, _ := strconv.Atoi(r.PostFormValue("maxDepth"))
-		err = c.schedules.CreateSchedule(ctx, CrawlScheduleRequest{
-			Name:     strings.TrimSpace(r.PostFormValue("name")),
-			Seeds:    strings.Split(r.PostFormValue("seeds"), "\n"),
-			Scope:    r.PostFormValue("scope"),
-			MaxDepth: depth,
-			Interval: r.PostFormValue("interval"),
-		})
+		err = c.schedules.CreateSchedule(ctx, crawlScheduleRequestFromForm(r))
+	case "update":
+		err = c.schedules.UpdateSchedule(ctx, crawlScheduleRequestFromForm(r))
+	case "run":
+		err = c.schedules.RunSchedule(ctx, r.PostFormValue("id"))
 	case "delete":
 		err = c.schedules.DeleteSchedule(ctx, r.PostFormValue("id"))
 	case "enable":

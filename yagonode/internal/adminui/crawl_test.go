@@ -12,6 +12,8 @@ import (
 type fakeScheduleSource struct {
 	views   []CrawlScheduleView
 	created []CrawlScheduleRequest
+	updated []CrawlScheduleRequest
+	ran     []string
 	deleted []string
 	toggled map[string]bool
 	err     error
@@ -26,6 +28,18 @@ func (f *fakeScheduleSource) Schedules(
 
 func (f *fakeScheduleSource) CreateSchedule(_ context.Context, req CrawlScheduleRequest) error {
 	f.created = append(f.created, req)
+
+	return f.err
+}
+
+func (f *fakeScheduleSource) UpdateSchedule(_ context.Context, req CrawlScheduleRequest) error {
+	f.updated = append(f.updated, req)
+
+	return f.err
+}
+
+func (f *fakeScheduleSource) RunSchedule(_ context.Context, id string) error {
+	f.ran = append(f.ran, id)
 
 	return f.err
 }
@@ -121,7 +135,7 @@ func TestCrawlScheduleReadTruth(t *testing.T) {
 	}
 
 	available := &fakeScheduleSource{views: []CrawlScheduleView{{
-		ID: "docs", Name: "Docs", Seeds: 1, Scope: "domain",
+		ID: "docs", Name: "Docs", SeedURLs: []string{"https://docs.example"}, Scope: "domain",
 		Interval: "24h0m0s", LastRun: "2026-07-01 15:04 UTC", Enabled: true,
 	}}}
 	got = do(t, New(Options{Crawl: &fakeCrawl{}, Schedules: available}), "/admin/crawl")

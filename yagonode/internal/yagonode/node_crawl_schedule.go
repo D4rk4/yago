@@ -50,8 +50,9 @@ func (s crawlScheduleSource) Schedules(
 		views = append(views, adminui.CrawlScheduleView{
 			ID:       schedule.ID,
 			Name:     schedule.Name,
-			Seeds:    len(schedule.Seeds),
+			SeedURLs: schedule.Seeds,
 			Scope:    schedule.Scope,
+			MaxDepth: schedule.MaxDepth,
 			Interval: schedule.Interval.String(),
 			LastRun:  formatScheduleRun(schedule.LastRun),
 			Enabled:  schedule.Enabled,
@@ -166,12 +167,7 @@ func dispatchDueSchedules(
 		return
 	}
 	for _, schedule := range due {
-		outcome, err := dispatch.Start(ctx, adminui.CrawlStart{
-			Name:     schedule.Name,
-			Seeds:    schedule.Seeds,
-			Scope:    schedule.Scope,
-			MaxDepth: schedule.MaxDepth,
-		})
+		outcome, err := dispatch.Start(ctx, scheduledCrawlStart(schedule))
 		if err != nil {
 			slog.WarnContext(ctx, "scheduled crawl dispatch failed",
 				slog.String("schedule", schedule.ID), slog.Any("error", err))

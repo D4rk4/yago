@@ -59,18 +59,10 @@ func Open(v *vault.Vault, now func() time.Time) (*Store, error) {
 
 // Create validates and stores a new schedule, deriving its ID from the name.
 func (s *Store) Create(ctx context.Context, schedule Schedule) (Schedule, error) {
-	schedule.Name = strings.TrimSpace(schedule.Name)
-	schedule.Seeds = cleanSeeds(schedule.Seeds)
-	if schedule.Name == "" {
-		return Schedule{}, fmt.Errorf("schedule name is empty")
+	schedule, err := validatedSchedule(schedule)
+	if err != nil {
+		return Schedule{}, err
 	}
-	if len(schedule.Seeds) == 0 {
-		return Schedule{}, fmt.Errorf("schedule has no seed URLs")
-	}
-	if schedule.Interval < MinInterval {
-		return Schedule{}, fmt.Errorf("interval must be at least %s", MinInterval)
-	}
-	schedule.ID = scheduleID(schedule.Name)
 	schedule.Enabled = true
 	schedule.LastRun = time.Time{}
 	if err := s.put(ctx, schedule); err != nil {

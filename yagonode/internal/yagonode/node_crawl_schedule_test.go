@@ -62,7 +62,7 @@ func TestCrawlScheduleSourceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Schedules: %v", err)
 	}
-	if len(views) != 1 || views[0].Name != "Docs" || views[0].Seeds != 1 ||
+	if len(views) != 1 || views[0].Name != "Docs" || len(views[0].SeedURLs) != 1 ||
 		views[0].LastRun != "never" || !views[0].Enabled {
 		t.Fatalf("views = %+v", views)
 	}
