@@ -64,7 +64,8 @@ func emptyPageOutcome(body io.Reader, fallback engineOutcome) engineOutcome {
 
 func challengeAttribute(tag, key, value string) bool {
 	return tag == "form" && key == "id" && value == "challenge-form" ||
-		tag == "input" && key == "name" && strings.EqualFold(value, "captcha")
+		tag == "input" && key == "name" && strings.EqualFold(value, "captcha") ||
+		altchaLoader(tag, key, value)
 }
 
 func (attempt engineAttempt) log(ctx context.Context, fetched int) {

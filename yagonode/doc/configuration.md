@@ -357,6 +357,8 @@ A web failure does not remove local or peer results.
 The `web-search engine attempt` log entry includes `engine`, `status`, `outcome`, `failure`, and `serverSpanId` when available.
 Status `0` means that the node received no HTTP status. Only HTTP 429 sets `rateLimited` to `true`.
 The node reports `challenge` only for recognized challenge markup on HTTP 202 or an HTTP 200 page without parsed results.
+Recognized markup is a challenge form, a CAPTCHA input field, or a script that loads the ALTCHA proof-of-work widget (`altcha.js`).
+The node does not solve these challenges.
 Without that evidence, these responses have outcomes `http_accepted` and `no_results`, respectively.
 The node logs failures at WARN and answers at DEBUG. These entries omit queries, URLs, response bodies, and header values.
 
