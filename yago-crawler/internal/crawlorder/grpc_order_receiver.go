@@ -296,10 +296,5 @@ func deliverOrderWithLeaseSession(
 			)
 		}
 	}
-	select {
-	case envelope.out <- delivery:
-		return true
-	case <-ctx.Done():
-		return false
-	}
+	return handOffCrawlOrder(ctx, envelope.out, delivery, leaseGrants)
 }

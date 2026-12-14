@@ -1174,7 +1174,10 @@ it is not an assumed deployment dependency.
   decoding, lease confirmation, and delivery to local active-run admission. A
   node-reported process-session loss SHALL interrupt a confirmed delivery blocked
   at that admission boundary, terminate the obsolete attempt, and allow the live
-  crawler to open a replacement stream that adopts its durable leases. A crawler
+  crawler to open a replacement stream that adopts its durable leases. A
+  confirmed delivery SHALL wait at that admission boundary for at most the lease
+  time-to-live from the latest heartbeat. Then the crawler SHALL terminate the
+  attempt and open a replacement stream. A crawler
   process restart SHALL retain its checkpoint-backed worker identity, create a
   replacement process session, and adopt the same worker's unfinished leases.
 * One worker session SHALL retain at most 1,024 active leases. The first recovery

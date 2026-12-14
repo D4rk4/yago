@@ -1,5 +1,5 @@
 yago-crawler/cmd/yago-crawler/crawler_node_rpc.go:24:7
-yago-crawler/internal/crawllease/grant_registry.go:128:19
+yago-crawler/internal/crawllease/grant_registry.go:130:19
 yago-crawler/internal/crawlorder/progress_delivery_queue.go:379:29
 yago-crawler/internal/crawlrun/completion_bulk_settlement.go:10:2
 yago-crawler/internal/crawlrun/completion_bulk_settlement.go:14:10

@@ -94,6 +94,11 @@ remainder. The crawler exposes the first order only when the node renews every
 lease in the batch. Otherwise it reconnects its order stream. The node waits for
 one confirmation for at most the lease time-to-live. Then it ends the order
 stream, the crawler reconnects, and the node adopts the same leases again.
+The crawler waits for local active-run admission of one received order for at
+most the lease time-to-live from the latest heartbeat. When that time expires,
+the crawler writes the WARN log entry `crawl order handoff expired`. It then
+ends the order stream attempt and reconnects, and the node adopts the same
+leases again.
 Subsequent payloads must match the header and final marker. Periodic heartbeats
 still carry the complete active lease set, and a current crawler continues to
 accept the older single-batch recovery shape. Order payloads are never retained

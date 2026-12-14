@@ -27,6 +27,7 @@ type GrantRegistry struct {
 	wake                chan struct{}
 	availabilityChanges chan struct{}
 	leaseLosses         chan struct{}
+	leaseTimeToLive     time.Duration
 }
 
 func NewGrantRegistry(ctx context.Context, capacity int) *GrantRegistry {
@@ -90,6 +91,7 @@ func (r *GrantRegistry) Renew(
 	deadline := requestStarted.Add(timeToLive)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.leaseTimeToLive = timeToLive
 	now := r.now()
 	availabilityChanged := false
 	leaseLost := false
