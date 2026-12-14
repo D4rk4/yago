@@ -28,11 +28,15 @@ The crawl monitor shows these types of work:
 
 An order can be leased before its run appears in the monitor.
 
-The node leases normal and automatic orders only when the recrawl lane is empty.
+The node leases orders from the recrawl lane first.
+After three consecutive recrawl leases, the node leases one waiting normal or automatic order.
+When no normal or automatic order waits, the node continues to lease recrawl orders.
+The node keeps the recrawl burst counter through a restart.
 Recrawl leases do not change the automatic-order burst counter.
-When the recrawl lane is empty, the usual FIFO and automatic-order rules apply.
+For normal and automatic orders, the usual FIFO and automatic-order rules apply.
 A recrawl fetches one due page, while a legacy order can occupy a crawler slot for a full crawl run.
 Recrawl priority lets due pages use slots before the legacy backlog occupies them.
+The burst limit prevents a large due-page backlog from blocking a new crawl start.
 Before each sweep, the node checks the pending recrawl lane depth.
 The sweep claims no more than the available space below 256 pending orders.
 The limit bounds new sweep claims, not the total of older recrawls.

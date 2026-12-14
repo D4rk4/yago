@@ -16,6 +16,7 @@ type pendingOrderLease struct {
 	leasedAt        time.Time
 	nextBurst       uint64
 	updateBurst     bool
+	recrawlBurst    recrawlBurstUpdate
 }
 
 func (q *DurableOrderQueue) claimPendingOrder(
@@ -29,10 +30,16 @@ func (q *DurableOrderQueue) claimPendingOrder(
 	found := false
 	discarded := false
 	err := q.vault.Update(ctx, func(tx *vault.Txn) error {
+		recrawlBurst, err := q.recrawlPriorityBurstTx(tx)
+		if err != nil {
+			return err
+		}
 		var nextBurst uint64
 		var updateBurst bool
-		var err error
-		selected, nextBurst, updateBurst, err = q.selectPendingOrder(tx)
+		selected, nextBurst, updateBurst, err = q.selectPendingOrder(
+			tx,
+			recrawlBurst < recrawlPriorityBurst,
+		)
 		if err != nil {
 			return err
 		}
@@ -62,6 +69,7 @@ func (q *DurableOrderQueue) claimPendingOrder(
 			leasedAt:        leasedAt,
 			nextBurst:       nextBurst,
 			updateBurst:     updateBurst,
+			recrawlBurst:    q.recrawlBurstAfterLease(recrawlBurst, selected),
 		}
 		claimed = lease.record(q.leaseTTL)
 
@@ -100,6 +108,9 @@ func (q *DurableOrderQueue) persistPendingOrderLeaseTx(
 		if err := q.seq.Put(tx, priorityBurstKey, lease.nextBurst); err != nil {
 			return fmt.Errorf("store automatic crawl burst: %w", err)
 		}
+	}
+	if err := q.storeRecrawlPriorityBurstTx(tx, lease.recrawlBurst); err != nil {
+		return err
 	}
 	if _, err := q.orders.Delete(tx, lease.order.key); err != nil {
 		return fmt.Errorf("delete crawl order: %w", err)

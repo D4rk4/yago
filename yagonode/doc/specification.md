@@ -466,9 +466,13 @@ it is not an assumed deployment dependency.
   transport connection used for ingest payloads.
 * A crawl order MAY carry explicit automatic-discovery priority. The node SHALL
   persist that priority through lease, requeue, and restart without deriving it
-  from a profile name. The node SHALL select recrawl-index orders first. A
-  recrawl lease SHALL NOT change the automatic-discovery burst counter. When the
-  recrawl index is empty and discovery priority is enabled, the node SHALL select no
+  from a profile name. The node SHALL select recrawl-index orders first. While a
+  normal or automatic-discovery order waits, the node SHALL select no more than
+  three consecutive recrawl-index orders before that order. When no such order
+  waits, recrawl selection SHALL remain work-conserving. The node SHALL persist
+  the consecutive recrawl count with the lease. A recrawl lease SHALL NOT change
+  the automatic-discovery burst counter. When the node does not select a
+  recrawl-index order and discovery priority is enabled, it SHALL select no
   more than three automatic-discovery orders before a waiting normal order. When
   disabled, it SHALL preserve FIFO admission order across those two classes. A
   current crawler SHALL retain the explicit priority on each frontier run and

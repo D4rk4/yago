@@ -78,6 +78,7 @@ func prunePriorityIndexEntries(
 
 func (q *DurableOrderQueue) selectPendingOrder(
 	tx *vault.Txn,
+	recrawlTurn bool,
 ) (pendingOrderHead, uint64, bool, error) {
 	recrawl, staleRecrawl, err := q.pendingHead(tx, q.recrawlOrderIndex, false)
 	if err != nil {
@@ -90,8 +91,9 @@ func (q *DurableOrderQueue) selectPendingOrder(
 		recrawl.automatic = persistedOrderPriority(
 			recrawl.data, yagocrawlcontract.CrawlOrderPriorityNormal,
 		) == yagocrawlcontract.CrawlOrderPriorityAutomaticDiscovery
-
-		return recrawl, 0, false, nil
+		if recrawlTurn {
+			return recrawl, 0, false, nil
+		}
 	}
 	normal, staleNormal, err := q.pendingHead(tx, q.normalOrderIndex, false)
 	if err != nil {
@@ -113,7 +115,7 @@ func (q *DurableOrderQueue) selectPendingOrder(
 	}
 
 	if !normal.found && !automatic.found {
-		return pendingOrderHead{}, burst, false, nil
+		return recrawl, burst, false, nil
 	}
 	if !q.prioritizeAutomatic.Load() {
 		switch {
