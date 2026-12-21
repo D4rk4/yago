@@ -1,0 +1,405 @@
+{
+  "documents": [
+    {
+      "url": "https://starter-feeding.example/guide",
+      "title": "Feeding a sourdough starter on a schedule",
+      "headings": ["Daily feeding ratio", "Signs the starter is hungry"],
+      "text": "A sourdough starter needs regular feeding with flour and water. Most bakers feed the starter once or twice a day at a ratio of one part starter, one part flour and one part water by weight. Keep a fixed feeding schedule so the culture peaks at the same hour each day. A hungry starter collapses, smells sharp and shows a layer of grey liquid on top.",
+      "language": "en"
+    },
+    {
+      "url": "https://starter-smell.example/acetone",
+      "title": "Why a sourdough starter smells like acetone",
+      "headings": ["Hungry yeast", "How to fix the smell"],
+      "text": "A starter that smells like nail polish remover or acetone is hungry. When the yeast and bacteria run out of flour they produce sharp solvent smells. Feed the starter more often, use a larger share of fresh flour, and keep it slightly warmer. The smell goes away after two or three regular feedings.",
+      "language": "en"
+    },
+    {
+      "url": "https://home-loaf.example/sourdough-bread",
+      "title": "Baking sourdough bread at home",
+      "headings": ["Mixing the dough", "Shaping and baking the loaf"],
+      "text": "Sourdough bread uses a wild starter instead of commercial yeast. Mix the active starter with flour, water and salt, let the dough rise slowly, shape the loaf, and bake it in a hot covered pot. A long cold proof gives the sourdough loaf a deeper flavor and an open crumb.",
+      "language": "en"
+    },
+    {
+      "url": "https://travel-starter.example/vacation",
+      "title": "Keeping a sourdough starter alive while you travel",
+      "headings": ["Refrigerate before leaving", "Reviving the starter"],
+      "text": "Before a vacation of one or two weeks, feed the starter with a stiff mix of flour and little water, let it rise for an hour, and keep it in the refrigerator. The cold slows the culture so it stays alive without feeding. When you come back, discard most of it and feed it twice a day until it doubles again.",
+      "language": "en"
+    },
+    {
+      "url": "https://salon-safety.example/remover",
+      "title": "Nail polish remover safety",
+      "headings": ["Acetone vapors"],
+      "text": "Nail polish remover often contains acetone. Use it in a ventilated room, keep it away from open flames, and close the bottle after use. The sharp smell of acetone vapor can cause headaches.",
+      "language": "en"
+    },
+    {
+      "url": "https://appliance-review.example/bread-machine",
+      "title": "Bread machine reviews",
+      "headings": ["Loaf sizes", "Timer settings"],
+      "text": "We compared six bread machines with a delay timer. Each machine baked white and whole wheat loaves from commercial yeast. Larger machines bake a loaf of up to one kilogram.",
+      "language": "en"
+    },
+    {
+      "url": "https://espresso-grind.example/dial-in",
+      "title": "Dialing in espresso grind size",
+      "headings": ["Finer or coarser", "Shot time"],
+      "text": "Grind size controls how fast water flows through the espresso puck. A finer grind slows the shot and increases extraction, a coarser grind speeds it up. Aim for a shot time of about thirty seconds for a double espresso and change the grinder one step at a time.",
+      "language": "en"
+    },
+    {
+      "url": "https://machine-care.example/descaling",
+      "title": "Descaling an espresso machine",
+      "headings": ["Citric acid solution", "How often to descale"],
+      "text": "Hard water leaves scale inside the boiler of an espresso machine. Run a citric acid solution through the machine every two months, then flush it with clean water before you pull the next shot.",
+      "language": "en"
+    },
+    {
+      "url": "https://sour-shot.example/under-extraction",
+      "title": "Why espresso tastes sour",
+      "headings": ["Under extraction", "Thin body"],
+      "text": "Sour and thin espresso is under extracted. The water passes the coffee too fast, often because the grind is too coarse or the dose is too small. Grind finer, raise the brew temperature a little, and check that the shot runs long enough.",
+      "language": "en"
+    },
+    {
+      "url": "https://spice-kitchen.example/mortar",
+      "title": "Grinding spices with a mortar and pestle",
+      "headings": ["Coarse or fine"],
+      "text": "A mortar and pestle gives a coarse or fine grind for whole spices. Toast cumin and coriander seeds first, then grind them by hand for a stronger flavor.",
+      "language": "en"
+    },
+    {
+      "url": "https://jam-pantry.example/sour-cherry",
+      "title": "Sour cherry jam",
+      "headings": ["Pitting the cherries"],
+      "text": "Sour cherries make a bright jam. Pit the fruit, cook it with sugar and lemon juice, and test the set on a cold plate before filling the jars.",
+      "language": "en"
+    },
+    {
+      "url": "https://ocean-science.example/tides",
+      "title": "How tides work",
+      "headings": ["The pull of the moon", "Two high tides a day"],
+      "text": "Tides are caused by the gravity of the moon and the sun acting on the oceans. The moon pulls the water on the near side of the earth, and a second bulge forms on the far side. Most coasts see two high tides and two low tides every day as the earth rotates through both bulges.",
+      "language": "en"
+    },
+    {
+      "url": "https://coast-guide.example/spring-neap",
+      "title": "Spring tides and neap tides",
+      "headings": ["New moon and full moon", "Quarter moon"],
+      "text": "Spring tides happen near the new moon and the full moon, when the sun and the moon line up and the tidal range is largest. Neap tides happen near the quarter moons, when the sun and the moon pull at right angles and the range between high and low water is smallest.",
+      "language": "en"
+    },
+    {
+      "url": "https://paddle-trips.example/tide-tables",
+      "title": "Reading tide tables for kayak trips",
+      "headings": ["High water and low water times"],
+      "text": "Sea kayakers plan trips with tide tables. A table lists the time and height of each high tide and low tide at a harbor. Paddle with the tidal current and avoid narrow channels at the peak of the flow.",
+      "language": "en"
+    },
+    {
+      "url": "https://night-sky.example/moon-photos",
+      "title": "Photographing the moon",
+      "headings": ["Full moon exposure"],
+      "text": "The full moon is bright, so use a fast shutter and a low ISO. A long lens shows craters along the terminator during the quarter phases.",
+      "language": "en"
+    },
+    {
+      "url": "https://backup-basics.example/incremental",
+      "title": "Incremental and full backups",
+      "headings": ["What an incremental backup stores", "Restore chains"],
+      "text": "A full backup copies every file. An incremental backup copies only the files that changed since the previous backup, so it is fast and small. To restore, you need the last full backup and every incremental backup after it.",
+      "language": "en"
+    },
+    {
+      "url": "https://backup-rotation.example/gfs",
+      "title": "Backup rotation schemes",
+      "headings": ["Grandfather father son", "Retention"],
+      "text": "A rotation scheme decides how long each backup is kept. The grandfather father son scheme keeps daily backups for a week, weekly backups for a month, and monthly backups for a year.",
+      "language": "en"
+    },
+    {
+      "url": "https://linux-restore.example/deleted-files",
+      "title": "Restoring deleted files from a backup on Linux",
+      "headings": ["Find the right snapshot", "Restore with rsync"],
+      "text": "To recover a deleted file on Linux, list the snapshots of your backup tool and pick the incremental backup from before the file was deleted. Mount or extract that snapshot, then copy the file back with rsync and check its permissions.",
+      "language": "en"
+    },
+    {
+      "url": "https://road-news.example/traffic",
+      "title": "Long traffic backup after highway crash",
+      "headings": ["Detours"],
+      "text": "A crash caused a traffic backup of ten kilometers on the highway last week. Drivers were told to use the river road until the lanes reopened.",
+      "language": "en"
+    },
+    {
+      "url": "https://db-ops.example/replication",
+      "title": "Replication is not a backup",
+      "headings": ["Deleted rows replicate too"],
+      "text": "Database replication copies every change to a second server, including mistakes. A deleted table disappears on the replica too, so keep separate backups that you can restore from a point in time.",
+      "language": "en"
+    },
+    {
+      "url": "https://plant-biology.example/light-reactions",
+      "title": "Light reactions of photosynthesis",
+      "headings": ["Chlorophyll and water splitting"],
+      "text": "In the light dependent reactions of photosynthesis, chlorophyll absorbs light energy, water is split, oxygen is released, and the plant stores the energy as ATP and NADPH for the next stage.",
+      "language": "en"
+    },
+    {
+      "url": "https://plant-biology.example/calvin-cycle",
+      "title": "The Calvin cycle",
+      "headings": ["Carbon fixation in the stroma"],
+      "text": "The Calvin cycle is the stage of photosynthesis that turns carbon dioxide into sugar. Inside the chloroplast stroma, the enzyme rubisco fixes carbon dioxide, and the plant uses ATP and NADPH from the light reactions to build glucose.",
+      "language": "en"
+    },
+    {
+      "url": "https://autumn-leaves.example/colors",
+      "title": "Why leaves change color in autumn",
+      "headings": ["Chlorophyll breaks down"],
+      "text": "In autumn the tree stops making chlorophyll, the green pigment used for photosynthesis. As the chlorophyll breaks down, yellow and orange pigments become visible in the leaves.",
+      "language": "en"
+    },
+    {
+      "url": "https://solar-home.example/panel-efficiency",
+      "title": "Solar panel efficiency",
+      "headings": ["Light to electricity"],
+      "text": "A solar panel turns sunlight into electricity. Typical home panels convert about twenty percent of the light energy, and heat lowers their output in summer.",
+      "language": "en"
+    },
+    {
+      "url": "https://bike-repair.example/flat-tire",
+      "title": "Fixing a flat bicycle tire",
+      "headings": ["Find the puncture", "Patch or replace the tube"],
+      "text": "To fix a flat bicycle tire, remove the wheel, lever the tire off the rim, and pull out the inner tube. Find the puncture, patch the tube or fit a new one, check the tire for glass, and pump it to the pressure printed on the sidewall.",
+      "language": "en"
+    },
+    {
+      "url": "https://bike-repair.example/disc-brakes",
+      "title": "Adjusting bicycle disc brakes",
+      "headings": ["Squeal and rub", "Centering the caliper"],
+      "text": "Disc brakes squeal when the pads are dirty and rub when the caliper is not centered on the rotor. Loosen the caliper bolts, squeeze the brake lever, tighten the bolts again, and clean the rotor with alcohol.",
+      "language": "en"
+    },
+    {
+      "url": "https://chain-care.example/lubrication",
+      "title": "How often to oil a bicycle chain",
+      "headings": ["Dry and wet lube"],
+      "text": "Oil a bicycle chain every few hundred kilometers, and after every ride in the rain. Wipe the chain, put one drop of lube on each roller, and wipe off the extra oil so it does not collect dirt.",
+      "language": "en"
+    },
+    {
+      "url": "https://car-care.example/tire-pressure",
+      "title": "Checking car tire pressure",
+      "headings": ["Cold tires"],
+      "text": "Check car tire pressure once a month when the tires are cold. The correct pressure is printed inside the driver door, not on the tire sidewall.",
+      "language": "en"
+    },
+    {
+      "url": "https://zakvaska.example/kapusta",
+      "title": "Как квасить капусту дома",
+      "headings": ["Соль и морковь", "Сколько дней квасить"],
+      "text": "Для квашеной капусты нашинкуйте капусту, добавьте морковь и соль, хорошо перетрите руками и плотно уложите в банку. Держите банку при комнатной температуре три дня и прокалывайте капусту, чтобы вышли газы. Потом уберите капусту в холодильник.",
+      "language": "ru"
+    },
+    {
+      "url": "https://zakvaska.example/gorech",
+      "title": "Почему квашеная капуста горчит",
+      "headings": ["Газы и брожение"],
+      "text": "Квашеная капуста горчит, если газы не выходят во время брожения. Прокалывайте капусту каждый день и не держите банку в тепле дольше нужного.",
+      "language": "ru"
+    },
+    {
+      "url": "https://ogorod.example/brokkoli",
+      "title": "Капуста брокколи: польза",
+      "headings": ["Витамины"],
+      "text": "Брокколи — это вид капусты, богатый витаминами. Брокколи лучше готовить на пару несколько минут, чтобы она осталась хрустящей.",
+      "language": "ru"
+    },
+    {
+      "url": "https://cvety.example/fikus-poliv",
+      "title": "Как часто поливать фикус",
+      "headings": ["Полив зимой", "Полив летом"],
+      "text": "Фикус поливают, когда верхний слой земли высыхает на два сантиметра. Летом это обычно два раза в неделю, а зимой в квартире с отоплением хватает одного полива в неделю. Воздух у батарей сухой, поэтому листья фикуса полезно опрыскивать.",
+      "language": "ru"
+    },
+    {
+      "url": "https://cvety.example/fikus-listya",
+      "title": "Почему желтеют листья у фикуса",
+      "headings": ["Перелив", "Сквозняк и нехватка света"],
+      "text": "Листья фикуса желтеют и опадают от перелива, сквозняка или нехватки света. Проверьте, не застаивается ли вода в поддоне, и переставьте растение ближе к окну.",
+      "language": "ru"
+    },
+    {
+      "url": "https://cvety.example/kaktus",
+      "title": "Пересадка кактуса",
+      "headings": ["Грунт для кактусов"],
+      "text": "Кактус пересаживают весной в рыхлый грунт с песком. Поливать кактус после пересадки можно только через неделю.",
+      "language": "ru"
+    }
+  ],
+  "queries": [
+    {
+      "query": "sourdough",
+      "relevant": {
+        "https://home-loaf.example/sourdough-bread": 3,
+        "https://starter-feeding.example/guide": 2,
+        "https://starter-smell.example/acetone": 2,
+        "https://travel-starter.example/vacation": 2
+      }
+    },
+    {
+      "query": "espresso",
+      "relevant": {
+        "https://espresso-grind.example/dial-in": 2,
+        "https://sour-shot.example/under-extraction": 2,
+        "https://machine-care.example/descaling": 2
+      }
+    },
+    {
+      "query": "tides",
+      "relevant": {
+        "https://ocean-science.example/tides": 3,
+        "https://coast-guide.example/spring-neap": 2,
+        "https://paddle-trips.example/tide-tables": 2
+      }
+    },
+    {
+      "query": "backup",
+      "relevant": {
+        "https://backup-basics.example/incremental": 2,
+        "https://backup-rotation.example/gfs": 2,
+        "https://linux-restore.example/deleted-files": 2,
+        "https://db-ops.example/replication": 1
+      }
+    },
+    {
+      "query": "photosynthesis",
+      "relevant": {
+        "https://plant-biology.example/light-reactions": 2,
+        "https://plant-biology.example/calvin-cycle": 2,
+        "https://autumn-leaves.example/colors": 1
+      }
+    },
+    {
+      "query": "капуста",
+      "relevant": {
+        "https://zakvaska.example/kapusta": 2,
+        "https://zakvaska.example/gorech": 2,
+        "https://ogorod.example/brokkoli": 1
+      }
+    },
+    {
+      "query": "sourdough starter feeding schedule",
+      "relevant": {
+        "https://starter-feeding.example/guide": 3,
+        "https://travel-starter.example/vacation": 1,
+        "https://starter-smell.example/acetone": 1
+      }
+    },
+    {
+      "query": "espresso grind size",
+      "relevant": {
+        "https://espresso-grind.example/dial-in": 3,
+        "https://sour-shot.example/under-extraction": 1
+      }
+    },
+    {
+      "query": "spring and neap tides",
+      "relevant": {
+        "https://coast-guide.example/spring-neap": 3,
+        "https://ocean-science.example/tides": 2
+      }
+    },
+    {
+      "query": "incremental backup",
+      "relevant": {
+        "https://backup-basics.example/incremental": 3,
+        "https://linux-restore.example/deleted-files": 1
+      }
+    },
+    {
+      "query": "fix flat bicycle tire",
+      "relevant": {
+        "https://bike-repair.example/flat-tire": 3
+      }
+    },
+    {
+      "query": "почему желтеют листья фикуса",
+      "relevant": {
+        "https://cvety.example/fikus-listya": 3,
+        "https://cvety.example/fikus-poliv": 1
+      }
+    },
+    {
+      "query": "why does my sourdough starter smell like nail polish",
+      "relevant": {
+        "https://starter-smell.example/acetone": 3,
+        "https://starter-feeding.example/guide": 1
+      }
+    },
+    {
+      "query": "how often should you oil a bicycle chain",
+      "relevant": {
+        "https://chain-care.example/lubrication": 3
+      }
+    },
+    {
+      "query": "what causes the high and low tides",
+      "relevant": {
+        "https://ocean-science.example/tides": 3,
+        "https://coast-guide.example/spring-neap": 2,
+        "https://paddle-trips.example/tide-tables": 1
+      }
+    },
+    {
+      "query": "why does my espresso taste sour and thin",
+      "relevant": {
+        "https://sour-shot.example/under-extraction": 3,
+        "https://espresso-grind.example/dial-in": 2
+      }
+    },
+    {
+      "query": "как правильно квасить капусту в домашних условиях",
+      "relevant": {
+        "https://zakvaska.example/kapusta": 3,
+        "https://zakvaska.example/gorech": 1
+      }
+    },
+    {
+      "query": "what is the best way to keep a sourdough starter alive while on vacation",
+      "relevant": {
+        "https://travel-starter.example/vacation": 3,
+        "https://starter-feeding.example/guide": 1
+      }
+    },
+    {
+      "query": "how do i restore deleted files from last week's incremental backup on linux",
+      "relevant": {
+        "https://linux-restore.example/deleted-files": 3,
+        "https://backup-basics.example/incremental": 1
+      }
+    },
+    {
+      "query": "which part of photosynthesis turns carbon dioxide into sugar inside the plant",
+      "relevant": {
+        "https://plant-biology.example/calvin-cycle": 3,
+        "https://plant-biology.example/light-reactions": 1
+      }
+    },
+    {
+      "query": "my bicycle disc brakes squeal and rub on the rotor what should i adjust",
+      "relevant": {
+        "https://bike-repair.example/disc-brakes": 3
+      }
+    },
+    {
+      "query": "сколько раз в неделю нужно поливать фикус зимой в квартире с отоплением",
+      "relevant": {
+        "https://cvety.example/fikus-poliv": 3,
+        "https://cvety.example/fikus-listya": 1
+      }
+    }
+  ]
+}

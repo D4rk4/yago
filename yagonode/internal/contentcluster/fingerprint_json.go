@@ -16,57 +16,29 @@ type fingerprintJSONShape struct {
 }
 
 func decodeFingerprint(raw []byte, shape any) bool {
-	record, ok := shape.(*fingerprintRecord)
-	return ok && decodeFingerprintFast(raw, record)
+	if record, ok := shape.(*fingerprintRecord); ok {
+		return decodeFingerprintFast(raw, record)
+	}
+	match, ok := shape.(*fingerprintMatch)
+
+	return ok && decodeFingerprintMatchFast(raw, match)
 }
 
 func decodeFingerprintFast(raw []byte, record *fingerprintRecord) bool {
 	if len(raw) > fingerprintJSONBytes {
 		return false
 	}
-	key := bytes.Index(raw, fingerprintShinglesKey)
-	if key < 0 {
-		return false
-	}
-	colon := key + len(fingerprintShinglesKey)
-	for colon < len(raw) && jsonWhitespace(raw[colon]) {
-		colon++
-	}
-	if colon == len(raw) || raw[colon] != ':' {
-		return false
-	}
-	opening := bytes.IndexByte(raw[:key], '{')
-	if opening < 0 || bytes.IndexAny(raw[:key], "{}[]") != opening ||
-		bytes.LastIndexAny(raw[:key], "{}[]") != opening {
-		return false
-	}
-	start := colon + 1
-	for start < len(raw) && jsonWhitespace(raw[start]) {
-		start++
-	}
-	if start == len(raw) || raw[start] != '[' {
-		return false
-	}
-	end := bytes.IndexByte(raw[start:], ']')
-	if end < 0 {
-		return false
-	}
-	end += start + 1
-	if !uniqueShinglesKey(raw[:key], raw[end:]) {
+	start, end, ok := locateFingerprintShingles(raw)
+	if !ok {
 		return false
 	}
 	shingles, ok := decodeShingleArray(raw[start:end])
 	if !ok {
 		return false
 	}
-	withoutShingles := make([]byte, 0, len(raw)-(end-start)+3)
-	withoutShingles = append(withoutShingles, raw[:start]...)
-	withoutShingles = append(withoutShingles, '[', '0', ']')
-	withoutShingles = append(withoutShingles, raw[end:]...)
 	var decoded fingerprintRecord
 	shape := fingerprintJSONShape{fingerprintRecord: &decoded}
-	if json.Unmarshal(withoutShingles, &shape) != nil ||
-		!bytes.Equal(shape.Shingles, []byte("[0]")) {
+	if !decodeWithoutShingles(raw, start, end, &shape, &shape.Shingles) {
 		return false
 	}
 	decoded.Shingles = shingles
@@ -75,10 +47,57 @@ func decodeFingerprintFast(raw []byte, record *fingerprintRecord) bool {
 	return true
 }
 
+func locateFingerprintShingles(raw []byte) (int, int, bool) {
+	key := bytes.Index(raw, fingerprintShinglesKey)
+	if key < 0 {
+		return 0, 0, false
+	}
+	colon := key + len(fingerprintShinglesKey)
+	for colon < len(raw) && jsonWhitespace(raw[colon]) {
+		colon++
+	}
+	if colon == len(raw) || raw[colon] != ':' {
+		return 0, 0, false
+	}
+	opening := bytes.IndexByte(raw[:key], '{')
+	if opening < 0 || bytes.IndexAny(raw[:key], "{}[]") != opening ||
+		bytes.LastIndexAny(raw[:key], "{}[]") != opening {
+		return 0, 0, false
+	}
+	start := colon + 1
+	for start < len(raw) && jsonWhitespace(raw[start]) {
+		start++
+	}
+	if start == len(raw) || raw[start] != '[' {
+		return 0, 0, false
+	}
+	end := bytes.IndexByte(raw[start:], ']')
+	if end < 0 {
+		return 0, 0, false
+	}
+	end += start + 1
+
+	return start, end, uniqueShinglesKey(raw[:key], raw[end:])
+}
+
+func decodeWithoutShingles(
+	raw []byte,
+	start, end int,
+	shape any,
+	shingles *json.RawMessage,
+) bool {
+	withoutShingles := make([]byte, 0, len(raw)-(end-start)+3)
+	withoutShingles = append(withoutShingles, raw[:start]...)
+	withoutShingles = append(withoutShingles, '[', '0', ']')
+	withoutShingles = append(withoutShingles, raw[end:]...)
+
+	return json.Unmarshal(withoutShingles, shape) == nil &&
+		bytes.Equal(*shingles, []byte("[0]"))
+}
+
 func uniqueShinglesKey(prefix, suffix []byte) bool {
 	for _, part := range [][]byte{prefix, suffix} {
-		if bytes.IndexByte(part, '\\') >= 0 || bytes.ContainsAny(part, "SHINGLESſ") ||
-			bytes.Contains(part, fingerprintShinglesKey) {
+		if bytes.IndexByte(part, '\\') >= 0 || quotedShinglesSpelling(part) {
 			return false
 		}
 	}

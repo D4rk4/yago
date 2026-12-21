@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"math/bits"
 	"slices"
 	"strconv"
 
@@ -12,6 +13,8 @@ import (
 )
 
 const storedPostingFormatV1 byte = 0x01
+
+const storedPostingMaskBytes = 4
 
 var storedPostingColumns = []string{
 	yagomodel.ColURLHash,
@@ -120,16 +123,16 @@ func decodeStoredPosting(wordHash yagomodel.Hash, data []byte) (yagomodel.RWIPos
 }
 
 func decodeStoredPostingV1(wordHash yagomodel.Hash, data []byte) (yagomodel.RWIPosting, error) {
-	reader := bytes.NewReader(data)
-	var mask uint32
-	if err := binary.Read(reader, binary.LittleEndian, &mask); err != nil {
+	if len(data) < storedPostingMaskBytes {
 		return yagomodel.RWIPosting{}, fmt.Errorf(
 			"%w: posting mask: %w",
 			yagomodel.ErrBadRWIPosting,
-			err,
+			io.ErrUnexpectedEOF,
 		)
 	}
-	props := make(map[string]string)
+	mask := binary.LittleEndian.Uint32(data)
+	reader := bytes.NewReader(data[storedPostingMaskBytes:])
+	props := make(map[string]string, bits.OnesCount32(mask))
 	for position, column := range storedPostingColumns {
 		if mask&(1<<uint(position)) == 0 {
 			continue
@@ -154,11 +157,15 @@ func decodeStoredPostingV1(wordHash yagomodel.Hash, data []byte) (yagomodel.RWIP
 func decodeStoredPostingColumn(reader *bytes.Reader, column string) (string, error) {
 	switch column {
 	case yagomodel.ColURLHash:
-		raw := make([]byte, yagomodel.HashLength)
-		if _, err := io.ReadFull(reader, raw); err != nil {
-			return "", fmt.Errorf("%w: read hash: %w", yagomodel.ErrBadRWIPosting, err)
+		var raw [yagomodel.HashLength]byte
+		if read, _ := reader.Read(raw[:]); read < len(raw) {
+			return "", fmt.Errorf(
+				"%w: read hash: %w",
+				yagomodel.ErrBadRWIPosting,
+				io.ErrUnexpectedEOF,
+			)
 		}
-		return string(raw), nil
+		return string(raw[:]), nil
 	case yagomodel.ColLanguage:
 		raw, err := readLengthPrefixed(reader)
 		if err != nil {
