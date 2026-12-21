@@ -203,7 +203,10 @@ func TestMinimumTargetTextQueryEvidenceRequiresEveryAnalyzedComponent(t *testing
 func TestMinimumTargetTextQueryEvidenceRejectsInvalidLocationsAndOrdersEqualStarts(
 	t *testing.T,
 ) {
-	matcher := &storedEvidenceMatcher{targets: make([]storedEvidenceTarget, 1)}
+	matcher := &storedEvidenceMatcher{
+		targets:         make([]storedEvidenceTarget, 1),
+		rawRequirements: []string{"text"},
+	}
 	invalid := map[int]search.Locations{
 		0: {
 			nil,
@@ -229,53 +232,5 @@ func TestMinimumTargetTextQueryEvidenceRejectsInvalidLocationsAndOrdersEqualStar
 	)
 	if !found || evidence != (TextQueryEvidence{Start: 0, End: 2}) {
 		t.Fatalf("target evidence = %#v/%t", evidence, found)
-	}
-}
-
-func TestMinimumTextQueryEvidenceRejectsInvalidLocations(t *testing.T) {
-	matcher := &storedEvidenceMatcher{required: []string{"term"}}
-	locations := search.TermLocationMap{
-		"term": search.Locations{
-			nil,
-			{Start: 2, End: 1},
-			{Start: 0, End: 100},
-		},
-	}
-	if evidence, found := minimumTextQueryEvidence("text", matcher, locations); found {
-		t.Fatalf("evidence = %#v", evidence)
-	}
-}
-
-func TestMinimumTextQueryEvidenceOrdersEqualStartsByEnd(t *testing.T) {
-	matcher := &storedEvidenceMatcher{required: []string{"first", "second"}}
-	locations := search.TermLocationMap{
-		"first":  search.Locations{{Start: 0, End: 2}},
-		"second": search.Locations{{Start: 0, End: 1}},
-	}
-	evidence, found := minimumTextQueryEvidence("ab", matcher, locations)
-	if !found || evidence != (TextQueryEvidence{Start: 0, End: 2}) {
-		t.Fatalf("evidence = %#v, found = %v", evidence, found)
-	}
-}
-
-func TestMinimumTextQueryEvidenceOrdersDifferentStartsAndRejectsMissingTerm(t *testing.T) {
-	matcher := &storedEvidenceMatcher{required: []string{"first", "second"}}
-	evidence, found := minimumTextQueryEvidence(
-		"a b",
-		matcher,
-		search.TermLocationMap{
-			"first":  {{Start: 2, End: 3}},
-			"second": {{Start: 0, End: 1}},
-		},
-	)
-	if !found || evidence != (TextQueryEvidence{Start: 0, End: 3}) {
-		t.Fatalf("evidence = %#v/%t", evidence, found)
-	}
-	if evidence, found := minimumTextQueryEvidence(
-		"a",
-		matcher,
-		search.TermLocationMap{"first": {{Start: 0, End: 1}}},
-	); found {
-		t.Fatalf("missing term evidence = %#v", evidence)
 	}
 }

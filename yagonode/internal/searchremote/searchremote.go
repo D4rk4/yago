@@ -978,6 +978,7 @@ func searchResultWithinBudget(
 		File:          file,
 		URLHash:       hash.String(),
 		Size:          metadataSize(row),
+		Date:          peerRowDate(row, time.Now()),
 		ContentDomain: req.ContentDomain,
 		Language:      language,
 	}, nil

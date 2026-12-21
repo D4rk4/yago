@@ -307,6 +307,13 @@ records never include query text, submitted URLs, request bodies, credentials,
 peer identifiers or raw error messages. The ordinary `LOG_LEVEL` threshold
 applies; no query-logging setting needs to be enabled.
 
+The peer evidence check emits a separate `remote result rows discarded` event
+when it removes peer rows. The event contains `remoteRows`, `discardedRows`,
+`searchStopped` and `serverSpanId`. `searchStopped` is true when the search
+deadline or a cancellation came before the check. The event is `WARN` when the
+check removed every peer row, and `DEBUG` when some peer rows remain. Use
+`serverSpanId` to join it to the `search execution incomplete` event.
+
 Public, peer and ops HTTP listeners use the same request log fields:
 `method`, `path`, `status`, `durationMs` and `serverSpanId`. The `path` is the
 registered route pattern; requests that do not reach a matched route use

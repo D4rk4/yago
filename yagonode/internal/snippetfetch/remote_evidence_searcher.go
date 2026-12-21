@@ -52,6 +52,7 @@ func (s enrichingSearcher) Search(
 	}
 	terms := enrichmentTerms(req)
 	filtered, dropped := s.filterRemoteResults(ctx, req.Verify, terms, resp.Results)
+	logRemoteRowsDiscarded(ctx, resp.Results, dropped)
 	resp.Results = filtered
 	if dropped > 0 {
 		resp.TotalResults = max(len(filtered), resp.TotalResults-dropped)

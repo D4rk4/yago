@@ -649,6 +649,7 @@ deps:
       - snippetfetch
       - searchcore
       - stopwords
+      - tracectx
   landiscovery:
     mayDependOn:
       - landiscovery

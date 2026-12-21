@@ -61,26 +61,17 @@ func minimumTargetTextQueryEvidence(
 	locations map[int]search.Locations,
 ) (TextQueryEvidence, bool) {
 	flat := make([]textQueryLocation, 0, len(matcher.targets))
-	for requirement := range matcher.targets {
-		targetLocations := locations[requirement]
-		if len(targetLocations) == 0 {
-			return TextQueryEvidence{}, false
-		}
-		valid := 0
-		for _, location := range targetLocations {
+	for target := range matcher.targets {
+		for _, location := range locations[target] {
 			if location == nil || location.End <= location.Start ||
 				location.End > uint64(len(text)) {
 				continue
 			}
 			flat = append(flat, textQueryLocation{
-				requirement: requirement,
+				requirement: target,
 				start:       len(text[:location.Start]),
 				end:         len(text[:location.End]),
 			})
-			valid++
-		}
-		if valid == 0 {
-			return TextQueryEvidence{}, false
 		}
 	}
 	sort.Slice(flat, func(left int, right int) bool {
@@ -91,82 +82,25 @@ func minimumTargetTextQueryEvidence(
 		return flat[left].end < flat[right].end
 	})
 
-	return tightestTextQueryEvidence(flat, len(matcher.targets), len(text))
-}
-
-func minimumTextQueryEvidence(
-	text string,
-	matcher *storedEvidenceMatcher,
-	locations search.TermLocationMap,
-) (TextQueryEvidence, bool) {
-	flat, complete := flattenTextQueryLocations(text, matcher, locations)
-	if !complete {
-		return TextQueryEvidence{}, false
-	}
-	sort.Slice(flat, func(left int, right int) bool {
-		if flat[left].start != flat[right].start {
-			return flat[left].start < flat[right].start
-		}
-
-		return flat[left].end < flat[right].end
-	})
-
-	return tightestTextQueryEvidence(flat, len(matcher.required), len(text))
-}
-
-func flattenTextQueryLocations(
-	text string,
-	matcher *storedEvidenceMatcher,
-	locations search.TermLocationMap,
-) ([]textQueryLocation, bool) {
-	flat := make([]textQueryLocation, 0, len(matcher.required))
-	for requirement, term := range matcher.required {
-		termLocations := locations[term]
-		if len(termLocations) == 0 {
-			return nil, false
-		}
-		valid := 0
-		for _, location := range termLocations {
-			if location == nil || location.End <= location.Start ||
-				location.End > uint64(len(text)) {
-				continue
-			}
-			flat = append(flat, textQueryLocation{
-				requirement: requirement,
-				start:       len(text[:location.Start]),
-				end:         len(text[:location.End]),
-			})
-			valid++
-		}
-		if valid == 0 {
-			return nil, false
-		}
-	}
-
-	return flat, true
+	return tightestTextQueryEvidence(flat, newTextQueryQuorumWindow(matcher), len(text))
 }
 
 func tightestTextQueryEvidence(
 	flat []textQueryLocation,
-	requirements int,
+	quorum *textQueryQuorumWindow,
 	textLength int,
 ) (TextQueryEvidence, bool) {
-	counts := make([]int, requirements)
-	covered := 0
 	left := 0
 	best := TextQueryEvidence{}
 	bestSpan := textLength + 1
 	maximumEnds := make([]int, 0, len(flat))
 	for right, location := range flat {
-		if counts[location.requirement] == 0 {
-			covered++
-		}
-		counts[location.requirement]++
+		quorum.enter(location.requirement)
 		for len(maximumEnds) > 0 && flat[maximumEnds[len(maximumEnds)-1]].end <= location.end {
 			maximumEnds = maximumEnds[:len(maximumEnds)-1]
 		}
 		maximumEnds = append(maximumEnds, right)
-		for covered == requirements {
+		for quorum.satisfied() {
 			end := flat[maximumEnds[0]].end
 			if span := end - flat[left].start; span < bestSpan {
 				bestSpan = span
@@ -175,11 +109,7 @@ func tightestTextQueryEvidence(
 			if maximumEnds[0] == left {
 				maximumEnds = maximumEnds[1:]
 			}
-			leftRequirement := flat[left].requirement
-			counts[leftRequirement]--
-			if counts[leftRequirement] == 0 {
-				covered--
-			}
+			quorum.leave(flat[left].requirement)
 			left++
 		}
 	}
