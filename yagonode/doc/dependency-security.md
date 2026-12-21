@@ -50,13 +50,15 @@ CVE-2026-86140, CVE-2026-86142, CVE-2026-86143, and CVE-2026-11979 against
 `2.13.9-r3`.
 
 The crawler image pins BusyBox, `busybox-binsh`, and `ssl_client` to
-`1.37.0-r32`, which corrects CVE-2026-140044 against the `1.37.0-r31` revision
-of the Alpine base image.
+`1.37.0-r35`. This revision corrects CVE-2026-140044 against `1.37.0-r31`.
+It also corrects CVE-2026-38754 and CVE-2026-124747 against `1.37.0-r32`.
 
-The crawler image pins the browser dependencies `dbus-libs` to `1.16.6-r0` and
-`sqlite-libs` to `3.54.1-r0`. The D-Bus revision corrects CVE-2026-143951
-against `1.16.2-r2`. The SQLite revision corrects CVE-2026-119373,
-CVE-2026-119374, and CVE-2026-119379 against `3.53.4-r0`.
+The crawler image pins the browser dependencies `dbus-libs` to `1.16.6-r0`,
+`sqlite-libs` to `3.54.1-r1`, and `cups-libs` to `2.4.21-r0`. The D-Bus
+revision corrects CVE-2026-143951 against `1.16.2-r2`. The SQLite revision
+corrects CVE-2026-119373, CVE-2026-119374, and CVE-2026-119379 against
+`3.53.4-r0`, and CVE-2026-119586 against `3.54.1-r0`. The CUPS revision
+corrects CVE-2026-55453 against `2.4.19-r1`.
 
 Bare-metal installations receive host-library fixes
 through their operating system's security updates.

@@ -39,11 +39,12 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM docker.io/library/alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b
 
 RUN apk add --no-cache \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
+    busybox=1.37.0-r35 \
+    busybox-binsh=1.37.0-r35 \
     ca-certificates=20261020-r0 \
+    cups-libs=2.4.21-r0 \
     dbus-libs=1.16.6-r0 \
-    firefox-esr=153.8.0-r0 \
+    firefox-esr=153.9.0-r0 \
     font-liberation=2.1.5-r2 \
     libblkid=2.42.3-r1 \
     libcrypto3=3.5.10-r0 \
@@ -54,8 +55,8 @@ RUN apk add --no-cache \
     musl=1.2.6-r3 \
     musl-utils=1.2.6-r3 \
     pcre2=10.49-r0 \
-    sqlite-libs=3.54.1-r0 \
-    ssl_client=1.37.0-r32 \
+    sqlite-libs=3.54.1-r1 \
+    ssl_client=1.37.0-r35 \
     zlib=1.4-r0
 
 ENV HOME=/tmp \

@@ -58,6 +58,12 @@ Maintenance update, 2026-12-11: `dbus-libs=1.16.6-r0` and
 these browser dependencies. The complete pinned package set resolves on both
 release architectures.
 
+Maintenance update, 2026-12-21: BusyBox `1.37.0-r35` with `busybox-binsh` and
+`ssl_client`, `sqlite-libs=3.54.1-r1`, and `cups-libs=2.4.21-r0` address HIGH
+advisories in the earlier revisions. `firefox-esr=153.9.0-r0` replaces a pin no
+longer present in the Alpine package index. The complete pinned package set
+resolves on both release architectures.
+
 Alpine Linux is distributed under multiple open-source licenses. Firefox ESR is
 MPL-2.0 with GPL and LGPL components, CA certificates are MPL-2.0 and MIT, and
 Liberation fonts are OFL-1.1. The statically linked Go crawler remains unchanged.
