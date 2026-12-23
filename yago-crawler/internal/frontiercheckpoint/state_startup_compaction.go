@@ -152,17 +152,16 @@ func copyFrontierStateWithAdmission(
 }
 
 func copyCompactedFrontierState(path, temporaryPath string) error {
-	source, err := bolt.Open(path, frontierStateFileMode, &bolt.Options{
-		ReadOnly: true,
-		Timeout:  databaseLockTimeout,
-	})
+	sourceOptions := frontierStateDatabaseOptions()
+	sourceOptions.ReadOnly = true
+	source, err := bolt.Open(path, frontierStateFileMode, sourceOptions)
 	if err != nil {
 		return fmt.Errorf("open frontier state for compaction: %w", err)
 	}
 	destination, err := bolt.Open(
 		temporaryPath,
 		frontierStateFileMode,
-		&bolt.Options{Timeout: databaseLockTimeout},
+		frontierStateDatabaseOptions(),
 	)
 	if err != nil {
 		_ = source.Close()
@@ -189,7 +188,7 @@ func finishFrontierStateCopy(
 	compactErr := compact(destination, source, frontierStateCompactTxBytes)
 	modeErr := secure(temporaryPath, frontierStateFileMode)
 	syncErr := destination.Sync()
-	destinationCloseErr := destination.Close()
+	destinationCloseErr := closeFrontierStateDatabase(destination)
 	sourceCloseErr := source.Close()
 	if err := errors.Join(
 		compactErr,

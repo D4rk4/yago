@@ -51,6 +51,7 @@ type peerAbstractOutcome struct {
 	responseErr error
 	abstractErr error
 	responded   bool
+	cutByNode   bool
 }
 
 type termAbstractReduction struct {
@@ -151,7 +152,7 @@ func (s searcher) reducePeerJobs(
 			for requestPosition := range jobs {
 				completions <- peerSearchCompletion{
 					requestPosition: requestPosition,
-					result:          s.queryPeerJob(ctx, requests[requestPosition]),
+					result:          s.timedPeerJob(ctx, requests[requestPosition]),
 				}
 			}
 		}()
@@ -167,6 +168,7 @@ func (s searcher) reducePeerJobs(
 		close(completions)
 	}()
 	for completion := range completions {
+		s.report.observe(completion.result)
 		reduce(completion)
 	}
 }
@@ -298,6 +300,7 @@ func (reduction *termAbstractReduction) accept(completion peerSearchCompletion) 
 		peer:        result.peer,
 		responseErr: result.err,
 		responded:   result.err == nil,
+		cutByNode:   result.cutByNode,
 	}
 	if result.err == nil {
 		limit := reduction.entryLimits[completion.requestPosition]
@@ -337,7 +340,9 @@ func (reduction *termAbstractReduction) finish(
 			if outcome.term != "" && locallyCutRemoteCall(outcome.responseErr) {
 				locallyCutTerms[outcome.term] = struct{}{}
 			}
-			recordPeerFailure(reputation, outcome.peer, outcome.responseErr)
+			if !outcome.cutByNode {
+				recordPeerFailure(reputation, outcome.peer, outcome.responseErr)
+			}
 			failures = append(failures, peerFailure(outcome.peer, outcome.responseErr))
 			continue
 		}

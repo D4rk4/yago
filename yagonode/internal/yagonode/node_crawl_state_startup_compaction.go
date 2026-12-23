@@ -12,17 +12,20 @@ import (
 const crawlStateCompactionSuffix = ".compacting"
 
 type crawlStateCompaction struct {
-	beforeBytes int64
-	afterBytes  int64
-	installed   bool
+	beforeBytes      int64
+	afterBytes       int64
+	freePageShare    float64
+	freePageMeasured bool
+	installed        bool
 }
 
 type crawlStateCompactionFilesystem struct {
-	remove        func(string) error
-	inspect       func(string) (os.FileInfo, error)
-	copy          func(string, string) error
-	replace       func(string, string) error
-	syncDirectory func(string) error
+	remove               func(string) error
+	inspect              func(string) (os.FileInfo, error)
+	measureFreePageBytes func(string) (int64, error)
+	copy                 func(string, string) error
+	replace              func(string, string) error
+	syncDirectory        func(string) error
 }
 
 var openCrawlStateDirectory = os.Open
@@ -41,11 +44,12 @@ func compactCrawlRuntimeState(
 		path,
 		maximumBytes,
 		crawlStateCompactionFilesystem{
-			remove:        os.Remove,
-			inspect:       os.Stat,
-			copy:          copyCompactedCrawlRuntimeState,
-			replace:       os.Rename,
-			syncDirectory: syncCrawlRuntimeStateDirectory,
+			remove:               os.Remove,
+			inspect:              os.Stat,
+			measureFreePageBytes: measureCrawlRuntimeStateFreePageBytes,
+			copy:                 copyCompactedCrawlRuntimeState,
+			replace:              os.Rename,
+			syncDirectory:        syncCrawlRuntimeStateDirectory,
 		},
 		admission,
 	)
@@ -75,7 +79,13 @@ func compactCrawlRuntimeStateWithFilesystem(
 		return crawlStateCompaction{}, fmt.Errorf("inspect crawl state for compaction: %w", err)
 	}
 	result := crawlStateCompaction{beforeBytes: info.Size()}
-	if info.Size() < maximumBytes {
+	result.freePageShare, result.freePageMeasured = crawlStateFreePageShare(
+		path,
+		info.Size(),
+		maximumBytes,
+		filesystem.measureFreePageBytes,
+	)
+	if !result.due(maximumBytes) {
 		return result, nil
 	}
 	var admission growthAdmission
@@ -114,7 +124,7 @@ func installCompactedCrawlRuntimeState(
 	filesystem crawlStateCompactionFilesystem,
 	result *crawlStateCompaction,
 ) error {
-	if result.beforeBytes < maximumBytes {
+	if !result.due(maximumBytes) {
 		return nil
 	}
 	if err := filesystem.copy(path, temporaryPath); err != nil {

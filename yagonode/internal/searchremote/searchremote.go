@@ -113,6 +113,7 @@ type searcher struct {
 	morphologyAdmission          chan struct{}
 	lifecycle                    *peerLifecycleSession
 	reachability                 PeerReachability
+	report                       *fanOutReport
 }
 
 type peerSearchResult struct {
@@ -126,6 +127,8 @@ type peerSearchResult struct {
 	responseIncomplete bool
 	wholeQuery         bool
 	countDeclared      bool
+	cutByNode          bool
+	elapsed            time.Duration
 }
 
 type peerSearchJob struct {
@@ -188,17 +191,21 @@ func NewSearcher(config Config) searchcore.Searcher {
 func (s searcher) Search(
 	ctx context.Context,
 	req searchcore.Request,
-) (searchcore.Response, error) {
+) (response searchcore.Response, _ error) {
+	s.report = newFanOutReport()
 	s.lifecycle = newPeerLifecycleSession(s.reachability)
 	lifecycleContext := ctx
 	defer s.lifecycle.flush(context.WithoutCancel(lifecycleContext))
+	defer s.report.write(ctx, &response)
 	ctx, cancel := s.overallContext(ctx)
 	defer cancel()
-	s = s.withSelfSeedSnapshot(ctx)
+	s, losses := s.withSelfSeedSnapshot(ctx)
+	if losses != nil {
+		return searchcore.Response{Request: req, PartialFailures: losses}, nil
+	}
 	reputation, reputationErr := s.beginReputation(ctx)
 	budget := newRemoteQueryBudget()
 
-	var response searchcore.Response
 	var answered bool
 	if variants := s.swarmMorphologyVariants(req); len(variants) > 1 {
 		response, answered = s.searchVariants(ctx, req, variants, reputation, budget)
@@ -541,6 +548,7 @@ func (s searcher) queryPeerJob(
 		response:        resp.response,
 		evidenceBinding: job.evidenceBinding.negotiated(job.request),
 		err:             err,
+		cutByNode:       nodeCutPeerCall(ctx, err),
 		responseBytes:   responseBytes,
 		countDeclared:   resp.countDeclared,
 	}
@@ -685,7 +693,7 @@ func (s searcher) responseWithinBudget(
 	var answers peerAnswerAvailability
 	for _, result := range orderedResults {
 		if result.err != nil {
-			recordPeerFailure(reputation, result.peer, result.err)
+			chargeFailedPeerCall(reputation, result)
 			resp.PartialFailures = answers.appendFailure(
 				resp.PartialFailures,
 				result,
@@ -705,21 +713,15 @@ func (s searcher) responseWithinBudget(
 			},
 		)
 		if err != nil {
-			if errors.Is(err, errRemoteSearchDecodedBudgetExhausted) {
-				resp.PartialFailures = answers.appendFailure(resp.PartialFailures, result, err)
-				continue
+			if !errors.Is(err, errRemoteSearchDecodedBudgetExhausted) {
+				reputation.record(result.peer, observationOutcome(nil, true))
 			}
-			reputation.record(result.peer, observationOutcome(nil, true))
 			resp.PartialFailures = answers.appendFailure(resp.PartialFailures, result, err)
+			result.err = err
+			s.report.observe(result)
 			continue
 		}
-		invalid := result.responseIncomplete ||
-			(!result.resourcesTruncated &&
-				result.response.Count > len(result.response.Resources)) ||
-			len(normalized) < len(cappedPeerRows(
-				result.response.Resources,
-				req.Offset+req.Limit,
-			))
+		invalid := peerAnswerInvalid(req, result, len(normalized))
 		reputation.record(result.peer, observationOutcome(nil, invalid))
 		answers.observeAnswer(result, invalid)
 		if result.resourcesTruncated {
@@ -784,9 +786,7 @@ func remoteResultIdentity(result searchcore.Result) string {
 // is not the peer's doing, and may have been cut before the peer was ever
 // reached. Naming the peer there makes the console and peerSearchFailureTotal
 // count a healthy peer as failing whenever this node is busy, so a local cut
-// is attributed to the local remote stage instead. recordPeerFailure already
-// draws the same line for the peer's reputation; both read it from
-// locallyCutRemoteCall so the two can never disagree.
+// is attributed to the local remote stage instead.
 func peerFailure(peer yagomodel.Seed, err error) searchcore.PartialFailure {
 	if locallyCutRemoteCall(err) {
 		return searchcore.PartialFailure{

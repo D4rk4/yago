@@ -2,7 +2,6 @@ package adminauth
 
 import (
 	"context"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,9 +13,10 @@ const (
 )
 
 type apiKeyLastUsedRecorder struct {
-	mu            sync.Mutex
-	nextAttempt   map[string]time.Time
-	warningActive atomic.Bool
+	mu               sync.Mutex
+	nextAttempt      map[string]time.Time
+	keysBeingWritten sync.Map
+	warningActive    atomic.Bool
 }
 
 func apiKeyLastUsedRefreshDue(lastUsedAt, now time.Time) bool {
@@ -54,18 +54,5 @@ func (s *apiKeyStore) recordLastUsedBestEffort(ctx context.Context, info apiKeyI
 		!s.lastUsedRecorder.claim(info.ID, now) {
 		return
 	}
-	found, err := s.touchLastUsed(ctx, info.ID)
-	if err != nil {
-		if s.lastUsedRecorder.warningActive.CompareAndSwap(false, true) {
-			slog.WarnContext(ctx, lastUsedUpdateFailedEvent, slog.Any("error", err))
-		}
-
-		return
-	}
-	if !found {
-		s.lastUsedRecorder.forget(info.ID)
-
-		return
-	}
-	s.lastUsedRecorder.warningActive.Store(false)
+	s.startLastUsedWrite(ctx, info.ID)
 }

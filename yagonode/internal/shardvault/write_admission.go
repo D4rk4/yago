@@ -12,33 +12,29 @@ type writeAdmission struct {
 	concurrent       int
 	contended        bool
 	pendingContended int
+	nextTurn         *concurrentTurn
 }
 
 func (a *writeAdmission) enterConcurrent(ctx context.Context) error {
-	for {
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("acquire concurrent write: %w", err)
-		}
-		a.lock.Lock()
-		if !a.contended && a.pendingContended == 0 {
-			a.concurrent++
-			a.lock.Unlock()
-			if err := ctx.Err(); err != nil {
-				a.leaveConcurrent()
-
-				return fmt.Errorf("acquire concurrent write: %w", err)
-			}
-
-			return nil
-		}
-		changed := a.changedLocked()
-		a.lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("acquire concurrent write: %w", err)
+	}
+	if turn := a.claimConcurrentPlace(); turn != nil {
 		select {
 		case <-ctx.Done():
+			a.abandonTurn(turn)
+
 			return fmt.Errorf("acquire concurrent write: %w", ctx.Err())
-		case <-changed:
+		case <-turn.opened:
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		a.leaveConcurrent()
+
+		return fmt.Errorf("acquire concurrent write: %w", err)
+	}
+
+	return nil
 }
 
 func (a *writeAdmission) leaveConcurrent() {
@@ -91,6 +87,7 @@ func (a *writeAdmission) enterContended(ctx context.Context) error {
 func (a *writeAdmission) leaveContended() {
 	a.lock.Lock()
 	a.contended = false
+	a.openTurnLocked()
 	a.notifyLocked()
 	a.lock.Unlock()
 }
@@ -99,7 +96,7 @@ func (a *writeAdmission) cancelContendedWait() {
 	a.lock.Lock()
 	a.pendingContended--
 	if a.pendingContended == 0 && !a.contended {
-		a.notifyLocked()
+		a.openTurnLocked()
 	}
 	a.lock.Unlock()
 }

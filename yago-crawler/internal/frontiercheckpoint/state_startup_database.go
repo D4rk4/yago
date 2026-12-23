@@ -43,14 +43,16 @@ func openFrontierStateDatabaseWithStartup(
 		compaction, compactErr := compactFrontierState(path, maximumBytes, maintenance)
 		reportFrontierStateCompaction(path, maximumBytes, compaction, compactErr)
 		var openErr error
+		startedAt := frontierStateOpenClock()
 		database, openErr = openDatabase(
 			path,
 			frontierStateFileMode,
-			&bolt.Options{Timeout: databaseLockTimeout},
+			frontierStateDatabaseOptions(),
 		)
 		if openErr != nil {
 			return fmt.Errorf("open frontier checkpoint database: %w", openErr)
 		}
+		reportSlowFrontierStateOpen(path, startedAt)
 
 		return nil
 	})
@@ -58,7 +60,7 @@ func openFrontierStateDatabaseWithStartup(
 		return database, nil
 	}
 	if database != nil {
-		err = errors.Join(err, database.Close())
+		err = errors.Join(err, closeFrontierStateDatabase(database))
 	}
 
 	return nil, err

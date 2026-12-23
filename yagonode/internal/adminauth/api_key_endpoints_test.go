@@ -199,6 +199,7 @@ func TestListAPIKeysOmitsSecretAndTracksUse(t *testing.T) {
 	); outcome != APIKeyAuthorized {
 		t.Fatalf("authorize = %v", outcome)
 	}
+	awaitLastUsedWrites()
 	after := listKeys(t, handler)
 	if len(after) != 1 || after[0].LastUsedAt == nil {
 		t.Fatalf("after use = %#v", after)

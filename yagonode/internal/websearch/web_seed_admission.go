@@ -120,7 +120,7 @@ func (a *webSeedAdmission) execute(work webSeedWork) {
 	work.run(ctx)
 }
 
-func (s *FallbackSearcher) seedWebResults(ctx context.Context, results []Result) {
+func (s *FallbackSearcher) seedWebResults(ctx context.Context, results []Result, accepted int) {
 	urls := resultURLs(results, s.seeder)
 	// Every step below this point was silent. A seeder that admitted no URL, a
 	// live toggle that refused, and a provider that returned nothing all left
@@ -129,7 +129,9 @@ func (s *FallbackSearcher) seedWebResults(ctx context.Context, results []Result)
 	// operator which of the three was happening. The counts are derived from
 	// the rows and their URLs, never from the query.
 	slog.InfoContext(ctx, msgWebSeedConsidered,
+		slog.String("engine", results[0].Engine),
 		slog.Int("results", len(results)),
+		slog.Int("accepted", accepted),
 		slog.Int("admitted", len(urls)),
 		tracectx.ServerSpanAttribute(ctx))
 	rejected := 0

@@ -1023,7 +1023,7 @@ func TestAssembleNodeReturnsPeerNewsError(t *testing.T) {
 func TestAssembleNodeReturnsTransferTallyError(t *testing.T) {
 	sentinel := errors.New("tally failed")
 	restoreAssemblySeams(t)
-	openRuntimeTransferTally = func(*vault.Vault) (*transfertally.Tally, error) {
+	openRuntimeTransferTally = func(context.Context, *vault.Vault) (*transfertally.Tally, error) {
 		return nil, sentinel
 	}
 	_, err := assembleNode(

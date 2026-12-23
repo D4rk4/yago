@@ -28,7 +28,7 @@ func openTestTransferTally(t *testing.T) *transfertally.Tally {
 	if err != nil {
 		t.Fatalf("memvault.Open: %v", err)
 	}
-	tally, err := transfertally.Open(v)
+	tally, err := transfertally.Open(t.Context(), v)
 	if err != nil {
 		t.Fatalf("transfertally.Open: %v", err)
 	}

@@ -112,7 +112,7 @@ func openPeerStores(
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("open peer news: %w", err)
 	}
-	tally, err := openRuntimeTransferTally(vault)
+	tally, err := openRuntimeTransferTally(ctx, vault)
 	if err != nil {
 		return nil, nil, nil, nil, fmt.Errorf("open transfer tally: %w", err)
 	}

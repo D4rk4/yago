@@ -100,6 +100,7 @@ func searchEvidenceResults(
 	if processed == len(results) && req.IncludePositions {
 		rescoreStoredProximity(enriched, req)
 	}
+	logSearchEvidenceCoverage(ctx, len(results), processed, len(enriched))
 
 	return enriched, nil
 }

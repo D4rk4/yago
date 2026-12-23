@@ -287,7 +287,7 @@ func TestQueuedWebSeedWorkReceivesItsFullExecutionBudget(t *testing.T) {
 		seeder:        deadlineWebSeeder{remaining: remaining},
 		spawnSeedWork: admission.try,
 	}
-	searcher.seedWebResults(t.Context(), []Result{{URL: "https://web.example/fresh"}})
+	searcher.seedWebResults(t.Context(), []Result{{URL: "https://web.example/fresh"}}, 1)
 	time.Sleep(100 * time.Millisecond)
 	close(release)
 	select {

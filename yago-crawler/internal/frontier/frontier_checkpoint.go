@@ -2,6 +2,7 @@ package frontier
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/D4rk4/yago/yago-crawler/internal/frontiercheckpoint"
@@ -82,6 +83,7 @@ type RunRecovery struct {
 	Failed       bool
 	Cancelled    bool
 	SeedManifest bool
+	Deleting     bool
 	Tally        yagocrawlcontract.CrawlRunTally
 }
 
@@ -106,6 +108,9 @@ func (f *Frontier) Recovery(
 		return RunRecovery{}, nil
 	}
 	state, err := f.checkpoint.Inspect(ctx, provenance, orderIdentity)
+	if errors.Is(err, frontiercheckpoint.ErrRunDeleting) {
+		return RunRecovery{Deleting: true}, nil
+	}
 	if err != nil {
 		f.RecordCheckpointFailure(err)
 

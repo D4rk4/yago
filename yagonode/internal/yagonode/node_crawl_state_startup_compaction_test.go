@@ -195,7 +195,8 @@ func crawlStateSerializationFilesystem(
 	inspections := 0
 
 	return crawlStateCompactionFilesystem{
-		remove: func(string) error { return os.ErrNotExist },
+		remove:               func(string) error { return os.ErrNotExist },
+		measureFreePageBytes: noCrawlStateFreePages,
 		inspect: func(string) (os.FileInfo, error) {
 			inspections++
 			if inspections == 2 && innerMeasurement != nil {
@@ -282,11 +283,12 @@ func crawlStateCompactionFilesystemCases(
 	failure error,
 ) []crawlStateCompactionFilesystemTest {
 	base := crawlStateCompactionFilesystem{
-		remove:        func(string) error { return os.ErrNotExist },
-		inspect:       func(string) (os.FileInfo, error) { return info, nil },
-		copy:          func(string, string) error { return nil },
-		replace:       func(string, string) error { return nil },
-		syncDirectory: func(string) error { return nil },
+		measureFreePageBytes: noCrawlStateFreePages,
+		remove:               func(string) error { return os.ErrNotExist },
+		inspect:              func(string) (os.FileInfo, error) { return info, nil },
+		copy:                 func(string, string) error { return nil },
+		replace:              func(string, string) error { return nil },
+		syncDirectory:        func(string) error { return nil },
 	}
 	cases := crawlStateCompactionPreInstallCases(base, failure, info.Size())
 
@@ -342,7 +344,8 @@ func crawlStateCompactionAdmittedCases(
 		{
 			name: "source measurement", maximum: 1,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove,
 				inspect: func() func(string) (os.FileInfo, error) {
 					calls := 0
 					return func(string) (os.FileInfo, error) {
@@ -361,7 +364,8 @@ func crawlStateCompactionAdmittedCases(
 		{
 			name: "source shrank before admitted copy", maximum: fileSize,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove,
 				inspect: func() func(string) (os.FileInfo, error) {
 					calls := 0
 					return func(string) (os.FileInfo, error) {
@@ -382,7 +386,8 @@ func crawlStateCompactionAdmittedCases(
 		{
 			name: "copy", maximum: 1,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove, inspect: base.inspect,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove, inspect: base.inspect,
 				copy: func(string, string) error { return failure },
 			},
 			wantError: true,
@@ -390,12 +395,17 @@ func crawlStateCompactionAdmittedCases(
 		{
 			name: "replace", maximum: 1,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove, inspect: base.inspect, copy: base.copy,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove, inspect: base.inspect, copy: base.copy,
 				replace: func(string, string) error { return failure },
 			},
 			wantError: true,
 		},
 	}
+}
+
+func noCrawlStateFreePages(string) (int64, error) {
+	return 0, nil
 }
 
 type crawlStateSizedFileInfo struct {
@@ -416,7 +426,8 @@ func crawlStateCompactionPostInstallCases(
 		{
 			name: "directory sync", maximum: 1,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove, inspect: base.inspect, copy: base.copy,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove, inspect: base.inspect, copy: base.copy,
 				replace:       base.replace,
 				syncDirectory: func(string) error { return failure },
 			},
@@ -425,7 +436,8 @@ func crawlStateCompactionPostInstallCases(
 		{
 			name: "installed inspection", maximum: 1,
 			filesystem: crawlStateCompactionFilesystem{
-				remove: base.remove,
+				measureFreePageBytes: noCrawlStateFreePages,
+				remove:               base.remove,
 				inspect: func() func(string) (os.FileInfo, error) {
 					calls := 0
 					return func(string) (os.FileInfo, error) {
@@ -527,6 +539,11 @@ func TestCrawlRuntimeStateDirectorySyncReportsFailures(t *testing.T) {
 
 func bloatCrawlRuntimeState(t *testing.T, path string) {
 	t.Helper()
+	writeCrawlRuntimeStateRows(t, path, 256, 256)
+}
+
+func writeCrawlRuntimeStateRows(t *testing.T, path string, rows, deletedRows int) {
+	t.Helper()
 	storage, err := boltvault.Open(path, 0)
 	if err != nil {
 		t.Fatalf("open crawl state: %v", err)
@@ -541,10 +558,10 @@ func bloatCrawlRuntimeState(t *testing.T, path string) {
 		if err := records.Put(transaction, vault.Key("retained"), []byte("live")); err != nil {
 			return fmt.Errorf("write retained crawl state: %w", err)
 		}
-		for index := range 256 {
+		for index := range rows {
 			if err := records.Put(
 				transaction,
-				vault.Key(fmt.Sprintf("temporary-%03d", index)),
+				vault.Key(fmt.Sprintf("temporary-%04d", index)),
 				value,
 			); err != nil {
 				return fmt.Errorf("write temporary crawl state: %w", err)
@@ -557,10 +574,10 @@ func bloatCrawlRuntimeState(t *testing.T, path string) {
 		t.Fatalf("grow crawl state: %v", err)
 	}
 	if err := storage.Update(t.Context(), func(transaction *vault.Txn) error {
-		for index := range 256 {
+		for index := range deletedRows {
 			if _, err := records.Delete(
 				transaction,
-				vault.Key(fmt.Sprintf("temporary-%03d", index)),
+				vault.Key(fmt.Sprintf("temporary-%04d", index)),
 			); err != nil {
 				return fmt.Errorf("delete temporary crawl state: %w", err)
 			}

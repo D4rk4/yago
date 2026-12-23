@@ -132,6 +132,7 @@ func TestAPIKeyAuthorizerTouchesOnlyAfterRateLimitAdmission(t *testing.T) {
 	); outcome != APIKeyAuthorized {
 		t.Fatalf("first outcome = %v, want authorized", outcome)
 	}
+	awaitLastUsedWrites()
 	infosPage, err := service.apiKeys.page(context.Background(), "", maximumAPIKeys)
 	infos := infosPage.infos
 	if err != nil || len(infos) != 1 || !infos[0].LastUsedAt.Equal(clock.now) {

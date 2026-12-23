@@ -63,9 +63,10 @@ func (e helloEndpoint) Serve(
 		return resp, nil
 	}
 
+	self := e.status.SelfSeed(ctx)
 	caller, observable := observableHelloCaller(ctx, req.Seed)
 	var answered yagomodel.Optional[peerwire.Endpoint]
-	caller, resp.YourType, answered = e.classifyCaller(ctx, caller, observable)
+	caller, resp.YourType, answered = e.classifyCaller(ctx, self, caller, observable)
 	if resp.YourType == yagomodel.PeerVirgin {
 		return resp, nil
 	}
@@ -79,7 +80,7 @@ func (e helloEndpoint) Serve(
 		e.acceptCallerNews(ctx, caller, resp.YourType)
 	}
 	resp.Seeds = append(
-		[]yagomodel.Seed{e.status.SelfSeed(ctx)},
+		[]yagomodel.Seed{self},
 		e.knownPeers(ctx, req.Count)...,
 	)
 
@@ -101,11 +102,12 @@ func (e helloEndpoint) acceptCallerNews(
 
 func (e helloEndpoint) classifyCaller(
 	ctx context.Context,
+	self yagomodel.Seed,
 	caller yagomodel.Seed,
 	observable bool,
 ) (yagomodel.Seed, yagomodel.PeerType, yagomodel.Optional[peerwire.Endpoint]) {
 	unanswered := yagomodel.None[peerwire.Endpoint]()
-	if samePeerIdentity(caller, e.status.SelfSeed(ctx)) {
+	if samePeerIdentity(caller, self) {
 		return caller, yagomodel.PeerVirgin, unanswered
 	}
 
@@ -116,7 +118,7 @@ func (e helloEndpoint) classifyCaller(
 	verifiedCaller, answered := e.probe.ReachableCaller(
 		ctx,
 		caller,
-		e.status.SelfSeed(ctx).Hash,
+		self.Hash,
 		e.status.NetworkName(ctx),
 		e.answeredCallerEndpoint(ctx, caller.Hash),
 	)

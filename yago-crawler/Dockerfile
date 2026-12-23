@@ -44,6 +44,7 @@ RUN apk add --no-cache \
     ca-certificates=20261020-r0 \
     cups-libs=2.4.21-r0 \
     dbus-libs=1.16.6-r0 \
+    glib=2.88.4-r1 \
     firefox-esr=153.9.0-r0 \
     font-liberation=2.1.5-r2 \
     libblkid=2.42.3-r1 \

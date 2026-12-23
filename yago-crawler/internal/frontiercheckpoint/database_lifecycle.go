@@ -63,19 +63,10 @@ func OpenWithStateMaximum(
 		),
 	}
 	if err := checkpoint.initialize(path); err != nil {
-		return nil, errors.Join(err, database.Close())
+		return nil, errors.Join(err, closeFrontierStateDatabase(database))
 	}
-	if err := checkpoint.resumeDeletions(context.Background()); err != nil {
-		return nil, errors.Join(err, database.Close())
-	}
-	if err := checkpoint.resumeSeedManifestTransitions(context.Background()); err != nil {
-		return nil, errors.Join(err, database.Close())
-	}
-	if err := checkpoint.resumeCancelledRuns(context.Background()); err != nil {
-		return nil, errors.Join(err, database.Close())
-	}
-	if err := checkpoint.resumeRetiredHostTransitions(context.Background()); err != nil {
-		return nil, errors.Join(err, database.Close())
+	if err := checkpoint.resumeInterruptedTransitions(context.Background()); err != nil {
+		return nil, errors.Join(err, closeFrontierStateDatabase(database))
 	}
 	return checkpoint, nil
 }
@@ -137,7 +128,7 @@ func (checkpoint *FrontierCheckpoint) Close() error {
 	}
 	database := checkpoint.database
 	checkpoint.database = nil
-	return wrapDatabaseError("close frontier checkpoint", database.Close())
+	return wrapDatabaseError("close frontier checkpoint", closeFrontierStateDatabase(database))
 }
 
 func (checkpoint *FrontierCheckpoint) WorkerID(prefix string) (string, error) {

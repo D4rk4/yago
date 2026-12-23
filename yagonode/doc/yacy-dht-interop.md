@@ -54,11 +54,18 @@ the known senior-peer roster, including peers that have not completed an inbound
 callback. This matches YaCy remote search and lets a node behind NAT search the
 swarm; an unreachable candidate becomes a partial failure. Outbound index
 distribution remains stricter and uses confirmed reachability. Search targets
-must pass the age and advertised RWI-inventory gates, and redundant candidates
-are sampled randomly within each vertical partition instead of broad-fanning to
-the roster. Partition coverage is retained before redundant candidates: with the
+must pass the age and advertised RWI-inventory gates, and the search candidate
+window is the larger of 5 and the redundancy. The `redundancy` picks come from
+that window in uniformly random order instead of broad-fanning to the roster.
+Partition coverage is retained before redundant candidates: with the
 freeworld exponent `4`, one eligible peer for each of the 16 vertical partitions
 is kept inside the default 16-primary-call and 32-total-call limits.
+
+Every outbound search request carries `time` equal to the per-peer timeout minus
+a fixed 200 ms network margin. With the default 1200 ms per-peer timeout the
+node sends `time=1000`. When the timeout is not larger than the margin the node
+sends the timeout itself. This leaves room for connect, transfer, and parse so
+a peer answer is not discarded after it arrives.
 
 The same query starts at most 32 physical HTTP attempts even when one peer
 advertises several addresses. Each remaining address receives a share of the

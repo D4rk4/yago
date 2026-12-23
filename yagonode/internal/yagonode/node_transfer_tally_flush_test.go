@@ -94,7 +94,7 @@ func TestTransferTallyDrainWaitsForLateProducer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open tally storage: %v", err)
 	}
-	tally, err := transfertally.Open(storage)
+	tally, err := transfertally.Open(ctx, storage)
 	if err != nil {
 		t.Fatalf("open tally: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestTransferTallyDrainWaitsForLateProducer(t *testing.T) {
 		t.Fatalf("reopen tally storage: %v", err)
 	}
 	t.Cleanup(func() { _ = reopenedStorage.Close() })
-	reopened, err := transfertally.Open(reopenedStorage)
+	reopened, err := transfertally.Open(ctx, reopenedStorage)
 	if err != nil {
 		t.Fatalf("reopen tally: %v", err)
 	}

@@ -178,7 +178,10 @@ func (p *DDGSProvider) fetch(
 		attempt.err = errWebSearchEnginesUnavailable
 	default:
 		attempt.outcome = "answered"
-		attempt.results = markAdultContentFiltered(results, backend, query.safeSearch)
+		attempt.results = attributedToEngine(
+			markAdultContentFiltered(results, backend, query.safeSearch),
+			backend,
+		)
 	}
 
 	return attempt

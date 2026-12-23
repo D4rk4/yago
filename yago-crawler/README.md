@@ -133,7 +133,11 @@ records the terminal snapshot idempotently and returns a confirmation token befo
 the crawler deletes either the outbox row or frontier checkpoint. When the node
 answers that it no longer holds that exact settlement, the crawler logs one
 warning and drops the outbox row instead of retrying it forever; lease loss and
-transient failures keep the row for retry. A replacement
+transient failures keep the row for retry. A delivery that finds the checkpoint
+of its run still being deleted returns the order to the node with one warning and
+keeps running; the node delays a returned order briefly and delivers it again
+after the deletion ends. Other checkpoint read errors still stop the crawler.
+A replacement
 lease arriving after an in-memory drain recovers that rich settlement instead of
 acknowledging without its final tally.
 Each snapshot includes the run's effective pages-per-minute limit: its explicit
@@ -484,6 +488,12 @@ set without granting delivery credit; an explicit targeted heartbeat confirms
 only the current batch. The crawler rejects an incomplete manifest, an unknown
 or repeated lease, recovery after ordinary streaming begins, or ordinary work
 before the declared recovery prefix is complete.
+
+A clean stop saves the list of free pages in `frontier-v1.db`. After an unclean
+stop, such as a kill, a crash, or a power loss, the next start reads the complete
+frontier database one time. This start can take minutes. To prevent this delay,
+stop the crawler with `SIGINT` or `SIGTERM`. Do not kill the crawler while it
+stops.
 
 Deleting frontier rows may leave reusable pages inside `frontier-v1.db` without
 increasing operating-system free space. If pressure persists, free space on the

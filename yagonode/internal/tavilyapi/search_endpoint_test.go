@@ -212,7 +212,11 @@ func richSearchEndpoint() (searchEndpoint, *fakeSearcher, *fakeDocuments) {
 		access:    SearchAccessPolicy{BearerToken: searchTestKey},
 		search:    search,
 		documents: documents,
-		now:       fixedClock(time.Unix(100, 0), time.Unix(100, int64(250*time.Millisecond))),
+		now: fixedClock(
+			time.Unix(100, 0),
+			time.Unix(100, 0),
+			time.Unix(100, int64(250*time.Millisecond)),
+		),
 	}, search, documents
 }
 
@@ -402,7 +406,7 @@ func TestSearchEndpointHandlesEmptyResultLimit(t *testing.T) {
 	endpoint := searchEndpoint{
 		access: SearchAccessPolicy{BearerToken: searchTestKey},
 		search: search,
-		now:    fixedClock(time.Unix(0, 0), time.Unix(1, 0)),
+		now:    fixedClock(time.Unix(0, 0), time.Unix(0, 0), time.Unix(1, 0)),
 	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(

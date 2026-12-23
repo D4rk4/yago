@@ -68,6 +68,9 @@ func dhtSearchTargetsAtPosition(
 	for position, target := range targets {
 		selected[position] = target.Peer
 	}
+	if err := orderDHTSearchTargets(selected, config.randomTargetIndex); err != nil {
+		return nil, err
+	}
 
 	return selected, nil
 }
@@ -98,11 +101,7 @@ func partitionHasSelectedPeer(
 }
 
 func candidateRedundancy(config dhtSearchPeerConfig) int {
-	if config.maxPeers > config.redundancy {
-		return config.maxPeers
-	}
-
-	return config.redundancy
+	return max(dhtSearchCandidateWindow, config.redundancy)
 }
 
 func randomTargetIndexOrDefault(

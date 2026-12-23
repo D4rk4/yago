@@ -92,13 +92,23 @@ func TestRemoteSearchRequiresLiveOverallStageForAnsweredPeerTimeout(t *testing.T
 		perPeerTimeout time.Duration
 		overallTimeout time.Duration
 		answered       int
+		observed       int
 	}{
-		{name: "overall deadline", perPeerTimeout: 2 * time.Second, overallTimeout: time.Second},
-		{name: "peer deadline", perPeerTimeout: time.Second, overallTimeout: 2 * time.Second, answered: 1},
+		{name: "overall deadline", perPeerTimeout: 2 * time.Second, overallTimeout: time.Second, observed: 1},
+		{
+			name: "peer deadline", perPeerTimeout: time.Second, overallTimeout: 2 * time.Second,
+			answered: 1, observed: 2,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				assertPeerAnswerDeadline(t, test.perPeerTimeout, test.overallTimeout, test.answered)
+				assertPeerAnswerDeadline(
+					t,
+					test.perPeerTimeout,
+					test.overallTimeout,
+					test.answered,
+					test.observed,
+				)
 			})
 		})
 	}
@@ -107,7 +117,7 @@ func TestRemoteSearchRequiresLiveOverallStageForAnsweredPeerTimeout(t *testing.T
 func assertPeerAnswerDeadline(
 	t *testing.T,
 	perPeerTimeout, overallTimeout time.Duration,
-	answered int,
+	answered, observed int,
 ) {
 	t.Helper()
 	answering := serverSeed(t, "http://192.0.2.1:8101")
@@ -143,7 +153,7 @@ func assertPeerAnswerDeadline(
 		failure.Diagnostic.Cause != searchcore.FailureCauseDeadline {
 		t.Fatalf("legacy diagnostic changed: %#v", failure)
 	}
-	assertPeerDeadlineReputation(t, observations, answering, pending)
+	assertPeerDeadlineReputation(t, observations, answering, pending, observed)
 	if answeredPeerFailures(response.PartialFailures) != answered {
 		t.Errorf("answered failures = %#v, want %d", response.PartialFailures, answered)
 	}
@@ -175,9 +185,10 @@ func assertPeerDeadlineReputation(
 	observations *capturedReputationObservations,
 	answering yagomodel.Seed,
 	pending yagomodel.Seed,
+	observed int,
 ) {
 	t.Helper()
-	if len(observations.batches) != 1 || len(observations.batches[0]) != 2 {
+	if len(observations.batches) != 1 || len(observations.batches[0]) != observed {
 		t.Fatalf("observations = %#v", observations.batches)
 	}
 	for _, observation := range observations.batches[0] {

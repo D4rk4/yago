@@ -13,6 +13,7 @@ type Result struct {
 	URL                  string
 	Snippet              string
 	AdultContentFiltered bool
+	Engine               string
 }
 
 // Provider searches an external web-search backend. Implementations report

@@ -8,8 +8,9 @@ func (s searcher) observeTermAbstractPeerLifecycle(outcomes []peerAbstractOutcom
 			responseErr = outcome.abstractErr
 		}
 		results[position] = peerSearchResult{
-			peer: outcome.peer,
-			err:  responseErr,
+			peer:      outcome.peer,
+			err:       responseErr,
+			cutByNode: outcome.cutByNode,
 		}
 	}
 	s.lifecycle.observe(results)

@@ -38,6 +38,7 @@ func TestAPIKeyAuthorizerCoalescesLastUsedWrites(t *testing.T) {
 	); outcome != APIKeyAuthorized {
 		t.Fatalf("first outcome = %v", outcome)
 	}
+	awaitLastUsedWrites()
 	firstUse := apiKeyLastUsedAt(t, service.apiKeys)
 	clock.now = clock.now.Add(apiKeyLastUsedRefreshInterval - time.Second)
 	if outcome := authorizer.Authorize(
@@ -45,6 +46,7 @@ func TestAPIKeyAuthorizerCoalescesLastUsedWrites(t *testing.T) {
 	); outcome != APIKeyAuthorized {
 		t.Fatalf("coalesced outcome = %v", outcome)
 	}
+	awaitLastUsedWrites()
 	if got := apiKeyLastUsedAt(t, service.apiKeys); !got.Equal(firstUse) {
 		t.Fatalf("coalesced last use = %v, want %v", got, firstUse)
 	}
@@ -54,6 +56,7 @@ func TestAPIKeyAuthorizerCoalescesLastUsedWrites(t *testing.T) {
 	); outcome != APIKeyAuthorized {
 		t.Fatalf("refresh outcome = %v", outcome)
 	}
+	awaitLastUsedWrites()
 	if got := apiKeyLastUsedAt(t, service.apiKeys); !got.Equal(clock.now) {
 		t.Fatalf("refreshed last use = %v, want %v", got, clock.now)
 	}
@@ -77,6 +80,7 @@ func TestAPIKeyAuthorizerTreatsLastUsedFailureAsBestEffort(t *testing.T) {
 		); outcome != APIKeyAuthorized {
 			t.Fatalf("outcome = %v, want authorized", outcome)
 		}
+		awaitLastUsedWrites()
 	}
 	logs := output.String()
 	if strings.Count(logs, lastUsedUpdateFailedEvent) != 1 {
@@ -163,6 +167,7 @@ func TestConcurrentAPIKeyRevocationDoesNotRetainLastUsedAdmission(t *testing.T) 
 	if got := <-outcome; got != APIKeyAuthorized {
 		t.Fatalf("authorization outcome = %v, want authorized", got)
 	}
+	awaitLastUsedWrites()
 	service.apiKeys.lastUsedRecorder.mu.Lock()
 	retained := len(service.apiKeys.lastUsedRecorder.nextAttempt)
 	service.apiKeys.lastUsedRecorder.mu.Unlock()
@@ -201,19 +206,13 @@ func TestLegacyAPIKeysBeyondRecorderCapacityRemainAuthorized(t *testing.T) {
 	}
 	authorizer := service.APIKeyAuthorizer()
 	for index := 0; index < maximumAPIKeys; index++ {
-		if outcome := authorizer.Authorize(
-			ctx,
-			presented[index],
-			ScopeSearchRead,
-		); outcome != APIKeyAuthorized {
+		if outcome := authorizeAndAwaitLastUsedWrite(authorizer, presented[index]); outcome !=
+			APIKeyAuthorized {
 			t.Fatalf("legacy key %d outcome = %v", index, outcome)
 		}
 	}
-	if outcome := authorizer.Authorize(
-		ctx,
-		presented[maximumAPIKeys],
-		ScopeSearchRead,
-	); outcome != APIKeyAuthorized {
+	if outcome := authorizeAndAwaitLastUsedWrite(authorizer, presented[maximumAPIKeys]); outcome !=
+		APIKeyAuthorized {
 		t.Fatalf("over-cap legacy key outcome = %v", outcome)
 	}
 	service.apiKeys.lastUsedRecorder.mu.Lock()
@@ -231,11 +230,8 @@ func TestLegacyAPIKeysBeyondRecorderCapacityRemainAuthorized(t *testing.T) {
 		t.Fatalf("over-cap LastUsedAt = %v, want zero", lastUsed)
 	}
 	clock.now = clock.now.Add(apiKeyLastUsedRefreshInterval)
-	if outcome := authorizer.Authorize(
-		ctx,
-		presented[0],
-		ScopeSearchRead,
-	); outcome != APIKeyAuthorized {
+	if outcome := authorizeAndAwaitLastUsedWrite(authorizer, presented[0]); outcome !=
+		APIKeyAuthorized {
 		t.Fatalf("tracked legacy key refresh outcome = %v", outcome)
 	}
 	if lastUsed := storedAPIKeyLastUsed(
@@ -251,6 +247,13 @@ func TestLegacyAPIKeysBeyondRecorderCapacityRemainAuthorized(t *testing.T) {
 	if tracked != maximumAPIKeys {
 		t.Fatalf("last-used admissions after refresh = %d", tracked)
 	}
+}
+
+func authorizeAndAwaitLastUsedWrite(authorizer *APIKeyAuthorizer, key string) APIKeyOutcome {
+	outcome := authorizer.Authorize(context.Background(), key, ScopeSearchRead)
+	awaitLastUsedWrites()
+
+	return outcome
 }
 
 func deterministicLegacyAPIKey(index int) (string, string) {

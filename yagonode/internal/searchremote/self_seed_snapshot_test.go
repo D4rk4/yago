@@ -14,61 +14,6 @@ import (
 	"github.com/D4rk4/yago/yagoproto"
 )
 
-func TestSelfSeedSnapshotResolvesOnceAcrossPeerWorkers(t *testing.T) {
-	want := yagomodel.Seed{Name: yagomodel.Some("snapshot")}
-	var calls atomic.Int32
-	search := searcher{selfSeed: func(context.Context) yagomodel.Seed {
-		calls.Add(1)
-
-		return want
-	}}.withSelfSeedSnapshot(t.Context())
-
-	const workers = 32
-	results := make(chan yagomodel.Seed, workers)
-	var group sync.WaitGroup
-	for range workers {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			results <- search.selfSeed(t.Context())
-		}()
-	}
-	group.Wait()
-	close(results)
-	for result := range results {
-		if name, ok := result.Name.Get(); !ok || name != "snapshot" {
-			t.Fatalf("seed = %#v", result)
-		}
-	}
-	if calls.Load() != 1 {
-		t.Fatalf("self seed calls = %d", calls.Load())
-	}
-}
-
-func TestSelfSeedSnapshotKeepsAbsentResolver(t *testing.T) {
-	if searcher := (searcher{}).withSelfSeedSnapshot(t.Context()); searcher.selfSeed != nil {
-		t.Fatal("nil self seed resolver changed")
-	}
-}
-
-func TestSelfSeedSnapshotUsesTopLevelContext(t *testing.T) {
-	want := yagomodel.Seed{Name: yagomodel.Some("snapshot")}
-	search := searcher{selfSeed: func(ctx context.Context) yagomodel.Seed {
-		if ctx.Err() != nil {
-			return yagomodel.Seed{}
-		}
-
-		return want
-	}}.withSelfSeedSnapshot(t.Context())
-	canceled, cancel := context.WithCancel(t.Context())
-	cancel()
-	got := search.selfSeed(canceled)
-	name, ok := got.Name.Get()
-	if !ok || name != "snapshot" {
-		t.Fatalf("seed = %#v, want %#v", got, want)
-	}
-}
-
 func TestRemoteSearchReusesSelfSeedAcrossPeersAndMorphologyPasses(t *testing.T) {
 	var formsMu sync.Mutex
 	forms := make([]string, 0, 4)

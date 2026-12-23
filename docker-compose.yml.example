@@ -155,6 +155,7 @@ services:
         VERSION: ${VERSION:-}
     image: yago-crawler:latest
     restart: unless-stopped
+    stop_grace_period: 15m
     depends_on:
       - yago-node
     environment:

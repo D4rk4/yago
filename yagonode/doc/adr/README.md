@@ -112,3 +112,8 @@ version from `PATH`.
 | [0091](0091-allow-interactive-search-3-6-seconds.md) | Allow interactive search 3.6 seconds | Accepted |
 | [0092](0092-reject-a-durable-rwi-staging-log.md) | Reject a durable RWI staging log | Accepted |
 | [0093](0093-persist-rwi-shard-filters-across-clean-restarts.md) | Persist RWI shard filters across clean restarts | Accepted |
+| [0094](0094-read-the-dht-candidate-window-in-random-order.md) | Read the DHT candidate window in random order | Accepted |
+| [0095](0095-save-the-frontier-free-page-list-only-at-close.md) | Save the frontier free-page list only at close | Accepted |
+| [0096](0096-startup-compaction-for-mostly-free-crawl-state.md) | Startup compaction for a mostly free crawl state | Accepted |
+| [0097](0097-alternate-vault-write-admission-between-writer-classes.md) | Alternate vault write admission between writer classes | Accepted |
+| [0098](0098-send-each-peer-a-time-below-the-local-timeout.md) | Send each peer a time below the local timeout | Accepted |

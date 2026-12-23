@@ -162,7 +162,9 @@ func newSearchEndpoint(
 	}
 }
 
-func (e searchEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (e searchEndpoint) ServeHTTP(responseWriter http.ResponseWriter, r *http.Request) {
+	w := timeSearchResponse(responseWriter, e.now)
+	defer w.logFailedSearch(r.Context())
 	id := requestID(r)
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
@@ -188,7 +190,7 @@ func (e searchEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req SearchRequest
-	decodeErr := decodeJSONRequest(w, r, &req)
+	decodeErr := decodeJSONRequest(responseWriter, r, &req)
 	releaseIntake()
 	if decodeErr != nil {
 		if isJSONRequestTooLarge(decodeErr) {
@@ -216,7 +218,7 @@ func (e searchEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer releaseWork()
 
-	start := e.now()
+	start := w.startPipeline()
 	resp, err := e.searchResponseForCaller(
 		r.Context(),
 		callerContext,
@@ -224,6 +226,7 @@ func (e searchEndpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		start,
 		id,
 	)
+	w.finishPipeline()
 	writeSearchEndpointResponse(w, resp, err)
 }
 

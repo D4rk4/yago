@@ -31,7 +31,10 @@ func testVault(t *testing.T) *vault.Vault {
 	if err != nil {
 		t.Fatalf("memvault.Open: %v", err)
 	}
-	t.Cleanup(func() { _ = storage.Close() })
+	t.Cleanup(func() {
+		awaitLastUsedWrites()
+		_ = storage.Close()
+	})
 
 	return storage
 }

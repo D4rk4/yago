@@ -34,6 +34,11 @@ func (c *CrawlOrderConsumer) checkpointRecovery(
 		var recovery frontier.RunRecovery
 		recovery, err = c.frontier.Recovery(inspectionCtx, order.Provenance, identity)
 		cancelInspection()
+		if recovery.Deleting {
+			c.returnOrderDuringCheckpointDeletion(ctx, order, delivery)
+
+			return nil, frontier.RunRecovery{}, false
+		}
 		if err == nil {
 			return identity, recovery, true
 		}

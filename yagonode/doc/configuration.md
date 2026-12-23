@@ -146,7 +146,10 @@ terminal settlement also continue. Raising or disabling the crawler boundary
 wakes waiting orders.
 
 On startup, either state file is compacted when its physical size is equal to or
-greater than its enabled boundary. Each process holds a persistent path-stable
+greater than its enabled boundary. The node also compacts a smaller
+`crawlbroker.db` when the file is at least 64 MiB and at least half of its pages
+are free. A node boundary of `0` disables the two conditions for
+`crawlbroker.db`. Each process holds a persistent path-stable
 sidecar lease through stale-copy cleanup, compaction, atomic replacement,
 directory sync, inspection, and authoritative database open. Inside the shared
 serialized storage-maintenance gate, it remeasures the actual source size,
@@ -217,7 +220,7 @@ The dial budget therefore runs independently of the HTTP request deadline.
 | `YAGO_DHT_ALLOW_WHILE_CRAWLING` | `false` | Allows outbound DHT distribution while local crawling is active. Admin key: `dht.allow_while_crawling` in Configuration → Swarm; takes effect after restart. Automatic-discovery and swarm-seed profiles count as active crawls until their pending and leased queue work is empty. |
 | `YAGO_DHT_ALLOW_WHILE_INDEXING` | `true` | Allows outbound DHT distribution while local indexing is active. |
 | `YAGO_DHT_DISTRIBUTION_INTERVAL` | `10s` | How often the outbound DHT scheduler runs a distribution cycle. |
-| `YAGO_DHT_REDUNDANCY` | `3` | Number of DHT target peers per vertical partition for outbound transfer and global remote search. Accepted values are `1` through `16`; the default matches YaCy freeworld senior peers. |
+| `YAGO_DHT_REDUNDANCY` | `3` | Number of DHT target peers per vertical partition for outbound transfer and global remote search. For remote search, candidates are drawn from the larger of 5 and this value in uniformly random order. Accepted values are `1` through `16`; the default matches YaCy freeworld senior peers. |
 | `YAGO_DHT_PARTITION_EXPONENT` | `4` | YaCy vertical DHT partition exponent. Admin key: `dht.partition_exponent`; accepted values are `0` through `8` and take effect after restart. Keep 4 for YaCy freeworld: peers using different geometry route incompatible vertical partitions. |
 | `YAGO_DHT_MINIMUM_PEER_AGE_DAYS` | `3` | Minimum peer age for DHT target eligibility. Set `-1` only for controlled tests or private networks that intentionally disable the age gate. |
 | `YAGO_DHT_MINIMUM_CONNECTED_PEERS` | `33` | Sender-side DHT gate: minimum connected peers before outbound distribution starts. Lower it only for private networks or controlled tests. |
@@ -299,13 +302,29 @@ complete searches and query-shape-only notes do not emit this event. The respons
 status and body are unchanged.
 
 The event contains `retrievedRows`, `totalResults`, bounded `failureCounts`
-with stage, cause and count, and an `errorCategory` when execution returned an
-error. Unknown categories are reported as `other`. The `serverSpanId` joins
+with stage, cause, count, and `sourceAnswered` per entry, and an `errorCategory`
+when execution returned an error. `sourceAnswered` is true when the lost source
+gave an answer. Unknown categories are reported as `other`. The `serverSpanId` joins
 search diagnostics, web-engine attempts and HTTP request records. It is generated
 by the server and does not reuse a client request ID or incoming span ID. These
 records never include query text, submitted URLs, request bodies, credentials,
 peer identifiers or raw error messages. The ordinary `LOG_LEVEL` threshold
 applies; no query-logging setting needs to be enabled.
+
+Three further operational diagnostics share the same privacy rules. The local
+evidence check emits `search evidence candidate counts` with `candidates`,
+`inspected`, `admitted`, and `uninspected`; it is a warning when no row passed
+and the check did not inspect all candidates. Each remote search emits one
+`remote search fan-out completed` line with `peersAsked`, `peersWithRows`,
+`peersEmpty`, `peersTimedOut`, `peersCut`, `peersFailed`,
+`slowestAnswerMilliseconds`, and `elapsedMilliseconds`; it is a warning when at
+least one peer was lost, and one DEBUG line `remote search peer outcome` per
+lost call joins it through `serverSpanId`. A search that fails with `409` or a
+server error emits `failed search timing` with `status`,
+`beforePipelineMilliseconds`, `pipelineMilliseconds`, and
+`durationMilliseconds`. The crawl-seeding line `web-search crawl seeding
+considered` names the web engine in `engine` and the accepted row count in
+`accepted`.
 
 The peer evidence check emits a separate `remote result rows discarded` event
 when it removes peer rows. The event contains `remoteRows`, `discardedRows`,
@@ -503,7 +522,9 @@ a recovery path when deletion leaves a cursor on an empty page. API-key lookup
 and last-used persistence share a 32-slot process-wide nonblocking gate.
 Saturation or authentication storage failure returns `503` with `Retry-After: 1`;
 per-key throttling returns `429` with the same header. Last-used time is written
-only after the request passes the per-key limiter. Prometheus
+only after the request passes the per-key limiter, and the write runs after
+authorization on a detached path with its own 30-second stop limit, so the
+request never waits for the write. Prometheus
 can scrape `/metrics` with an `admin:read` key or a logged-in session cookie;
 otherwise bind `YAGO_OPS_ADDR` to a trusted network. `GET
 /api/admin/v1/events` returns a bounded, in-memory log of recent structured

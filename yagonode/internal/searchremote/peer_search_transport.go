@@ -18,7 +18,7 @@ func baseRemoteSearchRequest(
 		NetworkName: networkName,
 		Exclude:     termHashes(req.ExcludedTerms),
 		Count:       req.Limit,
-		Time:        int(perPeerTimeout / time.Millisecond),
+		Time:        peerSearchTimeMilliseconds(perPeerTimeout),
 		ContentDom:  yagoproto.SearchContentDomain(req.ContentDomain),
 		Language:    req.Language,
 		Prefer:      req.PreferMaskFilter,

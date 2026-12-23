@@ -5,9 +5,9 @@ package transfertally
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"sync"
-	"sync/atomic"
 
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
@@ -38,7 +38,10 @@ func (totalCodec) Encode(value int64) ([]byte, error) {
 
 func (totalCodec) Decode(raw []byte) (int64, error) {
 	value, err := strconv.ParseInt(string(raw), 10, 64)
-	if err != nil || value < 0 {
+	if err != nil {
+		return 0, fmt.Errorf("%w: total %q", ErrBadTransferTally, raw)
+	}
+	if value < 0 {
 		return 0, fmt.Errorf("%w: total %q", ErrBadTransferTally, raw)
 	}
 
@@ -49,62 +52,49 @@ type Tally struct {
 	totals  *vault.Collection[int64]
 	vault   *vault.Vault
 	flush   sync.Mutex
-	pending pendingTotals
+	ledger  transferLedger
+	loadErr error
 }
 
-type pendingTotals struct {
-	sentWords     atomic.Int64
-	receivedWords atomic.Int64
-	sentURLs      atomic.Int64
-	receivedURLs  atomic.Int64
-}
-
-type transferDeltas struct {
-	sentWords     int64
-	receivedWords int64
-	sentURLs      int64
-	receivedURLs  int64
-}
-
-type pendingTransferDelta struct {
-	key     vault.Key
-	delta   int64
-	pending *atomic.Int64
-}
-
-func Open(v *vault.Vault) (*Tally, error) {
+func Open(ctx context.Context, v *vault.Vault) (*Tally, error) {
 	totals, err := vault.Register(v, tallyBucket, totalCodec{})
 	if err != nil {
 		return nil, fmt.Errorf("register transfer tally: %w", err)
 	}
 
-	return &Tally{totals: totals, vault: v}, nil
+	tally := &Tally{totals: totals, vault: v}
+	tally.loadErr = tally.loadPersisted(ctx)
+	if tally.loadErr != nil {
+		slog.WarnContext(ctx, "transfer tally load failed", slog.Any("error", tally.loadErr))
+	}
+
+	return tally, nil
 }
 
 func (t *Tally) AddSentWords(ctx context.Context, n int) error {
-	return t.add(ctx, &t.pending.sentWords, n)
+	return t.add(ctx, sentWords, n)
 }
 
 func (t *Tally) AddReceivedWords(ctx context.Context, n int) error {
-	return t.add(ctx, &t.pending.receivedWords, n)
+	return t.add(ctx, receivedWords, n)
 }
 
 func (t *Tally) AddSentURLs(ctx context.Context, n int) error {
-	return t.add(ctx, &t.pending.sentURLs, n)
+	return t.add(ctx, sentURLs, n)
 }
 
 func (t *Tally) AddReceivedURLs(ctx context.Context, n int) error {
-	return t.add(ctx, &t.pending.receivedURLs, n)
+	return t.add(ctx, receivedURLs, n)
 }
 
-func (t *Tally) add(ctx context.Context, pending *atomic.Int64, n int) error {
+func (t *Tally) add(ctx context.Context, counter transferCounter, n int) error {
 	if n <= 0 {
 		return nil
 	}
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("add transfer total: %w", err)
 	}
-	pending.Add(int64(n))
+	t.ledger.add(counter, int64(n))
 
 	return nil
 }
@@ -113,92 +103,47 @@ func (t *Tally) Flush(ctx context.Context) error {
 	t.flush.Lock()
 	defer t.flush.Unlock()
 
-	deltas := t.takePending()
-	if deltas == (transferDeltas{}) {
-		return nil
-	}
-	updates := []pendingTransferDelta{
-		{sentWordsKey, deltas.sentWords, &t.pending.sentWords},
-		{receivedWordsKey, deltas.receivedWords, &t.pending.receivedWords},
-		{sentURLsKey, deltas.sentURLs, &t.pending.sentURLs},
-		{receivedURLsKey, deltas.receivedURLs, &t.pending.receivedURLs},
-	}
-	for position, update := range updates {
-		if update.delta == 0 {
+	for counter, delta := range t.ledger.takePending() {
+		if delta == 0 {
 			continue
 		}
-		if err := t.flushDelta(ctx, update); err != nil {
-			restorePendingTransferDeltas(updates[position:])
+		if err := t.flushDelta(ctx, transferKeys[counter], delta); err != nil {
+			t.ledger.returnUnpersisted()
 
 			return fmt.Errorf("flush transfer totals: %w", err)
 		}
+		t.ledger.confirmPersisted(transferCounter(counter))
 	}
 
 	return nil
 }
 
-func (t *Tally) flushDelta(ctx context.Context, update pendingTransferDelta) error {
+func (t *Tally) flushDelta(ctx context.Context, key vault.Key, delta int64) error {
 	err := t.vault.Update(ctx, func(tx *vault.Txn) error {
-		current, _, err := t.totals.Get(tx, update.key)
+		current, _, err := t.totals.Get(tx, key)
 		if err != nil {
-			return fmt.Errorf("read transfer total %s: %w", update.key, err)
+			return fmt.Errorf("read transfer total %s: %w", key, err)
 		}
-		if err := t.totals.Put(tx, update.key, current+update.delta); err != nil {
-			return fmt.Errorf("store transfer total %s: %w", update.key, err)
+		if err := t.totals.Put(tx, key, current+delta); err != nil {
+			return fmt.Errorf("store transfer total %s: %w", key, err)
 		}
 
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("flush transfer total %s: %w", update.key, err)
+		return fmt.Errorf("flush transfer total %s: %w", key, err)
 	}
 
 	return nil
 }
 
 func (t *Tally) Totals(ctx context.Context) (Totals, error) {
-	t.flush.Lock()
-	defer t.flush.Unlock()
-
-	var totals Totals
-	err := t.vault.View(ctx, func(tx *vault.Txn) error {
-		for field, storageKey := range map[*int64]vault.Key{
-			&totals.SentWords:     sentWordsKey,
-			&totals.ReceivedWords: receivedWordsKey,
-			&totals.SentURLs:      sentURLsKey,
-			&totals.ReceivedURLs:  receivedURLsKey,
-		} {
-			value, _, err := t.totals.Get(tx, storageKey)
-			if err != nil {
-				return fmt.Errorf("read transfer total %s: %w", storageKey, err)
-			}
-			*field = value
-		}
-
-		return nil
-	})
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return Totals{}, fmt.Errorf("transfer totals: %w", err)
 	}
-	totals.SentWords += t.pending.sentWords.Load()
-	totals.ReceivedWords += t.pending.receivedWords.Load()
-	totals.SentURLs += t.pending.sentURLs.Load()
-	totals.ReceivedURLs += t.pending.receivedURLs.Load()
-
-	return totals, nil
-}
-
-func (t *Tally) takePending() transferDeltas {
-	return transferDeltas{
-		sentWords:     t.pending.sentWords.Swap(0),
-		receivedWords: t.pending.receivedWords.Swap(0),
-		sentURLs:      t.pending.sentURLs.Swap(0),
-		receivedURLs:  t.pending.receivedURLs.Swap(0),
+	if t.loadErr != nil {
+		return Totals{}, fmt.Errorf("transfer totals: %w", t.loadErr)
 	}
-}
 
-func restorePendingTransferDeltas(updates []pendingTransferDelta) {
-	for _, update := range updates {
-		update.pending.Add(update.delta)
-	}
+	return t.ledger.totals(), nil
 }

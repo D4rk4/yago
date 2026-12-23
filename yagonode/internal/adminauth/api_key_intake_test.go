@@ -181,6 +181,7 @@ func TestAPIKeyAuthorizerRejectsMalformedIdentifierBeforeLimiter(t *testing.T) {
 }
 
 func TestAPIKeyAuthenticationAdmissionRejectsConcurrentOverflow(t *testing.T) {
+	awaitLastUsedWrites()
 	releases := make([]func(), 0, maximumConcurrentAPIKeyAuthentications)
 	for range maximumConcurrentAPIKeyAuthentications {
 		release, admitted := acquireAPIKeyAuthentication()
@@ -219,6 +220,9 @@ func TestAPIKeyAuthenticationAdmissionRejectsConcurrentOverflow(t *testing.T) {
 }
 
 func TestAPIKeyAuthorizerRejectsWhenAuthenticationAdmissionIsFull(t *testing.T) {
+	awaitLastUsedWrites()
+	service := testService(t)
+	created := createKey(t, service, ScopeAdminRead)
 	releases := make([]func(), 0, maximumConcurrentAPIKeyAuthentications)
 	for range maximumConcurrentAPIKeyAuthentications {
 		release, admitted := acquireAPIKeyAuthentication()
@@ -233,8 +237,6 @@ func TestAPIKeyAuthorizerRejectsWhenAuthenticationAdmissionIsFull(t *testing.T) 
 		}
 	})
 
-	service := testService(t)
-	created := createKey(t, service, ScopeAdminRead)
 	if outcome := service.APIKeyAuthorizer().Authorize(
 		context.Background(), created.Key, ScopeAdminRead,
 	); outcome != APIKeyUnavailable {

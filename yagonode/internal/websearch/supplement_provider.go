@@ -38,7 +38,7 @@ func (s *FallbackSearcher) completeWebSearch(
 		primary = failedParallelProviderResponse(ctx, primary, provider.err)
 	}
 	if s.seeder != nil && len(discovered) > 0 {
-		s.seedWebResults(ctx, discovered)
+		s.seedWebResults(ctx, discovered, len(results))
 	}
 	web := toCoreResults(results, request.Limit)
 	if len(primary.Results) > 0 || len(web) > 0 {

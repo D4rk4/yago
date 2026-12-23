@@ -676,6 +676,7 @@ deps:
       - stopwords
       - contentprior
       - filetypeclass
+      - tracectx
     canUse:
       - bleve
       - roaring
@@ -818,6 +819,7 @@ deps:
       - tavilyapi
       - searchcore
       - documentstore
+      - tracectx
   yacysearch:
     mayDependOn:
       - yacysearch
@@ -1122,3 +1124,4 @@ excludeFiles:
   - "^.*internal/shardvault/anchor_publication_failure_test\\.go$"
   - "^.*internal/shardvault/inbound_anchor_refresh_commit_test\\.go$"
   - "^.*internal/shardvault/posting_reference_replay_test\\.go$"
+  - "^.*internal/documentsearch/index_scan_test\\.go$"

@@ -90,8 +90,11 @@ func assembleDHTInboundScopeTestNode(
 		return nil, nil
 	}
 	var tally *transfertally.Tally
-	openRuntimeTransferTally = func(storageVault *vault.Vault) (*transfertally.Tally, error) {
-		opened, err := transfertally.Open(storageVault)
+	openRuntimeTransferTally = func(
+		ctx context.Context,
+		storageVault *vault.Vault,
+	) (*transfertally.Tally, error) {
+		opened, err := transfertally.Open(ctx, storageVault)
 		if err != nil {
 			return nil, fmt.Errorf("open transfer tally: %w", err)
 		}

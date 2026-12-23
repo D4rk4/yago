@@ -592,6 +592,12 @@ error and skips vault close rather than racing that transaction; the following
 start performs the ordinary recovery scan. Do not lower the supervisor limit
 below the measured clean-shutdown time for the deployed vault and storage.
 
+The crawler saves the free-page list of its frontier database when it closes.
+The shipped Compose and systemd definitions allow up to 15 minutes for the
+crawler to stop. This limit prevents a supervisor kill before the save. An
+ordinary stop returns in seconds. After a kill, the next crawler start reads the
+complete frontier database one time and can take minutes.
+
 The append-ordered document layout is a forward-compatible upgrade, not an
 in-place downgrade format. An older binary ignores documents admitted into the
 ordered partition and can create conflicting legacy rows. Rollback therefore

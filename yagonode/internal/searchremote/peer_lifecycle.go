@@ -53,7 +53,7 @@ func (s *peerLifecycleSession) observe(results []peerSearchResult) {
 		switch {
 		case result.err == nil && !result.responseIncomplete:
 			outcome = peerLifecycleSuccess
-		case errors.Is(result.err, errRemoteSearchTransport):
+		case errors.Is(result.err, errRemoteSearchTransport) && !result.cutByNode:
 			outcome = peerLifecycleTransportFailure
 		}
 		if outcome > s.outcomes[result.peer.Hash] {

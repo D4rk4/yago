@@ -120,8 +120,9 @@ func TestRemoteSearcherSelectsDHTTargetByWordHash(t *testing.T) {
 			serverSeedWithHash(t, unused.URL, hashFor("ZZZZZZZZZZZZ")),
 			serverSeedWithHash(t, target.URL, word),
 		}},
-		MaxPeers:   1,
-		Redundancy: 1,
+		MaxPeers:          1,
+		Redundancy:        1,
+		RandomTargetIndex: func(int) (int, error) { return 0, nil },
 	}).Search(t.Context(), searchcore.Request{
 		Terms:  []string{"golang"},
 		Source: searchcore.SourceGlobal,
@@ -683,10 +684,11 @@ func TestRemoteSearcherUsesTimeoutsAndPeerCap(t *testing.T) {
 				serverSeedWithHash(t, unused.URL, hashFor("ZZZZZZZZZZZZ")),
 			},
 		},
-		MaxPeers:       1,
-		Redundancy:     1,
-		PerPeerTimeout: 5 * time.Millisecond,
-		OverallTimeout: 20 * time.Millisecond,
+		MaxPeers:          1,
+		Redundancy:        1,
+		PerPeerTimeout:    5 * time.Millisecond,
+		OverallTimeout:    20 * time.Millisecond,
+		RandomTargetIndex: func(int) (int, error) { return 0, nil },
 	}).Search(t.Context(), searchcore.Request{Terms: []string{"slow"}, Limit: 10})
 	if err != nil {
 		t.Fatalf("Search: %v", err)
@@ -777,7 +779,7 @@ func TestRemoteSearchRequestHelpers(t *testing.T) {
 		len(req.Exclude) != 1 ||
 		req.Abstracts != "" ||
 		req.Count != 7 ||
-		req.Time != 1500 ||
+		req.Time != 1300 ||
 		req.ContentDom != yagoproto.ContentDomainImage ||
 		req.FileType != "pdf" {
 		t.Fatalf("request = %#v", req)

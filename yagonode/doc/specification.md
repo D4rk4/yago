@@ -1223,7 +1223,10 @@ it is not an assumed deployment dependency.
 * The dedicated bbolt engine SHALL serialize write admission. An RPC waiting for
   writer admission SHALL stop when its context ends, and an admitted write SHALL
   check cancellation before its transaction callback and again before commit so
-  cancelled work rolls back. Provisioning that has no request context MAY wait
+  cancelled work rolls back. When a contended writer leaves, the concurrent
+  writers that wait at that moment SHALL get one turn before the next contended
+  writer enters, and the two writer classes SHALL NOT hold the admission
+  together. Provisioning that has no request context MAY wait
   unboundedly. Read transactions retain their existing behavior.
 * The first dedicated-state startup SHALL retain-migrate one frozen version-1
   bucket set from the legacy node vault before listeners open. It SHALL copy at
@@ -1281,7 +1284,9 @@ it is not an assumed deployment dependency.
   candidate.
 * On startup, each enabled crawl-state boundary SHALL trigger a read-only-source
   bbolt copy compaction when the physical file size is equal to or greater than
-  its configured value. Before stale-copy cleanup, the process SHALL acquire a
+  its configured value, or when the physical file size is at least 64 MiB and a
+  measured read-only free-page count shows at least half the file free. A
+  measurement failure SHALL fall back to the size trigger only. Before stale-copy cleanup, the process SHALL acquire a
   persistent path-stable sidecar lease and SHALL hold it through compaction,
   atomic replacement, directory sync, final inspection, and successful exclusive
   open of the authoritative database inode. The target SHALL use private file

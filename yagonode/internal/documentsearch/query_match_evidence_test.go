@@ -707,6 +707,7 @@ func (fixture selectedSiblingPeerFixture) search(t *testing.T) searchcore.Respon
 		ExpandWord: func(string) []string {
 			return []string{fixture.document.sibling}
 		},
+		RandomTargetIndex: func(int) (int, error) { return 0, nil },
 	}).Search(t.Context(), searchcore.Request{
 		Query:  fixture.document.original,
 		Terms:  []string{fixture.document.original},

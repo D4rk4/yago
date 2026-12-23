@@ -35,6 +35,7 @@ func normalizeResults(results []Result, limit int) []Result {
 			URL:                  strings.Clone(result.URL),
 			Snippet:              boundedText(result.Snippet, maxCachedSnippetBytes),
 			AdultContentFiltered: result.AdultContentFiltered,
+			Engine:               result.Engine,
 		})
 	}
 

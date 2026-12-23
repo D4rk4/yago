@@ -118,9 +118,11 @@ func cloneResults(results []Result) []Result {
 	cloned := make([]Result, len(results))
 	for index, result := range results {
 		cloned[index] = Result{
-			Title:   strings.Clone(result.Title),
-			URL:     strings.Clone(result.URL),
-			Snippet: strings.Clone(result.Snippet),
+			Title:                strings.Clone(result.Title),
+			URL:                  strings.Clone(result.URL),
+			Snippet:              strings.Clone(result.Snippet),
+			AdultContentFiltered: result.AdultContentFiltered,
+			Engine:               result.Engine,
 		}
 	}
 

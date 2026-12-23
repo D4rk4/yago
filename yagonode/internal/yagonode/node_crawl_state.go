@@ -179,13 +179,20 @@ func reportCrawlStateCompaction(
 		return
 	}
 	if compaction.installed {
-		slog.InfoContext(
-			context.Background(),
-			msgCrawlStateCompacted,
+		fields := []any{
 			slog.String("path", path),
 			slog.Int64("beforeBytes", compaction.beforeBytes),
 			slog.Int64("afterBytes", compaction.afterBytes),
 			slog.Int64("reclaimedBytes", max(compaction.beforeBytes-compaction.afterBytes, 0)),
+			slog.Bool("freePageMeasured", compaction.freePageMeasured),
+		}
+		if compaction.freePageMeasured {
+			fields = append(fields, slog.Float64("freePageShare", compaction.freePageShare))
+		}
+		slog.InfoContext(
+			context.Background(),
+			msgCrawlStateCompacted,
+			fields...,
 		)
 	}
 }

@@ -2,25 +2,40 @@ package searchremote
 
 import (
 	"context"
-	"sync"
 
 	"github.com/D4rk4/yago/yagomodel"
+	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
 
-func (s searcher) withSelfSeedSnapshot(ctx context.Context) searcher {
-	if s.selfSeed == nil {
-		return s
-	}
-	resolve := s.selfSeed
-	var once sync.Once
-	var seed yagomodel.Seed
-	s.selfSeed = func(context.Context) yagomodel.Seed {
-		once.Do(func() {
-			seed = resolve(ctx)
-		})
+const selfSeedWithoutIdentityReason = "self seed has no identity"
 
+func (s searcher) withSelfSeedSnapshot(
+	ctx context.Context,
+) (searcher, []searchcore.PartialFailure) {
+	if s.selfSeed == nil {
+		return s, nil
+	}
+	seed := s.selfSeed(ctx)
+	if err := ctx.Err(); err != nil {
+		return s, selfSeedLoss(err.Error(), searchcore.FailureCauseFor(err))
+	}
+	if seed.Hash == "" {
+		return s, selfSeedLoss(selfSeedWithoutIdentityReason, searchcore.FailureCauseUnavailable)
+	}
+	s.selfSeed = func(context.Context) yagomodel.Seed {
 		return seed
 	}
 
-	return s
+	return s, nil
+}
+
+func selfSeedLoss(reason string, cause searchcore.FailureCause) []searchcore.PartialFailure {
+	return []searchcore.PartialFailure{{
+		Source: searchcore.PartialFailureSourceRemoteStage,
+		Reason: reason,
+		Diagnostic: searchcore.PartialFailureDiagnostic{
+			Stage: searchcore.FailureStageRemoteStage,
+			Cause: cause,
+		},
+	}}
 }

@@ -3,6 +3,7 @@ package transfertally
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"sync"
 	"testing"
@@ -17,7 +18,7 @@ func openMemTally(t *testing.T) *Tally {
 	if err != nil {
 		t.Fatalf("memvault.Open: %v", err)
 	}
-	tally, err := Open(v)
+	tally, err := Open(t.Context(), v)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -62,10 +63,10 @@ func TestTallyRejectsSecondRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("memvault.Open: %v", err)
 	}
-	if _, err := Open(v); err != nil {
+	if _, err := Open(t.Context(), v); err != nil {
 		t.Fatalf("Open: %v", err)
 	}
-	if _, err := Open(v); err == nil {
+	if _, err := Open(t.Context(), v); err == nil {
 		t.Fatal("second Open on one vault did not fail")
 	}
 }
@@ -151,13 +152,13 @@ func (b tallyStubBucket) Scan(vault.Key, func(vault.Key, []byte) (bool, error)) 
 	return nil
 }
 
-func openStubTally(t *testing.T, engine *tallyStubEngine) *Tally {
+func openStubTally(t *testing.T, engine vault.Engine) *Tally {
 	t.Helper()
 	storage, err := vault.New(engine)
 	if err != nil {
 		t.Fatalf("vault.New: %v", err)
 	}
-	tally, err := Open(storage)
+	tally, err := Open(t.Context(), storage)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -215,8 +216,9 @@ func TestTallyReturnsStorageErrors(t *testing.T) {
 	if err := tally.Flush(ctx); err == nil {
 		t.Error("corrupt total did not fail flush")
 	}
-	if _, err := tally.Totals(ctx); err == nil {
-		t.Error("corrupt total did not fail totals")
+	totals, err = tally.Totals(ctx)
+	if err != nil || totals.ReceivedWords != 1 {
+		t.Errorf("totals after refused flush = %+v, %v", totals, err)
 	}
 }
 
@@ -298,10 +300,11 @@ func TestTallyRejectsCanceledAdd(t *testing.T) {
 
 func TestTallyPreservesConcurrentAddsAcrossFlushAndTotals(t *testing.T) {
 	ctx := t.Context()
-	tally := openMemTally(t)
+	engine := newTallyStubEngine()
+	tally := openStubTally(t, engine)
 	const additions = 5000
 	start := make(chan struct{})
-	errorsSeen := make(chan error, 5)
+	errorsSeen := make(chan error, 6)
 	var writers sync.WaitGroup
 	for _, add := range []func(context.Context, int) error{
 		tally.AddSentWords,
@@ -315,11 +318,19 @@ func TestTallyPreservesConcurrentAddsAcrossFlushAndTotals(t *testing.T) {
 			additions: additions, add: add,
 		})
 	}
-	monitorDone := make(chan struct{})
-	go observeConcurrentTransferTally(ctx, tally, start, monitorDone, errorsSeen)
+	writers.Add(2)
+	go func() {
+		defer writers.Done()
+		<-start
+		repeatTransferTallyFlushes(ctx, tally, errorsSeen)
+	}()
+	go func() {
+		defer writers.Done()
+		<-start
+		observeConcurrentTransferTally(ctx, tally, errorsSeen)
+	}()
 	close(start)
 	writers.Wait()
-	<-monitorDone
 	close(errorsSeen)
 	assertNoConcurrentTransferTallyErrors(t, errorsSeen)
 	if err := tally.Flush(ctx); err != nil {
@@ -329,12 +340,14 @@ func TestTallyPreservesConcurrentAddsAcrossFlushAndTotals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Totals: %v", err)
 	}
-	assertTransferTallyTotals(t, totals, Totals{
+	want := Totals{
 		SentWords:     additions,
 		ReceivedWords: additions,
 		SentURLs:      additions,
 		ReceivedURLs:  additions,
-	})
+	}
+	assertTransferTallyTotals(t, totals, want)
+	assertPromptTotals(t, openStubTally(t, engine), want)
 }
 
 type transferTallyAddRun struct {
@@ -359,26 +372,33 @@ func repeatTransferTallyAdds(run transferTallyAddRun) {
 	}
 }
 
-func observeConcurrentTransferTally(
-	ctx context.Context,
-	tally *Tally,
-	start <-chan struct{},
-	done chan<- struct{},
-	errorsSeen chan<- error,
-) {
-	defer close(done)
-	<-start
+func repeatTransferTallyFlushes(ctx context.Context, tally *Tally, errorsSeen chan<- error) {
 	for range 250 {
 		if err := tally.Flush(ctx); err != nil {
 			errorsSeen <- err
 
 			return
 		}
-		if _, err := tally.Totals(ctx); err != nil {
+		runtime.Gosched()
+	}
+}
+
+func observeConcurrentTransferTally(ctx context.Context, tally *Tally, errorsSeen chan<- error) {
+	var seen Totals
+	for range 1000 {
+		totals, err := tally.Totals(ctx)
+		if err != nil {
 			errorsSeen <- err
 
 			return
 		}
+		if totals.SentWords < seen.SentWords || totals.ReceivedWords < seen.ReceivedWords ||
+			totals.SentURLs < seen.SentURLs || totals.ReceivedURLs < seen.ReceivedURLs {
+			errorsSeen <- fmt.Errorf("totals decreased from %+v to %+v", seen, totals)
+
+			return
+		}
+		seen = totals
 		runtime.Gosched()
 	}
 }

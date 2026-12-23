@@ -14,6 +14,7 @@ WorkingDirectory=/opt/yago
 Environment=HOME=/opt/yago/data/crawler
 Restart=on-failure
 RestartSec=5s
+TimeoutStopSec=15min
 
 # The service, not a container, is the isolation boundary on bare metal. Keeping
 # NoNewPrivileges requires the crawler's default YAGO_CRAWLER_BROWSER_SANDBOX=false
