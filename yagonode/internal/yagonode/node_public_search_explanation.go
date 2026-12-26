@@ -18,13 +18,13 @@ func assemblePublicRetrievalSearcher(
 			withRemoteSearchRetention(remote),
 		),
 	)
+	admitted := withDenylistFilter(merged, assembly.denylist)
 	enriched := snippetfetch.WithSnippetEnrichment(
-		merged,
+		admitted,
 		assembly.snippetEnricher,
 		remoteTextEvidence,
 	)
-	admitted := withDenylistFilter(enriched, assembly.denylist)
-	budgetedExact := withWebFallbackExactStageBudget(admitted, assembly.webFallback)
+	budgetedExact := withWebFallbackExactStageBudget(enriched, assembly.webFallback)
 	localRetry := withDenylistFilter(
 		searchcore.NewSafeSearchSearcher(local),
 		assembly.denylist,

@@ -3,11 +3,13 @@ package yagonode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/D4rk4/yago/yagonode/internal/memvault"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
+	"github.com/D4rk4/yago/yagonode/internal/snippetfetch"
 	"github.com/D4rk4/yago/yagonode/internal/urldenylist"
 )
 
@@ -157,5 +159,49 @@ func TestDenylistFilterFloorsTotalResults(t *testing.T) {
 	}
 	if len(resp.Results) != 0 || resp.TotalResults != 0 {
 		t.Fatalf("total should floor at 0: results=%#v total=%d", resp.Results, resp.TotalResults)
+	}
+}
+
+func TestDeniedPeerPagesAreNotFetched(t *testing.T) {
+	rows := make([]searchcore.Result, 0, 11)
+	for number := range 10 {
+		rows = append(rows, searchcore.Result{
+			URL:    fmt.Sprintf("https://blocked.example/%d", number),
+			Source: searchcore.SourceRemote,
+		})
+	}
+	const allowed = "https://ok.example/page"
+	rows = append(rows, searchcore.Result{URL: allowed, Source: searchcore.SourceRemote})
+	fetched := make(chan string, len(rows))
+	search := assemblePublicRetrievalSearcher(
+		staticSearcher{},
+		staticSearcher{resp: searchcore.Response{TotalResults: len(rows), Results: rows}},
+		publicSearchAssembly{
+			denylist: openDenylistStore(t, map[urldenylist.Kind][]string{
+				urldenylist.KindDomain: {"blocked.example"},
+			}),
+			snippetEnricher: snippetfetch.NewEnricher(
+				func(_ context.Context, url string) (string, error) {
+					fetched <- url
+
+					return "The zephyr survey", nil
+				},
+			),
+		},
+	)
+	response, err := search.Search(t.Context(), searchcore.Request{
+		Terms:  []string{"zephyr"},
+		Source: searchcore.SourceGlobal,
+		Limit:  20,
+		Verify: searchcore.VerifyIfExist,
+	})
+	close(fetched)
+	if err != nil || len(response.Results) != 1 || response.Results[0].URL != allowed {
+		t.Fatalf("response = %+v, err = %v", response, err)
+	}
+	for url := range fetched {
+		if url != allowed {
+			t.Fatalf("fetched %s", url)
+		}
 	}
 }

@@ -83,17 +83,21 @@ func (s enrichingSearcher) filterRemoteResults(
 		return results, 0
 	}
 	keep := make([]bool, len(results))
-	selected := make([]int, 0, enrichLimit)
+	kept := 0
+	var unproven []int
 	for index, result := range results {
 		if result.Source != searchcore.SourceRemote ||
 			s.matches(ctx, visibleResultContent(result), terms, result.Language) ||
 			s.matches(ctx, visibleResultText(result), terms, result.Language) {
 			keep[index] = true
+			kept++
 			continue
 		}
-		if s.enricher != nil && verify != searchcore.VerifyFalse && len(selected) < enrichLimit {
-			selected = append(selected, index)
-		}
+		unproven = append(unproven, index)
+	}
+	var selected []int
+	if s.enricher != nil && verify != searchcore.VerifyFalse {
+		selected = unproven[:min(len(unproven), max(0, keptRowTarget-kept))]
 	}
 	outcomes := s.loadSelectedEvidence(ctx, verify, terms, results, selected)
 	filtered := make([]searchcore.Result, 0, len(results))
@@ -121,7 +125,7 @@ func (s enrichingSearcher) loadSelectedEvidence(
 	if len(selected) == 0 {
 		return outcomes
 	}
-	ctx, cancel := context.WithTimeout(ctx, enrichBudget)
+	ctx, cancel := context.WithTimeout(ctx, EnrichmentBudget)
 	defer cancel()
 	cacheOnly := verify == searchcore.VerifyCacheOnly
 	var group sync.WaitGroup

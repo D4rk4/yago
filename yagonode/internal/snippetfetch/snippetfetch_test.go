@@ -239,31 +239,6 @@ func TestEnrichmentCacheOnlyNeverFetches(t *testing.T) {
 	}
 }
 
-func TestEnrichmentFetchesOnlyThreeUnmatchedPeerRowsAndDropsTheRest(t *testing.T) {
-	fetcher := &scriptedFetcher{pages: map[string]string{}}
-	rows := make([]searchcore.Result, 0, enrichLimit+2)
-	rows = append(rows, searchcore.Result{
-		Title: "локальный", URL: "https://local.example/", Source: searchcore.SourceLocal,
-	})
-	for i := range enrichLimit + 1 {
-		rows = append(rows, peerRow(fmt.Sprintf("https://peer.example/p%d", i), "peer row"))
-	}
-	search := WithSnippetEnrichment(innerSearcher{resp: searchcore.Response{
-		TotalResults: len(rows), Results: rows,
-	}}, NewEnricher(fetcher.fetch), testTextEvidence)
-	response, err := search.Search(context.Background(), searchcore.Request{
-		Terms: []string{"осень"},
-	})
-	if err != nil || len(response.Results) != 1 || response.TotalResults != 1 ||
-		response.Results[0].Source != searchcore.SourceLocal {
-		t.Fatalf("response = %#v, err = %v", response, err)
-	}
-	if fetcher.calls != enrichLimit {
-		t.Fatalf("fetch calls = %d, want %d (leading peer rows only)",
-			fetcher.calls, enrichLimit)
-	}
-}
-
 func TestEnrichmentHelpersDegradeGracefully(t *testing.T) {
 	if NewEnricher(nil) != nil {
 		t.Fatal("nil fetcher must disable enrichment")

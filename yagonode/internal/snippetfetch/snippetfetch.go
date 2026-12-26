@@ -7,9 +7,9 @@ import (
 )
 
 const (
-	enrichLimit      = 3
-	fetchConcurrency = 3
-	enrichBudget     = 200 * time.Millisecond
+	keptRowTarget    = 10
+	fetchConcurrency = 10
+	EnrichmentBudget = time.Second
 )
 
 // TextFetcher loads a page and returns its visible text; implementations must

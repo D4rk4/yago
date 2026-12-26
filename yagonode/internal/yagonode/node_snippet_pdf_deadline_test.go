@@ -18,14 +18,15 @@ import (
 const (
 	snippetSlowPDFStreams     = 64
 	snippetSlowPDFStreamBytes = 512 << 10
-	snippetEnrichmentPrompt   = 450 * time.Millisecond
+	snippetSlowPDFReadTime    = 200 * time.Millisecond
+	snippetEnrichmentPrompt   = snippetfetch.EnrichmentBudget + 250*time.Millisecond
 )
 
 func snippetSlowPDF(t *testing.T) []byte {
 	t.Helper()
 	var compressed bytes.Buffer
 	writer := zlib.NewWriter(&compressed)
-	operators := bytes.Repeat([]byte("5 0 Td "), snippetSlowPDFStreamBytes/7)
+	operators := bytes.Repeat([]byte("/F 1 Tf "), snippetSlowPDFStreamBytes/8)
 	if _, err := writer.Write(operators); err != nil {
 		t.Fatalf("zlib: %v", err)
 	}
@@ -65,6 +66,9 @@ func snippetPDFServer(t *testing.T) *httptest.Server {
 		"/orchard.pdf": snippetReadablePDF("Apple orchard pruning calendar for winter"),
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow.pdf" {
+			time.Sleep(snippetfetch.EnrichmentBudget - snippetSlowPDFReadTime)
+		}
 		w.Header().Set("Content-Type", "application/pdf")
 		_, _ = io.Copy(w, bytes.NewReader(pages[r.URL.Path]))
 	}))
