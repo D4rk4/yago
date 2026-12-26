@@ -46,7 +46,9 @@ func (b *BleveDiskIndex) SearchEvidence(
 		return nil, fmt.Errorf("search index closed")
 	}
 	if documents, ok := b.documents.(documentstore.DocumentSetDirectory); ok {
-		return b.searchEvidenceFromDocumentSet(ctx, req, results, documents)
+		return searchEvidenceResults(
+			ctx, req, results, searchEvidenceDocumentGroups(ctx, results, documents),
+		)
 	}
 
 	enriched, err := searchEvidenceResults(ctx, req, results, func(index int) (
@@ -75,27 +77,11 @@ func searchEvidenceResults(
 	document func(int) (documentstore.Document, bool, error),
 ) ([]SearchResult, error) {
 	req.CandidateOnly = false
-	enriched := make([]SearchResult, 0, len(results))
-	limit := min(maximumSearchEvidenceResults, len(results))
-	processed := 0
-	for index, candidate := range results[:limit] {
-		if ctx.Err() != nil {
-			break
-		}
-		mapped, found, err := searchEvidenceResult(ctx, req, candidate, index, document)
-		if err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-				break
-			}
-
-			return nil, err
-		}
-		processed = index + 1
-		if found {
-			enriched = append(enriched, mapped)
-		}
+	enriched, processed, err := inspectSearchEvidence(ctx, req, results, document)
+	if err != nil {
+		return nil, err
 	}
-	rescoreStoredQuotedPhrasePrefix(enriched, req)
+	rescoreStoredQuotedPhrases(enriched, req)
 	enriched = appendSafeEvidenceTail(enriched, results[processed:], req)
 	if processed == len(results) && req.IncludePositions {
 		rescoreStoredProximity(enriched, req)
@@ -103,6 +89,34 @@ func searchEvidenceResults(
 	logSearchEvidenceCoverage(ctx, len(results), processed, len(enriched))
 
 	return enriched, nil
+}
+
+func inspectSearchEvidence(
+	ctx context.Context,
+	req SearchRequest,
+	candidates []SearchResult,
+	document func(int) (documentstore.Document, bool, error),
+) ([]SearchResult, int, error) {
+	proven := make([]SearchResult, 0, len(candidates))
+	inspected := 0
+	for inspected < len(candidates) && ctx.Err() == nil &&
+		!searchEvidenceDepthReached(req, candidates, inspected, len(proven)) {
+		mapped, found, err := searchEvidenceResult(
+			ctx, req, candidates[inspected], inspected, document,
+		)
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			break
+		}
+		if err != nil {
+			return nil, inspected, err
+		}
+		inspected++
+		if found {
+			proven = append(proven, mapped)
+		}
+	}
+
+	return proven, inspected, nil
 }
 
 func searchEvidenceResult(

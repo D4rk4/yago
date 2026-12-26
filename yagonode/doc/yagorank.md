@@ -92,7 +92,9 @@ bounded score top-k, so an
 eligible tail and counts beyond 1,000 matches remain visible without unbounded
 memory. Candidate-only disk scans read a stored size-bounded projection instead
 of full document bodies; selected evidence may still load the leading ten full
-documents. A complete scan has a five-second internal deadline, 100,000-hit cap,
+documents. While a relaxed search keeps fewer than ten proven rows, the node
+loads further groups of ten candidates. It stops after 50 candidates or at the
+end of the stage time, and keeps the rows that it already proved. A complete scan has a five-second internal deadline, 100,000-hit cap,
 256-hit page cap, and bounded identifier cursor. Bleve locations remain
 disabled; explicit position maps come from the capped stored-document evidence
 pass. Deadlines and hit caps bound explanations and stored evidence.

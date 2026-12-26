@@ -25,9 +25,9 @@ type searchEvidenceCoverageCase struct {
 func TestSearchEvidenceLogsCandidateCounts(t *testing.T) {
 	for _, test := range []searchEvidenceCoverageCase{
 		{
-			name: "nothing admitted with one uninspected candidate", candidates: 11,
+			name: "nothing admitted with one uninspected candidate", candidates: 51,
 			relaxed: true, text: "unrelated", level: "WARN",
-			inspected: 10, admitted: 0, uninspected: 1,
+			inspected: 50, admitted: 0, uninspected: 1,
 		},
 		{
 			name: "nothing admitted with all candidates inspected", candidates: 2,

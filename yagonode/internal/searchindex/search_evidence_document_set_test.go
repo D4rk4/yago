@@ -17,6 +17,7 @@ type evidenceDocumentSetDirectory struct {
 	setReads        int
 	individualReads int
 	failure         error
+	failLaterReads  error
 	malformed       bool
 }
 
@@ -38,6 +39,9 @@ func (d *evidenceDocumentSetDirectory) Documents(
 	d.requested = append([]string(nil), normalizedURLs...)
 	if d.failure != nil {
 		return nil, nil, d.failure
+	}
+	if d.failLaterReads != nil && d.setReads > 1 {
+		return nil, nil, d.failLaterReads
 	}
 	documents := make([]documentstore.Document, len(normalizedURLs))
 	found := make([]bool, len(normalizedURLs))

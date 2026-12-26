@@ -125,16 +125,19 @@ func storedPhraseLocationPresent(
 }
 
 func rescoreStoredQuotedPhrasePrefix(results []SearchResult, req SearchRequest) {
+	rescoreStoredQuotedPhrases(results[:min(len(results), maximumSearchEvidenceResults)], req)
+}
+
+func rescoreStoredQuotedPhrases(results []SearchResult, req SearchRequest) {
 	if len(req.Phrases) == 0 {
 		return
 	}
-	prefix := results[:min(len(results), maximumSearchEvidenceResults)]
-	for index := range prefix {
-		prefix[index].Score *= 1 +
-			storedQuotedPhraseMaximumBoost*prefix[index].quotedPhrasePreference
-		prefix[index].quotedPhrasePreference = 0
+	for index := range results {
+		results[index].Score *= 1 +
+			storedQuotedPhraseMaximumBoost*results[index].quotedPhrasePreference
+		results[index].quotedPhrasePreference = 0
 	}
-	sort.SliceStable(prefix, func(left int, right int) bool {
-		return prefix[left].Score > prefix[right].Score
+	sort.SliceStable(results, func(left int, right int) bool {
+		return results[left].Score > results[right].Score
 	})
 }

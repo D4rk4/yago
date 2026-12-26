@@ -2,61 +2,45 @@ package searchindex
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
 
-func (b *BleveDiskIndex) searchEvidenceFromDocumentSet(
+func searchEvidenceDocumentGroups(
 	ctx context.Context,
-	req SearchRequest,
 	results []SearchResult,
 	directory documentstore.DocumentSetDirectory,
-) ([]SearchResult, error) {
-	limit := min(maximumSearchEvidenceResults, len(results))
-	if limit == 0 {
-		return []SearchResult{}, nil
-	}
-	identities := make([]string, limit)
-	for index := range identities {
-		identities[index] = results[index].DocumentID
-	}
-	documents, found, err := directory.Documents(ctx, identities)
-	if err != nil {
-		if !errors.Is(err, context.Canceled) &&
-			!errors.Is(err, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("load stored search evidence: %w", err)
-		}
+) func(int) (documentstore.Document, bool, error) {
+	var documents []documentstore.Document
+	var found []bool
 
-		return searchEvidenceResults(
-			ctx,
-			req,
-			results,
-			func(int) (documentstore.Document, bool, error) {
+	return func(index int) (documentstore.Document, bool, error) {
+		position := index % maximumSearchEvidenceResults
+		if position == 0 {
+			group := results[index:min(index+maximumSearchEvidenceResults, len(results))]
+			identities := make([]string, len(group))
+			for member, candidate := range group {
+				identities[member] = candidate.DocumentID
+			}
+			var err error
+			documents, found, err = directory.Documents(ctx, identities)
+			if err != nil {
 				return documentstore.Document{}, false, fmt.Errorf(
 					"load stored search evidence: %w",
 					err,
 				)
-			},
-		)
-	}
-	if len(documents) != limit || len(found) != limit {
-		return nil, fmt.Errorf(
-			"document set results = %d/%d, want %d",
-			len(documents),
-			len(found),
-			limit,
-		)
-	}
-	enriched, err := searchEvidenceResults(
-		ctx,
-		req,
-		results,
-		func(index int) (documentstore.Document, bool, error) {
-			return documents[index], found[index], nil
-		},
-	)
+			}
+			if len(documents) != len(group) || len(found) != len(group) {
+				return documentstore.Document{}, false, fmt.Errorf(
+					"document set results = %d/%d, want %d",
+					len(documents),
+					len(found),
+					len(group),
+				)
+			}
+		}
 
-	return enriched, err
+		return documents[position], found[position], nil
+	}
 }
