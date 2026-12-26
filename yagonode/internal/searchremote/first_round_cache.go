@@ -106,9 +106,10 @@ func (cache *firstRoundCache) complete(
 		}
 		round.bytes += answerBytes(answer) - pendingBytes(round.pending[position])
 		round.pending = slices.Concat(round.pending[:position], round.pending[position+1:])
+		answer.response.IndexAbstract = nil
 		round.results = append(slices.Clip(round.results), answer)
-		cache.store(key, round)
 	}
+	cache.store(key, round)
 }
 
 func (cache *firstRoundCache) store(key string, round firstRound) {

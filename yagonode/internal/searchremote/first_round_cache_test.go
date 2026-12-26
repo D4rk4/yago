@@ -324,6 +324,43 @@ func TestCompletedSecondRoundRequestIsNoLongerCharged(t *testing.T) {
 	}
 }
 
+func TestCompletedRoundDoesNotKeepWordLists(t *testing.T) {
+	cache := newFirstRoundCache()
+	asked := roundWaitingForLatePeer(t, "row")
+	cache.keep("query", asked)
+	answer := answerFromLatePeer(t)
+	answer.response.IndexAbstract = map[yagomodel.Hash]string{hashFor("word"): "list"}
+	cache.complete("query", asked, []peerSearchResult{answer})
+	round, _ := cache.recall("query")
+	if len(round.results) != 2 || round.results[1].response.IndexAbstract != nil {
+		t.Fatalf("results = %d", len(round.results))
+	}
+}
+
+func TestAnswersOfOneSecondRoundAreChargedTogether(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cache := newFirstRoundCache()
+		cache.keep("older", roundWithRow(t, "row"))
+		time.Sleep(time.Second)
+		asked := roundWaitingForLatePeer(t, "row")
+		asked.pending = append(asked.pending, peerSearchJob{
+			peer:    yagomodel.Seed{Hash: hashFor("listed")},
+			request: yagoproto.SearchRequest{URLs: numberedHashes("listed", 100)},
+		})
+		cache.keep("query", asked)
+		spare := firstRoundByteLimit - cache.bytes - cache.rounds["older"].bytes + len("older")
+		cache.keep(strings.Repeat("n", spare), roundWithRow(t, "row"))
+		larger := answerFromLatePeer(t)
+		larger.peer.News = yagomodel.Some(strings.Repeat("n", 1000))
+		smaller := answerFromLatePeer(t)
+		smaller.peer.Hash = hashFor("listed")
+		cache.complete("query", asked, []peerSearchResult{larger, smaller})
+		if !recalled(cache, "older") || cache.bytes > firstRoundByteLimit {
+			t.Fatalf("bytes = %d, limit = %d", cache.bytes, firstRoundByteLimit)
+		}
+	})
+}
+
 func TestFirstRoundExpiresFiveMinutesAfterItFinished(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cache := newFirstRoundCache()
