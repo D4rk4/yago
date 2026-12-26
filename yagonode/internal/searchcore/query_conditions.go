@@ -3,23 +3,27 @@ package searchcore
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	switch {
 	case strings.HasPrefix(lower, operatorSite):
-		domain := strings.ToLower(strings.TrimSpace(token[len(operatorSite):]))
-		if domain != "" {
-			appendUniquePhrase(&p.ExcludedDomains, domain)
-		}
-	case lower == operatorDate, lower == operatorNear,
-		strings.HasPrefix(lower, operatorLanguageColon),
-		strings.HasPrefix(lower, operatorLanguageSlash),
-		strings.HasPrefix(lower, operatorInURL),
-		strings.HasPrefix(lower, operatorTLD),
-		strings.HasPrefix(lower, operatorFileType),
-		strings.HasPrefix(lower, operatorAuthor):
-		p.unsupportedModifiers = append(p.unsupportedModifiers, "-"+token)
+		appendNonempty(&p.ExcludedDomains, normalizeDomainConstraint(token[len(operatorSite):]))
+	case strings.HasPrefix(lower, operatorLanguageColon):
+		appendNonempty(&p.ExcludedLanguages, strings.ToLower(token[len(operatorLanguageColon):]))
+	case strings.HasPrefix(lower, operatorLanguageSlash):
+		appendNonempty(&p.ExcludedLanguages, strings.ToLower(token[len(operatorLanguageSlash):]))
+	case strings.HasPrefix(lower, operatorInURL):
+		appendNonempty(&p.ExcludedInURL, token[len(operatorInURL):])
+	case strings.HasPrefix(lower, operatorTLD):
+		appendNonempty(&p.ExcludedTLD, strings.ToLower(token[len(operatorTLD):]))
+	case strings.HasPrefix(lower, operatorFileType):
+		appendNonempty(&p.ExcludedFileTypes, strings.ToLower(strings.TrimPrefix(token[len(operatorFileType):], ".")))
+	case strings.HasPrefix(lower, operatorAuthor):
+		appendNonempty(&p.ExcludedAuthors, token[len(operatorAuthor):])
+	case lower == operatorDate:
+		return true
 	default:
 		return false
 	}
@@ -27,54 +31,100 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	return true
 }
 
-func (p *ParsedQuery) addQueryConditions(token string) {
-	negative := strings.HasPrefix(token, "-")
-	value := strings.TrimPrefix(strings.TrimPrefix(token, "-"), "+")
-	if len(value) > 0 && (value[0] == '"' || value[0] == '\'') {
-		quote := value[0]
-		phrase := strings.TrimSpace(value[1:])
-		if len(phrase) > 0 && phrase[len(phrase)-1] == quote {
-			phrase = strings.TrimSpace(phrase[:len(phrase)-1])
-		}
-		phrase = strings.ToLower(phrase)
-		if phrase == "" {
-			return
-		}
-		if negative {
-			appendUniquePhrase(&p.ExcludePhrases, phrase)
-		} else {
-			appendUniquePhrase(&p.RequiredPhrases, phrase)
-		}
-
-		return
-	}
-	if !negative && hasSignificantPunctuation(value) {
-		appendUniquePhrase(&p.RequiredLiterals, strings.ToLower(value))
+func appendNonempty(values *[]string, value string) {
+	if value != "" {
+		appendUniquePhrase(values, value)
 	}
 }
 
-func hasSignificantPunctuation(value string) bool {
-	runes := []rune(value)
-	hasWord := false
-	for _, current := range runes {
-		if unicode.IsLetter(current) || unicode.IsNumber(current) {
-			hasWord = true
-			break
+func (p *ParsedQuery) addQueryConditions(token string) bool {
+	negative := strings.HasPrefix(token, "-")
+	value := strings.TrimPrefix(strings.TrimPrefix(token, "-"), "+")
+	if len(value) > 1 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+		phrase := strings.ToLower(strings.TrimSpace(value[1 : len(value)-1]))
+		if negative {
+			appendNonempty(&p.ExcludePhrases, phrase)
+			return true
 		}
-	}
-	if !hasWord {
+		appendNonempty(&p.RequiredPhrases, phrase)
 		return false
 	}
-	for index, current := range runes {
-		if strings.ContainsRune("+#", current) && index > 0 {
-			return true
-		}
-		if strings.ContainsRune("./&-", current) &&
-			(index > 0 || current == '.') && index+1 < len(runes) &&
-			(unicode.IsLetter(runes[index+1]) || unicode.IsNumber(runes[index+1])) {
-			return true
-		}
+	if negative && hasJoinedToken(value) {
+		appendNonempty(&p.ExcludedLiterals, value)
+		return true
+	}
+	if exactLiteralShape(value) {
+		appendNonempty(&p.RequiredLiterals, strings.ToLower(value))
+	} else if adjacentLiteralShape(value) {
+		appendNonempty(&p.RequiredAdjacent, strings.ToLower(value))
 	}
 
 	return false
+}
+
+func exactLiteralShape(value string) bool {
+	if len(value) > 1 && value[0] == '.' && allLetters(value[1:]) {
+		return true
+	}
+	base := strings.TrimRight(value, "#+")
+	if base != value && allWordRunes(base) {
+		return true
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) < 2 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" {
+			return false
+		}
+		for _, character := range part {
+			if !unicode.IsDigit(character) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+func adjacentLiteralShape(value string) bool {
+	parts := strings.FieldsFunc(value, func(character rune) bool {
+		return strings.ContainsRune("-/&", character)
+	})
+	if len(parts) != 2 || !allWordRunes(parts[0]) || !allWordRunes(parts[1]) {
+		return false
+	}
+
+	return utf8.RuneCountInString(parts[0]) == 1 || utf8.RuneCountInString(parts[1]) == 1
+}
+
+func hasJoinedToken(value string) bool {
+	return exactLiteralShape(value) || strings.ContainsAny(value, "-/&.")
+}
+
+func allLetters(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, character := range value {
+		if !unicode.IsLetter(character) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func allWordRunes(value string) bool {
+	if value == "" {
+		return false
+	}
+	for _, character := range value {
+		if !unicode.IsLetter(character) && !unicode.IsNumber(character) && !unicode.IsMark(character) {
+			return false
+		}
+	}
+
+	return true
 }

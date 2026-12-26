@@ -31,8 +31,8 @@ func TestParseTextQueryDoesNotPromoteCompoundWordsToOperators(t *testing.T) {
 	if want := []string{"near", "death", "experience"}; !slices.Equal(parsed.Terms, want) {
 		t.Fatalf("terms = %q, want %q", parsed.Terms, want)
 	}
-	if want := []string{"near", "failure"}; !slices.Equal(parsed.ExcludedTerms, want) {
-		t.Fatalf("excluded terms = %q, want %q", parsed.ExcludedTerms, want)
+	if len(parsed.ExcludedTerms) != 0 || !slices.Equal(parsed.ExcludedLiterals, []string{"near-failure"}) {
+		t.Fatalf("excluded terms = %q, literals = %q", parsed.ExcludedTerms, parsed.ExcludedLiterals)
 	}
 }
 

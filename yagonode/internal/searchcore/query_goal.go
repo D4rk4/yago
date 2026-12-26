@@ -33,9 +33,7 @@ func (p *ParsedQuery) addQueryWords(raw string) {
 		parseQueryPhrases(phrase, &p.Terms, &p.Terms)
 	}
 	for _, phrase := range excluded {
-		if !slices.Contains(p.ExcludePhrases, phrase) {
-			parseQueryPhrases(phrase, &p.ExcludedTerms, &p.ExcludedTerms)
-		}
+		parseQueryPhrases(phrase, &p.ExcludedTerms, &p.ExcludedTerms)
 	}
 }
 

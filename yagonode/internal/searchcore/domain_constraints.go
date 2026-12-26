@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
+
+	"golang.org/x/net/idna"
 )
 
 func ResultSatisfiesDomainConstraints(req Request, result Result) bool {
@@ -71,7 +73,12 @@ func normalizedDomainAuthority(value string) string {
 }
 
 func normalizedDomainName(value string) string {
-	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
+	value = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
+	if ascii, err := idna.Lookup.ToASCII(value); err == nil {
+		return ascii
+	}
+
+	return value
 }
 
 func hostSatisfiesDomain(host, domain string) bool {
@@ -82,11 +89,27 @@ func hostSatisfiesDomain(host, domain string) bool {
 }
 
 func normalizedDomainConstraint(domain string) string {
-	domain = strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
-	domain = strings.TrimPrefix(domain, "*.")
+	return normalizeDomainConstraint(domain)
+}
+
+func normalizeDomainConstraint(domain string) string {
+	domain = strings.TrimSpace(domain)
+	if strings.Contains(domain, "://") {
+		parsed, err := url.Parse(domain)
+		if err != nil {
+			return ""
+		}
+		domain = parsed.Hostname()
+	} else {
+		domain = strings.SplitN(domain, "/", 2)[0]
+		if parsed, err := url.Parse("//" + domain); err == nil && parsed.Hostname() != "" {
+			domain = parsed.Hostname()
+		}
+	}
+	domain = strings.TrimPrefix(strings.Trim(domain, "."), "*.")
 	if address, err := netip.ParseAddr(strings.Trim(domain, "[]")); err == nil {
 		return address.String()
 	}
 
-	return domain
+	return normalizedDomainName(domain)
 }

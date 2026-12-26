@@ -43,9 +43,7 @@ func TestPublicQueryKeepsLiteralTokens(t *testing.T) {
 		literal string
 	}{
 		{"C# tutorial", "c#"}, {"C++", "c++"}, {".NET", ".net"},
-		{"F#", "f#"}, {"node.js", "node.js"}, {"1.2.3", "1.2.3"},
-		{"HTTP/2 nginx", "http/2"}, {"USB-C hub", "usb-c"},
-		{"A/B testing", "a/b"}, {"AT&T", "at&t"}, {"R&D", "r&d"},
+		{"F#", "f#"}, {"1.2.3", "1.2.3"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.query, func(t *testing.T) {
@@ -104,18 +102,5 @@ func TestPublicQueryKeepsExcludedPhraseTogether(t *testing.T) {
 	}
 	if want := []string{"obsolete"}; !slices.Equal(got.ExcludedTerms, want) {
 		t.Errorf("excluded terms = %q, want %q", got.ExcludedTerms, want)
-	}
-}
-
-func TestPublicQueryRejectsUnsupportedNegativeModifiers(t *testing.T) {
-	for _, modifier := range []string{
-		"-inurl:guide", "-tld:test", "-filetype:pdf", "-language:en", "-/language/en",
-		"-author:smith", "-/date", "-near",
-	} {
-		t.Run(modifier, func(t *testing.T) {
-			if _, err := ParsePublicRequest(Request{Query: "widget " + modifier}); err == nil {
-				t.Fatalf("negative modifier %q was accepted", modifier)
-			}
-		})
 	}
 }

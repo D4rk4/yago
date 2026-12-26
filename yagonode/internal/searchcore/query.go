@@ -15,32 +15,38 @@ const (
 )
 
 type ParsedQuery struct {
-	Terms                []string
-	ExcludedTerms        []string
-	IncludePhrases       []string
-	ExcludePhrases       []string
-	RequiredPhrases      []string
-	RequiredLiterals     []string
-	ExcludedDomains      []string
-	unsupportedModifiers []string
-	Language             string
-	SiteHost             string
-	InURL                string
-	TLD                  string
-	FileType             string
-	Author               string
-	SortByDate           bool
-	Near                 bool
+	Terms             []string
+	ExcludedTerms     []string
+	IncludePhrases    []string
+	ExcludePhrases    []string
+	RequiredPhrases   []string
+	RequiredLiterals  []string
+	RequiredAdjacent  []string
+	ExcludedLiterals  []string
+	ExcludedDomains   []string
+	ExcludedInURL     []string
+	ExcludedTLD       []string
+	ExcludedFileTypes []string
+	ExcludedLanguages []string
+	ExcludedAuthors   []string
+	Language          string
+	SiteHost          string
+	InURL             string
+	TLD               string
+	FileType          string
+	Author            string
+	SortByDate        bool
+	Near              bool
 }
 
 func ParseTextQuery(raw string) ParsedQuery {
 	var parsed ParsedQuery
 	var words []string
 	for _, token := range queryTokens(raw) {
-		if !parsed.addModifier(token) {
-			parsed.addQueryConditions(token)
-			words = append(words, normalizeQueryTokenDashes(token))
+		if parsed.addModifier(token) || parsed.addQueryConditions(token) {
+			continue
 		}
+		words = append(words, normalizeQueryTokenDashes(token))
 	}
 	parsed.addQueryWords(strings.Join(words, " "))
 
@@ -77,6 +83,17 @@ func RequestWithParsedQuery(req Request) Request {
 	if len(req.RequiredLiterals) == 0 {
 		req.RequiredLiterals = parsed.RequiredLiterals
 	}
+	if len(req.RequiredAdjacent) == 0 {
+		req.RequiredAdjacent = parsed.RequiredAdjacent
+	}
+	if len(req.ExcludedLiterals) == 0 {
+		req.ExcludedLiterals = parsed.ExcludedLiterals
+	}
+	req.ExcludedInURL = append(req.ExcludedInURL, parsed.ExcludedInURL...)
+	req.ExcludedTLD = append(req.ExcludedTLD, parsed.ExcludedTLD...)
+	req.ExcludedFileTypes = append(req.ExcludedFileTypes, parsed.ExcludedFileTypes...)
+	req.ExcludedLanguages = append(req.ExcludedLanguages, parsed.ExcludedLanguages...)
+	req.ExcludedAuthors = append(req.ExcludedAuthors, parsed.ExcludedAuthors...)
 	for _, domain := range parsed.ExcludedDomains {
 		appendUniquePhrase(&req.ExcludeDomains, domain)
 	}
@@ -129,7 +146,7 @@ func (p *ParsedQuery) addModifier(token string) bool {
 	case strings.HasPrefix(lower, operatorLanguageSlash):
 		p.Language = strings.ToLower(token[len(operatorLanguageSlash):])
 	case strings.HasPrefix(lower, operatorSite):
-		p.SiteHost = token[len(operatorSite):]
+		p.SiteHost = normalizeDomainConstraint(token[len(operatorSite):])
 	case strings.HasPrefix(lower, operatorInURL):
 		p.InURL = token[len(operatorInURL):]
 	case strings.HasPrefix(lower, operatorTLD):
@@ -151,7 +168,8 @@ func queryTokens(raw string) []string {
 		token  strings.Builder
 		quote  rune
 	)
-	for _, r := range raw {
+	negativeUnclosed := false
+	for index, r := range raw {
 		switch {
 		case quote != 0:
 			token.WriteRune(r)
@@ -159,12 +177,22 @@ func queryTokens(raw string) []string {
 				quote = 0
 			}
 		case (r == '"' || r == '\'') &&
-			(token.Len() == 0 || token.String() == "-" || token.String() == "+"):
+			(token.Len() == 0 || token.String() == "-" || token.String() == "+") &&
+			strings.ContainsRune(raw[index+1:], r):
 			quote = r
 			token.WriteRune(r)
+		case (r == '"' || r == '\'') && token.String() == "-":
+			negativeUnclosed = true
+		case r == '"':
+			continue
+		case r == '\'' && token.Len() == 0:
+			continue
 		case isQuerySpace(r):
 			tokens = appendToken(tokens, &token)
 		default:
+			if negativeUnclosed && token.Len() == 0 {
+				token.WriteByte('-')
+			}
 			token.WriteRune(r)
 		}
 	}
