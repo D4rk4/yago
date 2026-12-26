@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
@@ -82,27 +83,16 @@ func (s enrichingSearcher) filterRemoteResults(
 	if len(terms) == 0 || len(results) == 0 {
 		return results, 0
 	}
-	keep := make([]bool, len(results))
-	kept := 0
-	var unproven []int
-	for index, result := range results {
-		if result.Source != searchcore.SourceRemote ||
-			s.matches(ctx, visibleResultContent(result), terms, result.Language) ||
-			s.matches(ctx, visibleResultText(result), terms, result.Language) {
-			keep[index] = true
-			kept++
-			continue
-		}
-		unproven = append(unproven, index)
-	}
+	unproven := s.unprovenRows(ctx, terms, results)
 	var selected []int
 	if s.enricher != nil && verify != searchcore.VerifyFalse {
-		selected = unproven[:min(len(unproven), max(0, keptRowTarget-kept))]
+		missing := max(0, keptRowTarget-len(results)+len(unproven))
+		selected = unproven[:min(len(unproven), missing)]
 	}
 	outcomes := s.loadSelectedEvidence(ctx, verify, terms, results, selected)
 	filtered := make([]searchcore.Result, 0, len(results))
 	for index, result := range results {
-		if !keep[index] && !outcomes[index].keep {
+		if slices.Contains(unproven, index) && !outcomes[index].keep {
 			continue
 		}
 		if outcomes[index].snippet != "" {
@@ -112,6 +102,23 @@ func (s enrichingSearcher) filterRemoteResults(
 	}
 
 	return filtered, len(results) - len(filtered)
+}
+
+func (s enrichingSearcher) unprovenRows(
+	ctx context.Context,
+	terms []string,
+	results []searchcore.Result,
+) []int {
+	var unproven []int
+	for index, result := range results {
+		if result.Source == searchcore.SourceRemote &&
+			!s.matches(ctx, visibleResultContent(result), terms, result.Language) &&
+			!s.matches(ctx, visibleResultText(result), terms, result.Language) {
+			unproven = append(unproven, index)
+		}
+	}
+
+	return unproven
 }
 
 func (s enrichingSearcher) loadSelectedEvidence(
