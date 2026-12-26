@@ -301,7 +301,7 @@ func TestSearchEndpointDefaultsToFederatedAndMetadataSnippet(t *testing.T) {
 	}
 	got := decodeSearchResponse(t, rec)
 	if search.got.Source != searchcore.SourceGlobal ||
-		search.got.Verify != searchcore.VerifyFalse ||
+		search.got.Verify != searchcore.VerifyIfExist ||
 		search.got.Limit != defaultMaxResults*domainOverfetchFactor ||
 		!search.got.AllowWebFallback ||
 		search.got.SiteHost != "" ||

@@ -92,6 +92,37 @@ func TestBuildSnippetEnricherUsesMorphologicalBodyEvidence(t *testing.T) {
 	}
 }
 
+func TestDefaultTavilySearchAdmitsAPeerRowOnlyByItsPageText(t *testing.T) {
+	pages := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		subject := "granite"
+		if r.URL.Path == "/match" {
+			subject = "basalt"
+		}
+		_, _ = w.Write([]byte(
+			"<html><body>The survey describes zephyr " + subject + " columns.</body></html>",
+		))
+	}))
+	defer pages.Close()
+	rows := make([]searchcore.Result, 0, 2)
+	for _, path := range []string{"/match", "/mismatch"} {
+		rows = append(rows, searchcore.Result{
+			Title: "Field report", URL: pages.URL + path, Snippet: "Field report",
+			Source: searchcore.SourceRemote,
+		})
+	}
+	search := snippetfetch.WithSnippetEnrichment(
+		staticSearcher{resp: searchcore.Response{TotalResults: len(rows), Results: rows}},
+		buildSnippetEnricher(nodeConfig{PeerSnippetFetch: true}, pages.Client()),
+		remoteTextEvidence,
+	)
+	response := runTavilySearch(t, search, "zephyr basalt", "")
+	if len(response.Results) != 1 || response.Results[0].URL != pages.URL+"/match" ||
+		!strings.Contains(response.Results[0].Content, "zephyr basalt") {
+		t.Fatalf("results = %+v", response.Results)
+	}
+}
+
 type staticSearcher struct{ resp searchcore.Response }
 
 func (s staticSearcher) Search(

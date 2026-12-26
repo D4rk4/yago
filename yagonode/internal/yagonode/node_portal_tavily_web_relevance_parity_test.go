@@ -41,20 +41,9 @@ func (p portalTavilyWebResults) Search(
 
 func TestPortalAndTavilyShareWebRelevanceAcrossSearchDepths(t *testing.T) {
 	query := "alpha beta"
-	depths := []struct {
-		name   string
-		value  string
-		verify searchcore.VerifyMode
-	}{
-		{name: "default", verify: searchcore.VerifyFalse},
-		{name: "basic", value: "basic", verify: searchcore.VerifyFalse},
-		{name: "fast", value: "fast", verify: searchcore.VerifyFalse},
-		{name: "ultra-fast", value: "ultra-fast", verify: searchcore.VerifyFalse},
-		{name: "advanced", value: "advanced", verify: searchcore.VerifyIfExist},
-	}
-	for _, depth := range depths {
-		t.Run(depth.name, func(t *testing.T) {
-			assertPortalTavilyWebRelevance(t, query, depth.value, depth.verify)
+	for _, depth := range []string{"", "basic", "fast", "ultra-fast", "advanced"} {
+		t.Run("depth "+depth, func(t *testing.T) {
+			assertPortalTavilyWebRelevance(t, query, depth)
 		})
 	}
 }
@@ -62,7 +51,6 @@ func TestPortalAndTavilyShareWebRelevanceAcrossSearchDepths(t *testing.T) {
 func assertPortalTavilyWebRelevance(
 	t *testing.T,
 	query, depth string,
-	verify searchcore.VerifyMode,
 ) {
 	t.Helper()
 	primary := &portalTavilyEmptyPrimary{}
@@ -100,7 +88,7 @@ func assertPortalTavilyWebRelevance(
 	if !slices.Equal(portalURLs, wantURLs) || !slices.Equal(apiURLs, wantURLs) {
 		t.Fatalf("portal URLs = %v, Tavily URLs = %v, want %v", portalURLs, apiURLs, wantURLs)
 	}
-	assertPortalTavilyRequests(t, primary.requests, verify)
+	assertPortalTavilyRequests(t, primary.requests)
 }
 
 func runTavilySearch(
@@ -137,27 +125,15 @@ func runTavilySearch(
 	return response
 }
 
-func assertPortalTavilyRequests(
-	t *testing.T,
-	requests []searchcore.Request,
-	verify searchcore.VerifyMode,
-) {
+func assertPortalTavilyRequests(t *testing.T, requests []searchcore.Request) {
 	t.Helper()
 	if len(requests) != 2 {
 		t.Fatalf("primary requests = %d, want portal and Tavily", len(requests))
 	}
 	for _, request := range requests {
-		if request.Source != searchcore.SourceGlobal || !request.AllowWebFallback {
-			t.Fatalf("source or web opt-in changed: %+v", request)
+		if request.Source != searchcore.SourceGlobal || !request.AllowWebFallback ||
+			request.Verify != searchcore.VerifyIfExist {
+			t.Fatalf("source, web opt-in, or verify mode changed: %+v", request)
 		}
-	}
-	if requests[0].Verify != searchcore.VerifyIfExist || requests[1].Verify != verify {
-		t.Fatalf(
-			"portal/Tavily verify modes = %q/%q, want %q/%q",
-			requests[0].Verify,
-			requests[1].Verify,
-			searchcore.VerifyIfExist,
-			verify,
-		)
 	}
 }

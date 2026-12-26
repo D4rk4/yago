@@ -368,7 +368,7 @@ func coreRequest(req SearchRequest) (searchcore.Request, error) {
 		InURL:          parsed.InURL,
 		TLD:            parsed.TLD,
 		FileType:       parsed.FileType,
-		Verify:         searchcore.VerifyFalse,
+		Verify:         searchcore.VerifyIfExist,
 		SafeSearch:     req.SafeSearch,
 		SortByDate:     parsed.SortByDate,
 		Near:           parsed.Near,
@@ -384,9 +384,6 @@ func coreRequest(req SearchRequest) (searchcore.Request, error) {
 		MaxDate:          maxDate,
 		MinFirstSeen:     minFirstSeen,
 		MaxFirstSeen:     maxFirstSeen,
-	}
-	if normalizedSearchDepth(req.SearchDepth) == "advanced" {
-		coreReq.Verify = searchcore.VerifyIfExist
 	}
 	if limit == 0 {
 		coreReq.Limit = 0
