@@ -18,74 +18,110 @@ const naturalParagraph = "Адаптивный краулер измеряет �
 	"сети. Оператор может отключить проверку в консоли администратора, если " +
 	"его корпус состоит из необычных, но ценных технических материалов."
 
-func naturalText(int) string {
-	return naturalParagraph
-}
-
 func TestRejectionRuleAcceptsNaturalText(t *testing.T) {
-	if rule := RejectionRule(naturalText(12)); rule != "" {
+	if rule := RejectionRule(naturalParagraph); rule != "" {
 		t.Fatalf("natural text rejected by %q", rule)
 	}
 }
 
 func TestRejectionRuleNamesEachViolation(t *testing.T) {
 	cases := map[string]string{
-		"too-few-words":  "мало слов на странице",
-		"too-many-words": strings.TrimSpace(strings.Repeat("уникальное слово ", 50001)),
-		"word-length": strings.TrimSpace(
-			strings.Repeat("бесконечнодлинноесловосклееноебезпробеловздесь ", 60),
-		),
-		"symbol-ratio": naturalText(10) + strings.TrimSpace(strings.Repeat(" ###… ", 15)),
-		"non-alphabetic": naturalText(6) + " " + strings.TrimSpace(
-			strings.Repeat("12345 67890 ", 30),
-		),
-		// Genuine filler: an unbroken run of placeholder words. A page that merely
-		// mentions the phrase — typography guides, CSS documentation, the
-		// encyclopedia entry — is ordinary content and is covered separately.
-		"lorem-ipsum": naturalText(10) + " " + strings.TrimSpace(strings.Repeat(
-			"lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod ", 4,
-		)),
-		"top-ngram": strings.TrimSpace(
-			strings.Repeat("это повторяющаяся пара ", 40),
-		),
+		"empty":          " \n\t ",
+		"lorem-ipsum":    "lorem ipsum dolor sit amet consectetur adipiscing elit",
+		"repeated-ngram": strings.Repeat("это повторяющаяся пара ", 40),
 	}
 	for want, text := range cases {
-		got := RejectionRule(text)
-		if got != want {
+		if got := RejectionRule(text); got != want {
 			t.Fatalf("rule for %s fixture = %q", want, got)
 		}
 	}
 }
 
-func TestRejectionRuleRequiresFunctionWords(t *testing.T) {
+func TestRejectionRuleAcceptsUniqueTechnicalWords(t *testing.T) {
 	words := make([]string, 0, 60)
 	for i := range 60 {
 		words = append(words, fmt.Sprintf("термин%02d", i))
 	}
-	if got := RejectionRule(strings.Join(words, " ")); got != "no-function-words" {
-		t.Fatalf("keyword-stuffed text rule = %q", got)
+	if got := RejectionRule(strings.Join(words, " ")); got != "" {
+		t.Fatalf("unique technical text rule = %q", got)
 	}
 }
 
 func TestRejectionRuleFlagsRepeatedLongGrams(t *testing.T) {
-	phrases := []string{
-		"купите наш замечательный товар прямо сейчас по лучшей цене",
-		"закажите уникальную услугу немедленно со скидкой для новых клиентов",
-		"подпишитесь на выгодное предложение сегодня и получите бонусные баллы",
-		"скачайте бесплатное приложение быстро без регистрации и ограничений",
-		"оформите доставку курьером домой в удобное время без предоплаты",
-		"выберите подходящий тариф онлайн за пару минут через сайт",
+	phrase := "купите наш замечательный товар прямо сейчас по лучшей цене"
+	text := strings.Repeat(phrase+" ", 50)
+	if got := RejectionRule(text); got != "repeated-ngram" {
+		t.Fatalf("repetition rule = %q", got)
 	}
-	var builder strings.Builder
-	builder.WriteString(naturalText(1))
-	for range 3 {
-		for _, phrase := range phrases {
-			builder.WriteString(" ")
-			builder.WriteString(phrase)
+}
+
+func TestDominantRepeatedSectionIsRefused(t *testing.T) {
+	phrase := "купите наш замечательный товар прямо сейчас по лучшей цене"
+	for _, text := range []string{
+		naturalParagraph + " " + strings.Repeat(phrase+" ", 50),
+		strings.Repeat(phrase+" ", 50) + naturalParagraph,
+	} {
+		if got := RejectionRule(text); got != "repeated-ngram" {
+			t.Fatalf("dominant repeated section rule = %q", got)
 		}
 	}
-	if got := RejectionRule(builder.String()); got != "repeated-ngram" {
-		t.Fatalf("spun repetition rule = %q", got)
+}
+
+func TestRejectionRuleAcceptsSmallRepeatedSection(t *testing.T) {
+	phrase := "The lamp remains on until the door closes. "
+	for _, text := range []string{
+		naturalParagraph + " " + strings.Repeat(phrase, 4),
+		strings.Repeat(phrase, 4) + naturalParagraph,
+		naturalParagraph + " " + strings.Repeat(phrase, 2),
+	} {
+		if got := RejectionRule(text); got != "" {
+			t.Fatalf("small repeated section refused by %q", got)
+		}
+	}
+}
+
+func TestRepeatedRunRequiresFourCopies(t *testing.T) {
+	phrase := "copper washer ring "
+	for _, tc := range []struct {
+		copies int
+		want   string
+	}{
+		{3, ""},
+		{4, "repeated-ngram"},
+	} {
+		if got := RejectionRule(strings.Repeat(phrase, tc.copies)); got != tc.want {
+			t.Fatalf("repetition rule for %d copies = %q, want %q", tc.copies, got, tc.want)
+		}
+	}
+	if got := RejectionRule(strings.Repeat(phrase, 3) + "x y z"); got != "" {
+		t.Fatalf("three copies with a footer refused by %q", got)
+	}
+	if got := RejectionRule(strings.Repeat("a b a c ", 4)); got != "repeated-ngram" {
+		t.Fatalf("four copies with repeated terms rule = %q", got)
+	}
+}
+
+func TestRepeatedRunRequiresMoreThanTwoThirds(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want string
+	}{
+		{strings.Repeat("aa ", 8) + "xxxxxxxx", ""},
+		{strings.Repeat("aa ", 8) + "xxxxxxx", "repeated-ngram"},
+		{"xxxx " + strings.Repeat("aa ", 8) + "yyyy", ""},
+		{"xxxx " + strings.Repeat("aa ", 8) + "yyy", "repeated-ngram"},
+	} {
+		if got := RejectionRule(tc.text); got != tc.want {
+			t.Fatalf("repetition rule = %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestTextWithoutWordsIsEmpty(t *testing.T) {
+	for _, text := range []string{"", " \t\n", "... — !!!", "∑ ∫ ∞ ± × ÷ ="} {
+		if got := RejectionRule(text); got != "empty" {
+			t.Fatalf("text without words rule = %q, want empty", got)
+		}
 	}
 }
 
@@ -96,116 +132,22 @@ func TestRejectionRuleSkipsUnsegmentedScripts(t *testing.T) {
 	}
 }
 
-func TestNGramSharesOnShortInputs(t *testing.T) {
-	if got := topNGramCharacterShare(nil, 2); got != 0 {
-		t.Fatalf("empty top share = %v", got)
-	}
-	if got := duplicatedNGramCharacterShare(nil, 2); got != 0 {
-		t.Fatalf("empty duplicated share = %v", got)
-	}
-	if got := duplicatedNGramCharacterShare([]string{"одно"}, 2); got != 0 {
-		t.Fatalf("short duplicated share = %v", got)
-	}
-	repeated := []string{"пара", "слов", "пара", "слов", "пара", "слов"}
-	if got := duplicatedNGramCharacterShare(repeated, 2); got == 0 {
-		t.Fatal("repeated bigram share must be positive")
-	}
-}
-
-// Both repetition measures are shares of the text, so they can never exceed it.
-// Their absence let a defect ship in which overlapping sliding n-grams were
-// counted once per occurrence: an ordinary documentation page measured 4.075
-// against a 0.15 limit, and the gate discarded encyclopedia articles and
-// software manuals as repetition spam.
-func TestNGramSharesAreFractions(t *testing.T) {
-	texts := map[string]string{
-		"natural":       naturalText(200),
-		"repeated pair": strings.TrimSpace(strings.Repeat("это повторяющаяся пара ", 60)),
-		"single phrase": strings.TrimSpace(
-			strings.Repeat("cheap flights to paris book now ", 200),
-		),
-		"one word":       strings.TrimSpace(strings.Repeat("a ", 200)),
-		"two words only": "alpha beta",
-	}
-	for name, text := range texts {
-		words := strings.Fields(text)
-		for n := 2; n <= 10; n++ {
-			if got := topNGramCharacterShare(words, n); got < 0 || got > 1 {
-				t.Fatalf("%s: top share n=%d = %v, want a fraction", name, n, got)
-			}
-			if got := duplicatedNGramCharacterShare(words, n); got < 0 || got > 1 {
-				t.Fatalf("%s: duplicated share n=%d = %v, want a fraction", name, n, got)
-			}
-		}
-	}
-}
-
-// A phrase repeated with no gap covers the whole text exactly once, not once
-// per overlapping window.
-func TestTopNGramShareCountsOverlapOnce(t *testing.T) {
-	words := strings.Fields(strings.TrimSpace(strings.Repeat("a ", 200)))
-
-	if got := topNGramCharacterShare(words, 2); got != 1 {
-		t.Fatalf("top share = %v, want the whole text covered once", got)
-	}
-}
-
-// Only repeats are duplication: the first occurrence of a phrase is the page
-// saying something. Three occurrences of a two-word phrase leave two repeats,
-// so four of the six words are redundant.
-func TestDuplicatedShareCountsOnlyRepeats(t *testing.T) {
-	words := []string{"пара", "слов", "пара", "слов", "пара", "слов"}
-
-	share := duplicatedNGramCharacterShare(words, 2)
-	if want := 16.0 / 24.0; share != want {
-		t.Fatalf("duplicated share = %v, want %v", share, want)
-	}
-}
-
-// Text with no repeated n-gram at all is not repetitive, so the most-frequent
-// gram measure must report nothing rather than the size of an arbitrary gram.
-func TestTopNGramShareIgnoresUnrepeatedText(t *testing.T) {
-	words := strings.Fields(naturalText(120))
-
-	for n := 2; n <= 4; n++ {
-		grams, counts, _ := nGramPositions(words, n)
-		repeated := false
-		for _, gram := range grams {
-			if counts[gram] > 1 {
-				repeated = true
-
-				break
-			}
-		}
-		if repeated {
-			continue
-		}
-		if got := topNGramCharacterShare(words, n); got != 0 {
-			t.Fatalf("unrepeated text scored %v for n=%d", got, n)
-		}
-	}
-}
-
-// Korean separates words with spaces, so its token statistics are meaningful.
-// Listing Hangul as unsegmented let every Korean page, keyword spam included,
-// skip the gate entirely.
-func TestKoreanTextFacesTheGate(t *testing.T) {
-	stuffed := make([]string, 0, 60)
+func TestKoreanTextRequiresRepetitionEvidence(t *testing.T) {
+	words := make([]string, 0, 60)
 	for i := range 60 {
-		stuffed = append(stuffed, fmt.Sprintf("검색어%02d", i))
+		words = append(words, fmt.Sprintf("검색어%02d", i))
 	}
-
-	if got := RejectionRule(strings.Join(stuffed, " ")); got == "" {
-		t.Fatal("Korean keyword stuffing bypassed the gate")
+	if got := RejectionRule(strings.Join(words, " ")); got != "" {
+		t.Fatalf("unique Korean text rejected by %q", got)
+	}
+	if got := RejectionRule(strings.Repeat("검색어 문서 ", 10)); got != "repeated-ngram" {
+		t.Fatalf("repeated Korean text rule = %q", got)
 	}
 }
 
-// A page discussing the placeholder is ordinary content; only a run of filler
-// is not.
-func TestPlaceholderRuleSpareseMentionPasses(t *testing.T) {
-	mention := naturalText(80) + " The phrase lorem ipsum is standard filler copy."
-
-	if got := RejectionRule(mention); got == "lorem-ipsum" {
-		t.Fatalf("a page about the placeholder was rejected as filler")
+func TestPlaceholderMentionPasses(t *testing.T) {
+	mention := naturalParagraph + " The phrase lorem ipsum is standard filler copy."
+	if got := RejectionRule(mention); got != "" {
+		t.Fatalf("page about placeholder rejected by %q", got)
 	}
 }

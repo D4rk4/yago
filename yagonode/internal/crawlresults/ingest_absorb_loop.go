@@ -10,6 +10,7 @@ import (
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagomodel"
+	"github.com/D4rk4/yago/yagonode/internal/contentprior"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
 
@@ -52,7 +53,7 @@ func (c *IngestConsumer) absorbAuthorized(ctx context.Context, delivery IngestDe
 		c.absorbRemoval(ctx, delivery)
 		return
 	}
-	if !c.passesGates(ctx, delivery) || !c.admitRedirectSource(ctx, delivery) {
+	if !c.passesGates(ctx, &delivery) || !c.admitRedirectSource(ctx, delivery) {
 		return
 	}
 	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
@@ -79,12 +80,12 @@ func (c *IngestConsumer) absorbAuthorized(ctx context.Context, delivery IngestDe
 		return
 	}
 	defer c.releaseIngestDocumentLineages(reservation)
-	if c.absorbComparedDocument(ctx, delivery, reservation) {
+	if c.skipProtectedDocument(ctx, delivery, reservation) {
 		return
 	}
 	if deferred := c.storeReservedDocument(
 		ctx,
-		delivery,
+		&delivery,
 		delivery.Batch,
 		reservation,
 	); deferred {
@@ -101,7 +102,7 @@ func (c *IngestConsumer) absorbAuthorized(ctx context.Context, delivery IngestDe
 // is acked. A purge failure redelivers so the tombstone is retried; a malformed
 // source URL is a poison batch and is dropped.
 func (c *IngestConsumer) absorbRemoval(ctx context.Context, delivery IngestDelivery) {
-	if !c.passesGates(ctx, delivery) || !c.admitRedirectSource(ctx, delivery) {
+	if !c.passesGates(ctx, &delivery) || !c.admitRedirectSource(ctx, delivery) {
 		return
 	}
 	prepared := c.prepareIngestEvidence(ctx, []IngestDelivery{delivery})
@@ -154,31 +155,25 @@ func (c *IngestConsumer) purgeRemoval(ctx context.Context, delivery IngestDelive
 // passesGates runs the per-delivery admission gates — wire validity, profile
 // ownership, and the content-quality rule — handling rejection and redelivery
 // itself; it reports whether the delivery may proceed to storage.
-func (c *IngestConsumer) passesGates(ctx context.Context, delivery IngestDelivery) bool {
+func (c *IngestConsumer) passesGates(ctx context.Context, delivery *IngestDelivery) bool {
 	batch := delivery.Batch
 	if reason := batchRejectionReason(batch); reason != "" {
-		c.reject(ctx, delivery, reason)
+		c.reject(ctx, *delivery, reason)
 
 		return false
 	}
 	owned, err := c.owner.OwnsProfile(ctx, batch.ProfileHandle)
 	if err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "ownership check", err)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "ownership check", err)
 
 		return false
 	}
 	if !owned {
-		c.reject(ctx, delivery, "unowned profile")
+		c.reject(ctx, *delivery, "unowned profile")
 
 		return false
 	}
-	if rule := c.qualityRejectionRule(batch); rule != "" {
-		c.rejectLowQuality(ctx, delivery, rule)
-
-		return false
-	}
-
-	return true
+	return c.admitQuality(ctx, delivery)
 }
 
 // absorbTail persists the batch's URL metadata and postings and acknowledges
@@ -228,12 +223,12 @@ func (c *IngestConsumer) storeDocument(
 	delivery IngestDelivery,
 	batch yagocrawlcontract.IngestBatch,
 ) bool {
-	return c.storeReservedDocument(ctx, delivery, batch, nil)
+	return c.storeReservedDocument(ctx, &delivery, batch, nil)
 }
 
 func (c *IngestConsumer) storeReservedDocument(
 	ctx context.Context,
-	delivery IngestDelivery,
+	delivery *IngestDelivery,
 	batch yagocrawlcontract.IngestBatch,
 	reservation documentstore.DocumentLineageReservation,
 ) bool {
@@ -241,20 +236,20 @@ func (c *IngestConsumer) storeReservedDocument(
 		return false
 	}
 
-	doc := documentFromIngestWithSafety(batch.Document, c.safety)
+	doc := c.prepareDocument(delivery, batch.Document)
 	docs, err := c.canonicalIngestDocuments(
 		ctx,
 		reservation,
 		[]documentstore.Document{doc},
 	)
 	if err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "document canonicalization", err)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "document canonicalization", err)
 
 		return true
 	}
 	projection, err := c.prepareDocumentClusters(ctx, docs)
 	if err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "content cluster", err)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "content cluster", err)
 
 		return true
 	}
@@ -262,25 +257,26 @@ func (c *IngestConsumer) storeReservedDocument(
 	docs = projection.documents
 	receipt, err := c.documents.Receive(ctx, docs)
 	if err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "document store", err)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "document store", err)
 		return true
 	}
 	if receipt.Busy {
-		c.redeliver(ctx, delivery, batch.SourceURL, "document store at capacity", nil)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "document store at capacity", nil)
 		return true
 	}
+	clearRefusedQualityEvidence(delivery, receipt)
 	docs = c.committedDocuments(receipt, docs)
 	if projection.replay {
 		docs = projection.documents
 	}
 	if c.index != nil {
 		if err := c.indexDocuments(ctx, docs); err != nil {
-			c.redeliver(ctx, delivery, batch.SourceURL, "search index", err)
+			c.redeliver(ctx, *delivery, batch.SourceURL, "search index", err)
 			return true
 		}
 	}
 	if err := projection.finalize(ctx); err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "content cluster finalization", err)
+		c.redeliver(ctx, *delivery, batch.SourceURL, "content cluster finalization", err)
 
 		return true
 	}
@@ -290,15 +286,12 @@ func (c *IngestConsumer) storeReservedDocument(
 
 // qualityRejectionRule names the quality rule the batch's document text
 // violates, or "" when the batch may be absorbed (no gate, no document, or
-// text worth indexing). The gate's Gopher/C4 heuristics model WEB PAGES —
-// word-count floors and boilerplate ratios; a parsed document format (PDF
-// bulletin, vCard, image or audio metadata) legitimately extracts a handful
+// text worth indexing). The gate checks web pages. A parsed document format
+// (PDF bulletin, vCard, image or audio metadata) legitimately extracts a handful
 // of words, so only web-page content types face the gate (CRAWL-17 wrap-up:
 // a real 1999 PDF was fetched, parsed, and then silently dropped here).
 func (c *IngestConsumer) qualityRejectionRule(batch yagocrawlcontract.IngestBatch) string {
-	if c.quality == nil || !hasDocument(batch.Document) ||
-		batch.Document.ExtractedText == "" ||
-		!webPageContentType(batch.Document.ContentType) {
+	if c.quality == nil || !qualityGateDocument(batch) {
 		return ""
 	}
 
@@ -325,9 +318,22 @@ func (c *IngestConsumer) rejectLowQuality(
 	delivery IngestDelivery,
 	rule string,
 ) {
+	c.recordQualityRefusal(ctx, delivery, rule)
+	if err := rejectIngestDelivery(ctx, delivery, rule); err != nil {
+		slog.WarnContext(ctx, msgIngestAckFailed,
+			slog.String("sourceUrl", delivery.Batch.SourceURL), slog.Any("error", err))
+	}
+}
+
+func (c *IngestConsumer) recordQualityRefusal(
+	ctx context.Context,
+	delivery IngestDelivery,
+	rule string,
+) {
 	if c.observer != nil {
 		c.observer.ObserveLowQuality()
 	}
+	c.observeQualityRefusal(rule)
 	// Info, not Debug: this is a silent page loss. Production runs at INFO, so
 	// a Debug line meant an operator watching pages vanish had nothing to grep
 	// and only an aggregate counter to go on.
@@ -335,10 +341,6 @@ func (c *IngestConsumer) rejectLowQuality(
 		slog.String("sourceUrl", delivery.Batch.SourceURL),
 		slog.String("rule", rule))
 	c.recordRejectedFetch(ctx, delivery)
-	if err := rejectIngestDelivery(ctx, delivery, rule); err != nil {
-		slog.WarnContext(ctx, msgIngestAckFailed,
-			slog.String("sourceUrl", delivery.Batch.SourceURL), slog.Any("error", err))
-	}
 }
 
 // rejectIngestDelivery consumes a delivery whose document was refused, telling
@@ -457,6 +459,14 @@ func documentFromIngestWithSafety(
 	doc yagocrawlcontract.DocumentIngest,
 	classifier ContentSafetyClassifier,
 ) documentstore.Document {
+	return documentFromIngestWithEvidence(doc, classifier, contentprior.Analyze(doc.ExtractedText))
+}
+
+func documentFromIngestWithEvidence(
+	doc yagocrawlcontract.DocumentIngest,
+	classifier ContentSafetyClassifier,
+	evidence contentprior.Evidence,
+) documentstore.Document {
 	return documentstore.Document{
 		ExtractionGeneration:        doc.ExtractionGeneration,
 		CanonicalURL:                doc.CanonicalURL,
@@ -464,7 +474,7 @@ func documentFromIngestWithSafety(
 		Title:                       doc.Title,
 		Headings:                    slices.Clone(doc.Headings),
 		ExtractedText:               doc.ExtractedText,
-		ContentQuality:              contentQualityFromText(doc.ExtractedText),
+		ContentQuality:              storedContentQuality(evidence),
 		ContentSafety:               contentSafetyFromIngest(doc, classifier),
 		RawContentReference:         doc.RawContentReference,
 		Language:                    doc.Language,

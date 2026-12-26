@@ -87,6 +87,29 @@ The cancellation command waits if the worker is disconnected.
 A canceled or finished run can remain in recent history.
 **Restart** submits a new run.
 
+## Retry selected quality refusals
+
+The node logs a quality refusal at INFO with the source URL and rule.
+A crawl run page also shows up to 64 recent URL outcomes and their reasons.
+Both sources are bounded by their retention. They are not a complete refusal archive.
+A first refusal does not create a refresh schedule.
+An existing schedule can move to a longer interval after a refusal.
+The node preserves any earlier stored version.
+
+Use a retained URL list only after you review the pages and crawl permission.
+Protect the list and logs as operational data.
+Open **Admin → Crawler** and enter selected URLs in **Seed URLs**.
+Select **Single URL** and set **Maximum depth** to `0`.
+Set a finite **Maximum pages for this crawl run** under **Expert options**.
+Keep robots and TLS checks enabled. Start a small run and inspect its outcomes.
+Repeat with another reviewed batch only when capacity permits.
+Do not start a mass recrawl.
+
+If the URLs are absent from retained logs and run outcomes, the node cannot list
+all first-time refusals. Use an independently retained authorized URL list, or
+wait for discovery or an existing refresh schedule. A changed gate does not
+restore a refused page without a new fetch.
+
 ## Prevent the queues from filling again
 
 Pause or delete unwanted recurring schedules on the Crawler page.

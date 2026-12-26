@@ -34,7 +34,9 @@ func TestDocumentFromIngestComputesContentQualityEvidence(t *testing.T) {
 }
 
 func TestContentQualityFromTextKeepsUnknownEvidenceNeutral(t *testing.T) {
-	got := contentQualityFromText("short text")
+	got := documentFromIngest(
+		yagocrawlcontract.DocumentIngest{ExtractedText: "short text"},
+	).ContentQuality
 	if !reflect.DeepEqual(got, documentstore.ContentQualityEvidence{}) {
 		t.Fatalf("ContentQuality = %#v, want zero evidence", got)
 	}

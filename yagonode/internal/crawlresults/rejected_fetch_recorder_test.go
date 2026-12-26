@@ -97,7 +97,7 @@ func TestAcceptedPageIsNotRecordedAsRejected(t *testing.T) {
 	refused := 0
 	delivery := rejectedDelivery(&refused)
 	delivery.Batch.Document = yagocrawlcontract.DocumentIngest{}
-	if !consumer.passesGates(t.Context(), delivery) || len(probe.urls) != 0 || refused != 0 {
+	if !consumer.passesGates(t.Context(), &delivery) || len(probe.urls) != 0 || refused != 0 {
 		t.Fatalf("fetches = %v, refused = %d", probe.urls, refused)
 	}
 }

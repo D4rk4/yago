@@ -22,6 +22,7 @@ type Evidence struct {
 	SymbolFraction       float64
 	AlphabeticFraction   float64
 	UniqueTokenFraction  float64
+	RepetitionFraction   float64
 	SpamRisk             float64
 }
 
@@ -57,7 +58,8 @@ func Analyze(text string) Evidence {
 	functionScore := clamp01(functionWordFraction / idealFunctionFraction)
 	symbolScore := 1 - clamp01(symbolFraction/maxSymbolFraction)
 	alphabeticScore := clamp01(alphabeticFraction / idealAlphabeticFraction)
-	quality := functionScore * (symbolScore + alphabeticScore) / 2
+	repetition := repeatedPhraseFraction(words)
+	quality := functionScore * (symbolScore + alphabeticScore) / 2 * (1 - repetition)
 	spamRisk := 1 - quality
 
 	return Evidence{
@@ -67,6 +69,7 @@ func Analyze(text string) Evidence {
 		SymbolFraction:       symbolFraction,
 		AlphabeticFraction:   alphabeticFraction,
 		UniqueTokenFraction:  uniqueTokenFraction,
+		RepetitionFraction:   repetition,
 		SpamRisk:             spamRisk,
 	}
 }
@@ -98,7 +101,7 @@ func unsegmentedScript(text string) bool {
 			continue
 		}
 		letters++
-		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana,
+		if r > unicode.MaxASCII && unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana,
 			unicode.Hangul, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar) {
 			unsegmented++
 		}

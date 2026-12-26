@@ -31,7 +31,7 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 
 	admitted := make([]IngestDelivery, 0, len(group))
 	for _, delivery := range group {
-		if c.passesGates(ctx, delivery) && c.admitRedirectSource(ctx, delivery) {
+		if c.passesGates(ctx, &delivery) && c.admitRedirectSource(ctx, delivery) {
 			admitted = append(admitted, delivery)
 		}
 	}
@@ -65,6 +65,7 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 		return
 	}
 	defer c.releaseIngestDocumentLineages(reservation)
+	regular = c.preserveTextOnEmptyPage(ctx, regular)
 
 	withDocs := make([]IngestDelivery, 0, len(regular))
 	docs := make([]documentstore.Document, 0, len(regular))
@@ -76,7 +77,7 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 
 			continue
 		}
-		doc := documentFromIngestWithSafety(batch.Document, c.safety)
+		doc := c.prepareDocument(&delivery, batch.Document)
 		withDocs = append(withDocs, delivery)
 		docs = append(docs, doc)
 	}
@@ -147,6 +148,8 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 // its group's stores committed.
 func (c *IngestConsumer) finishAbsorbed(ctx context.Context, delivery IngestDelivery) {
 	batch := delivery.Batch
+	c.recordEmptyRefusals(ctx, delivery.emptyRefusals)
+	c.observeQualityDemotion(delivery)
 	if c.observer != nil {
 		c.observer.ObserveAbsorbed(
 			len(batch.Document.ExtractedText),
@@ -319,6 +322,7 @@ func (c *IngestConsumer) storeReservedDocumentGroup(
 
 		return false
 	}
+	clearGroupRefusedQualityEvidence(deliveries, receipt)
 	docs = c.committedDocuments(receipt, docs)
 	if projection.replay {
 		docs = projection.documents

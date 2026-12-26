@@ -117,6 +117,11 @@ together, so upgrade a node and its crawlers to the same release.
   and ingest gRPC channels with durable leased orders and backpressured
   at-least-once ingest. Either side can restart on its own: committed pages
   stay, and the crawler adopts its unfinished leases again.
+- The intake quality gate refuses pages without useful text or metadata, dominant
+  placeholder text, and dominant periodic repetition. Short or technical text can
+  enter the index. A title, heading, or image can admit a page without extracted
+  words. An empty render cannot replace stored text. Soft signs use the existing
+  content-quality score. A refusal preserves an earlier version.
 - One live fleet-wide ceiling, `crawler.max_pages_per_second` (default 10, `0`
   for unlimited), limits page-fetch starts across every crawler and run.
 - Configuration → Crawler owns the crawler runtime policy: redirects, depth,
