@@ -15,8 +15,10 @@ Web search stays disabled in the deployment examples. Setting
 `YAGO_WEB_FALLBACK_PRIVACY=enabled` now sends a search to external engines when
 fewer than 100 verified unique primary candidates remain, including nonempty
 answers. The runtime Admin selector provides the same choice. Conditional
-searches reserve one second for web work inside the 3.6-second total deadline;
-`YAGO_WEB_FALLBACK_TIMEOUT` remains a per-engine ceiling clipped by that budget.
+searches reserve one second for web work inside the 4.5-second total deadline.
+`YAGO_WEB_FALLBACK_TIMEOUT` remains a per-engine ceiling within that budget.
+The swarm search default is 2500 ms. An existing explicit
+`YAGO_SEARCH_REMOTE_TIMEOUT` value stays in effect until an operator changes it.
 
 ## Filesystem layout
 

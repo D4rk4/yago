@@ -4,7 +4,7 @@ Date: 2026-11-23
 
 ## Status
 
-Accepted
+Superseded by [ADR-0100](0100-allow-interactive-search-4-5-seconds.md).
 
 Amends the time budget in
 [ADR-0084](0084-supplement-incomplete-primary-search-with-bounded-web-results.md).

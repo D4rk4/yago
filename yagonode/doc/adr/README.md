@@ -109,7 +109,7 @@ version from `PATH`.
 | [0088](0088-share-pdf-text-reading-between-node-and-crawler.md) | Share PDF text reading between node and crawler | Accepted |
 | [0089](0089-record-deliberate-reusable-api-changes-against-one-baseline.md) | Record deliberate reusable API changes against one baseline | Accepted |
 | [0090](0090-evaluate-relaxed-minimum-match-only-at-complete-candidates.md) | Evaluate relaxed minimum match only at complete candidates | Accepted |
-| [0091](0091-allow-interactive-search-3-6-seconds.md) | Allow interactive search 3.6 seconds | Accepted |
+| [0091](0091-allow-interactive-search-3-6-seconds.md) | Allow interactive search 3.6 seconds | Superseded by [ADR-0100](0100-allow-interactive-search-4-5-seconds.md) |
 | [0092](0092-reject-a-durable-rwi-staging-log.md) | Reject a durable RWI staging log | Accepted |
 | [0093](0093-persist-rwi-shard-filters-across-clean-restarts.md) | Persist RWI shard filters across clean restarts | Accepted |
 | [0094](0094-read-the-dht-candidate-window-in-random-order.md) | Read the DHT candidate window in random order | Accepted |
@@ -117,3 +117,6 @@ version from `PATH`.
 | [0096](0096-startup-compaction-for-mostly-free-crawl-state.md) | Startup compaction for a mostly free crawl state | Accepted |
 | [0097](0097-alternate-vault-write-admission-between-writer-classes.md) | Alternate vault write admission between writer classes | Accepted |
 | [0098](0098-send-each-peer-a-time-below-the-local-timeout.md) | Send each peer a time below the local timeout | Accepted |
+| [0099](0099-send-content-words-and-cache-the-first-swarm-round.md) | Send content words and cache the first swarm round | Accepted |
+| [0100](0100-allow-interactive-search-4-5-seconds.md) | Allow interactive search 4.5 seconds | Accepted |
+| [0101](0101-prove-peer-rows-with-the-page-text-at-every-search-depth.md) | Prove peer rows with the page text at every search depth | Accepted |

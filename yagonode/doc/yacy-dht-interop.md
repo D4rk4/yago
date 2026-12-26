@@ -76,14 +76,19 @@ and secondary metadata calls feed one request-scoped lifecycle reduction: any
 successful response wins over a transport failure for that peer, while invalid
 protocol data changes reputation without cooling the peer.
 
+The swarm searcher sends content words. If no content word remains, it sends all
+words. The word hashes and negotiated evidence requirements use the same words.
+Evidence ordinals refer to their positions in the original query.
+
 A multiword primary search carries stock YaCy `abstracts=auto`. Exact secondary
-recovery consumes the abstracts returned by those primary calls and does not
-issue separate per-term abstract probes. The intersected URL set produces at
-most one stock-compatible secondary request per peer, carrying the term hashes
-and URL hashes that peer reported. This matches Java YaCy's
-`SecondarySearchSuperviser` call shape and remains within its short repeated-call
-throttle. Morphology expansion keeps its separately bounded explicit abstract
-work under the same total call budget.
+recovery uses those abstracts without separate per-term abstract probes. The
+second round runs only when the first round returned fewer than 10 unique rows.
+It excludes URLs returned in the first round before it limits the selected URLs.
+The join can use at most 65,536 index-abstract entries for one query. Each peer
+receives at most one stock-compatible second-round request. It carries the term
+hashes and URL hashes that peer reported. This matches Java YaCy's
+`SecondarySearchSuperviser` call shape. Morphology expansion keeps its separately
+bounded abstract work under the same 32-attempt total.
 
 Every received resource must carry an enhanced-base64, fixed-order 20-column
 `wi` WordReference whose URL hash equals the resource URL hash. The complete
