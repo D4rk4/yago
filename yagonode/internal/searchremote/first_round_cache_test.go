@@ -91,6 +91,28 @@ func TestRepeatedQuerySendsOnlyTheIncompleteSecondRound(t *testing.T) {
 	}
 }
 
+func TestRecalledRowsCountAgainstTheRowLimitOfTheQuery(t *testing.T) {
+	peer := &twoRoundPeer{
+		t: t, rows: numberedHashes("row", 2), joined: numberedHashes("join", 3),
+		secondRoundFailures: 1,
+	}
+	swarm := cachingSearcher(t, peer)
+	req := twoWordRequest()
+	searchedURLs(t.Context(), t, swarm, req)
+	swarm.report = newFanOutReport()
+	for _, limit := range []struct{ remaining, rows int }{{1, 2}, {2, 2}, {3, 3}} {
+		budget := newRemoteQueryBudget()
+		budget.resultEntriesRemaining = limit.remaining
+		response, _ := swarm.searchExact(
+			t.Context(), req, identityQueryMatchEvidenceBinding(req.Terms),
+			&reputationSession{}, budget,
+		)
+		if len(response.Results) != limit.rows {
+			t.Fatalf("remaining %d: rows = %d", limit.remaining, len(response.Results))
+		}
+	}
+}
+
 func TestFirstRoundWithoutRowsIsAskedAgain(t *testing.T) {
 	peer := &twoRoundPeer{t: t}
 	swarm := cachingSearcher(t, peer)

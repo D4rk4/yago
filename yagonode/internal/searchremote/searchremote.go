@@ -323,6 +323,7 @@ func (s searcher) searchExact(
 	if recalled {
 		s.report.firstRoundCached = true
 		reputation = reputation.withoutObservations()
+		budget.chargeRecalledRows(round.results)
 	} else {
 		round = s.askFirstRound(ctx, req, evidenceBinding, reputation, budget)
 		if ctx.Err() == nil {

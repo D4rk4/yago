@@ -76,6 +76,13 @@ func newRemoteQueryBudget() *remoteQueryBudget {
 	}
 }
 
+func (budget *remoteQueryBudget) chargeRecalledRows(results []peerSearchResult) {
+	for _, result := range results {
+		budget.resultEntriesRemaining -= len(result.response.Resources)
+	}
+	budget.resultEntriesRemaining = max(0, budget.resultEntriesRemaining)
+}
+
 func distributedLimits(total, slots, maximum int) []int {
 	if slots == 0 {
 		return nil
