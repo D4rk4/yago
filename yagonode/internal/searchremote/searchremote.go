@@ -205,19 +205,23 @@ func (s searcher) Search(
 	}
 	reputation, reputationErr := s.beginReputation(ctx)
 	budget := newRemoteQueryBudget()
+	words := selectSwarmQueryWords(req.Terms)
+	swarmReq := req
+	swarmReq.Terms = words.terms
 
 	var answered bool
-	if variants := s.swarmMorphologyVariants(req); len(variants) > 1 {
-		response, answered = s.searchVariants(ctx, req, variants, reputation, budget)
+	if variants := s.swarmMorphologyVariants(swarmReq); len(variants) > 1 {
+		response, answered = s.searchVariants(ctx, swarmReq, variants, reputation, budget)
 	} else {
 		response, answered = s.searchExact(
 			ctx,
-			req,
-			identityQueryMatchEvidenceBinding(req.Terms),
+			swarmReq,
+			identityQueryMatchEvidenceBinding(swarmReq.Terms),
 			reputation,
 			budget,
 		)
 	}
+	response = words.answer(req, response)
 	reputation.flush(ctx)
 	if reputationErr != nil {
 		response.PartialFailures = append(
