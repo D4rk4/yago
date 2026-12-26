@@ -45,8 +45,8 @@ func openCrawlIngestRuntime(
 	)
 	consumer.AdmitGrowth(crawlStateLifecycleAdmission(config.GrowthAdmission))
 	consumer.OrderObservations(observationHistory)
-	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
 	conditional := conditionalRecrawl{frontier: frontier, documents: storage.documentDirectory}
+	consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditional))
 	consumer.RecordConditionalRecrawl(conditional)
 	consumer.TrackContentClusters(storage.contentClusters)
 	evictor := eviction.NewEvictor(

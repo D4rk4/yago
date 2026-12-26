@@ -37,6 +37,9 @@ func (c *IngestConsumer) recordResponseValidators(
 	deliveries []IngestDelivery,
 ) {
 	for _, delivery := range deliveries {
+		if c.validatorsRecordedWithSchedule(delivery) {
+			continue
+		}
 		observation, err := responseValidatorObservation(delivery)
 		if err == nil {
 			err = c.conditional.RecordResponseValidators(ctx, observation)

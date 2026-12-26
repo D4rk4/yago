@@ -81,7 +81,7 @@ func (f *Frontier) recordProfileFetches(
 			observations[index].observation = times.observations[index]
 		}
 	}
-	if err := f.recordFetchBatch(ctx, observations); err != nil {
+	if err := f.recordFetchBatch(ctx, observations, times.validators); err != nil {
 		return fmt.Errorf("record profile fetches: %w", err)
 	}
 

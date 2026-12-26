@@ -38,41 +38,12 @@ func (c conditionalRecrawl) RecordResponseValidators(
 	ctx context.Context,
 	observation crawlresults.ResponseValidatorObservation,
 ) error {
-	if observation.Redirected {
-		if err := c.frontier.BindHTTPValidators(
-			ctx,
-			observation.SourceURL,
-			recrawlfrontier.ValidatorBinding{},
-			observation.ObservedAt,
-			observation.ObservationID,
-		); err != nil {
-			return fmt.Errorf("clear redirect source validators: %w", err)
-		}
-		return nil
-	}
-	if observation.ResponseValidators == nil {
-		return nil
-	}
-	documentURL := acceptedDocumentURL(observation)
-	stored, found, err := c.documents.Document(ctx, documentURL)
-	if err != nil {
-		return fmt.Errorf("read accepted document: %w", err)
-	}
-	if !found || stored.ContentHash != observation.ContentHash ||
-		stored.ExtractionGeneration != observation.ExtractionGeneration {
-		return nil
+	binding, err := c.acceptedValidatorBinding(ctx, observation)
+	if err != nil || binding == nil {
+		return err
 	}
 	if err := c.frontier.BindHTTPValidators(
-		ctx,
-		observation.SourceURL,
-		recrawlfrontier.ValidatorBinding{
-			DocumentURL: documentURL,
-			Validators:  *observation.ResponseValidators,
-			Revision:    storedDocumentRevision(stored),
-			ObservedAt:  observation.ObservedAt,
-		},
-		observation.ObservedAt,
-		observation.ObservationID,
+		ctx, observation.SourceURL, *binding, observation.ObservedAt, observation.ObservationID,
 	); err != nil {
 		return fmt.Errorf("record response validators: %w", err)
 	}

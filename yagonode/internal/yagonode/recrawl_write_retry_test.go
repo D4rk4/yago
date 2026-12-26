@@ -86,20 +86,25 @@ func (b completionRejectingBucket) Put(key vault.Key, value []byte) error {
 	return nil
 }
 
-type failFirstValidatorBind struct {
-	conditionalRecrawl
+type failFirstDocumentRead struct {
+	documentstore.DocumentDirectory
 	fail bool
 }
 
-func (r *failFirstValidatorBind) RecordResponseValidators(
+func (d *failFirstDocumentRead) Document(
 	ctx context.Context,
-	observation crawlresults.ResponseValidatorObservation,
-) error {
-	if r.fail {
-		r.fail = false
-		return errors.New("synthetic validator write failure")
+	url string,
+) (documentstore.Document, bool, error) {
+	if d.fail {
+		d.fail = false
+		return documentstore.Document{}, false, errStoredDocumentUnreadable
 	}
-	return r.conditionalRecrawl.RecordResponseValidators(ctx, observation)
+	document, found, err := d.DocumentDirectory.Document(ctx, url)
+	if err != nil {
+		return documentstore.Document{}, false, fmt.Errorf("read document: %w", err)
+	}
+
+	return document, found, nil
 }
 
 type recrawlRetryRun struct {
@@ -163,8 +168,9 @@ func (run *recrawlRetryRun) open(t *testing.T) {
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
-	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
+	conditional := conditionalRecrawl{frontier: frontier, documents: directory}
+	consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditional))
+	consumer.RecordConditionalRecrawl(conditional)
 	consumer.OrderObservations(history)
 	run.storage, run.frontier, run.directory, run.consumer = storage, frontier, directory, consumer
 }
@@ -455,17 +461,16 @@ func TestFailedValidatorBindingIsRepairedByRedelivery(t *testing.T) {
 	run := openRecrawlRetryRun(t)
 	settled := make(chan string, 1)
 	delivery := run.unchangedDelivery(settled)
-	conditional := &failFirstValidatorBind{
-		conditionalRecrawl: conditionalRecrawl{frontier: run.frontier, documents: run.directory},
-		fail:               true,
-	}
-	run.consumer.RecordConditionalRecrawl(conditional)
+	run.consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditionalRecrawl{
+		frontier:  run.frontier,
+		documents: &failFirstDocumentRead{DocumentDirectory: run.directory, fail: true},
+	}))
 	run.engine.rejectWrites = true
 	run.stream.out <- delivery
 	assertConditionalRetrySettlement(t, run.consumer, settled, "nak")
 	binding, found, err := run.frontier.ValidatorBinding(t.Context(), delivery.Batch.SourceURL)
 	if err != nil || found {
-		t.Fatalf("binding after failed write = %+v, present = %t, error = %v", binding, found, err)
+		t.Fatalf("binding after failed read = %+v, present = %t, error = %v", binding, found, err)
 	}
 	run.reopen(t)
 	run.stream.out <- delivery

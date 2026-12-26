@@ -51,30 +51,16 @@ func (f *Frontier) BindHTTPValidators(
 	observedAt time.Time,
 	observationID string,
 ) error {
-	observation := observationorder.Observation{
-		ObservedAt:    observedAt,
-		ObservationID: observationID,
+	change := validatorChange{
+		url:     url,
+		binding: binding,
+		observation: observationorder.Observation{
+			ObservedAt:    observedAt,
+			ObservationID: observationID,
+		},
 	}
 	if err := f.vault.Update(ctx, func(tx *vault.Txn) error {
-		key := scheduleKey(url)
-		record, found, err := f.records.Get(tx, key)
-		if err != nil {
-			return fmt.Errorf("read recrawl record: %w", err)
-		}
-		if !found || observation.Compare(record.observation()) < 0 {
-			return nil
-		}
-		record.ObservedAt = observation.ObservedAt
-		record.ObservationID = observation.ObservationID
-		record.ValidatorBinding = nil
-		if binding.usable() {
-			record.ValidatorBinding = &binding
-		}
-		if err := f.records.Put(tx, key, record); err != nil {
-			return fmt.Errorf("write recrawl record: %w", err)
-		}
-
-		return nil
+		return f.bindValidatorsInTx(tx, change)
 	}); err != nil {
 		return fmt.Errorf("bind http validators: %w", err)
 	}

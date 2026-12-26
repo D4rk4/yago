@@ -194,7 +194,7 @@ func (f *Frontier) recordFetchesWithSourceModified(
 	for index := range observations {
 		observations[index].unchanged = unchanged
 	}
-	if err := f.recordFetchBatch(ctx, observations); err != nil {
+	if err := f.recordFetchBatch(ctx, observations, times.validators); err != nil {
 		return fmt.Errorf("record fetches: %w", err)
 	}
 

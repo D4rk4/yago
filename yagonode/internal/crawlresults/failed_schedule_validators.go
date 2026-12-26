@@ -21,8 +21,7 @@ func (c *IngestConsumer) clearFailedScheduleValidators(
 	}
 	for _, delivery := range deliveries {
 		batch := delivery.Batch
-		if batch.SourceURL == "" || !hasDocument(batch.Document) ||
-			batch.Document.FetchedAt.IsZero() {
+		if !recrawlSchedulable(batch) {
 			continue
 		}
 		observation, err := responseValidatorObservation(delivery)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 )
 
 type unchangedProfileFetchBatchRecorder interface {
@@ -35,18 +36,20 @@ func observedRecrawlFetches(group []IngestDelivery) ([]ObservedFetch, error) {
 	fetches := make([]ObservedFetch, 0, len(group))
 	for _, delivery := range group {
 		batch := delivery.Batch
-		if batch.SourceURL == "" || !hasDocument(batch.Document) ||
-			batch.Document.FetchedAt.IsZero() {
+		if !recrawlSchedulable(batch) {
 			continue
 		}
-		identity, err := deliveryObservation(delivery)
+		validators, err := responseValidatorObservation(delivery)
 		if err != nil {
 			return nil, err
 		}
 		fetch := ObservedFetch{
 			URL: recrawlScheduleURL(batch), ProfileHandle: batch.ProfileHandle,
 			FetchedAt: batch.Document.FetchedAt, SourceModifiedAt: batch.SourceModifiedAt,
-			Observation: identity,
+			Observation: observationorder.Observation{
+				ObservedAt: validators.ObservedAt, ObservationID: validators.ObservationID,
+			},
+			Validators: validators,
 		}
 		if delivery.CrawlProfile != nil && delivery.CrawlProfile.Handle == batch.ProfileHandle {
 			fetch.Profile = delivery.CrawlProfile
@@ -66,8 +69,7 @@ func collectRecrawlFetches(group []IngestDelivery) recrawlFetches {
 	}
 	for _, delivery := range group {
 		batch := delivery.Batch
-		if batch.SourceURL == "" || !hasDocument(batch.Document) ||
-			batch.Document.FetchedAt.IsZero() {
+		if !recrawlSchedulable(batch) {
 			continue
 		}
 		fetches.urls = append(fetches.urls, recrawlScheduleURL(batch))

@@ -80,10 +80,16 @@ func fetchBatchObservations(
 func (f *Frontier) recordFetchBatch(
 	ctx context.Context,
 	observations []fetchObservation,
+	validators []validatorChange,
 ) error {
 	if err := f.vault.Update(ctx, func(tx *vault.Txn) error {
 		for _, observation := range observations {
 			if err := f.observeInTx(tx, observation); err != nil {
+				return err
+			}
+		}
+		for _, change := range validators {
+			if err := f.bindValidatorsInTx(tx, change); err != nil {
 				return err
 			}
 		}

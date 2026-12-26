@@ -18,6 +18,18 @@ func (r observedRecrawlFetchRecorder) RecordObservedFetches(
 	fetches []crawlresults.ObservedFetch,
 	unchanged bool,
 ) error {
+	if err := r.Frontier.RecordObservedFetches(
+		ctx, observedRecrawlFetches(fetches, unchanged),
+	); err != nil {
+		return fmt.Errorf("record observed recrawl fetches: %w", err)
+	}
+	return nil
+}
+
+func observedRecrawlFetches(
+	fetches []crawlresults.ObservedFetch,
+	unchanged bool,
+) recrawlfrontier.ObservedFetches {
 	request := recrawlfrontier.ObservedFetches{Unchanged: unchanged}
 	profiles := make([]yagocrawlcontract.CrawlProfile, 0, len(fetches))
 	for _, fetch := range fetches {
@@ -33,8 +45,6 @@ func (r observedRecrawlFetchRecorder) RecordObservedFetches(
 	if len(profiles) == len(fetches) {
 		request.Profiles = profiles
 	}
-	if err := r.Frontier.RecordObservedFetches(ctx, request); err != nil {
-		return fmt.Errorf("record observed recrawl fetches: %w", err)
-	}
-	return nil
+
+	return request
 }

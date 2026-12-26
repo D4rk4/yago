@@ -52,8 +52,9 @@ func openGroupedConditionalRecrawl(t *testing.T) groupedConditionalRecrawl {
 	consumer := crawlresults.NewIngestConsumer(
 		stream, documents, documentLineageTestURLReceiver{}, documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
-	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
+	conditional := conditionalRecrawl{frontier: frontier, documents: directory}
+	consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditional))
+	consumer.RecordConditionalRecrawl(conditional)
 	consumer.OrderObservations(history)
 	revision := seedGroupedConditionalSource(t, stream, consumer, frontier, profile)
 	return groupedConditionalRecrawl{frontier, stream, consumer, directory, profile, revision}

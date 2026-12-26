@@ -53,8 +53,9 @@ func verifyGroupedRedirectClearsEarlierNotModified(t *testing.T, redirectFirst b
 	consumer := crawlresults.NewIngestConsumer(
 		stream, documents, documentLineageTestURLReceiver{}, documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
-	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
+	conditional := conditionalRecrawl{frontier: frontier, documents: directory}
+	consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditional))
+	consumer.RecordConditionalRecrawl(conditional)
 	consumer.OrderObservations(history)
 	settled := make(chan string, 2)
 	revision := seedGroupedConditionalSource(t, stream, consumer, frontier, profile)

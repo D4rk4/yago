@@ -394,9 +394,7 @@ func (c *IngestConsumer) recordFetch(ctx context.Context, delivery IngestDeliver
 		return recorded
 	}
 	batch := delivery.Batch
-	if batch.SourceURL == "" ||
-		!hasDocument(batch.Document) ||
-		batch.Document.FetchedAt.IsZero() {
+	if !recrawlSchedulable(batch) {
 		return true
 	}
 	url := recrawlScheduleURL(batch)

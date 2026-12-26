@@ -752,8 +752,9 @@ func verifyGroupedRedirectSourceSchedules(t *testing.T, newestFirst bool) {
 		documentLineageTestURLReceiver{},
 		documentLineageTestPostingReceiver{},
 	)
-	consumer.RecordFetches(observedRecrawlFetchRecorder{frontier})
-	consumer.RecordConditionalRecrawl(conditionalRecrawl{frontier: frontier, documents: directory})
+	conditional := conditionalRecrawl{frontier: frontier, documents: directory}
+	consumer.RecordFetches(newValidatedRecrawlFetchRecorder(conditional))
+	consumer.RecordConditionalRecrawl(conditional)
 	consumer.OrderObservations(history)
 	profiles := []yagocrawlcontract.CrawlProfile{
 		{Handle: "profile-first", RecrawlIfOlder: 2 * time.Hour},

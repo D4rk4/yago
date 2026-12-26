@@ -16,6 +16,7 @@ type ObservedFetch struct {
 	FetchedAt        time.Time
 	SourceModifiedAt time.Time
 	Observation      observationorder.Observation
+	Validators       ResponseValidatorObservation
 }
 
 type observedFetchRecorder interface {
@@ -34,7 +35,11 @@ func (c *IngestConsumer) recordObservedFetches(
 		return true, true
 	}
 	if err == nil {
-		err = recorder.RecordObservedFetches(ctx, fetches, unchanged)
+		record := recorder.RecordObservedFetches
+		if validated, ok := c.recorder.(validatedFetchRecorder); ok {
+			record = validated.RecordValidatedFetches
+		}
+		err = record(ctx, fetches, unchanged)
 		if err != nil {
 			c.clearFailedScheduleValidators(ctx, group)
 		}

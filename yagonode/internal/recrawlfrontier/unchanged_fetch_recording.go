@@ -12,6 +12,7 @@ type fetchBatchTimes struct {
 	fetched        []time.Time
 	sourceModified []time.Time
 	observations   []observationorder.Observation
+	validators     []validatorChange
 }
 
 func (f *Frontier) RecordUnchangedProfileFetches(
