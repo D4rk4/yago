@@ -232,23 +232,43 @@ Rollback is atomic, and the active model is restored on restart.
 
 ## Evaluation and promotion
 
-Training accepts at most 1,000 queries, retrieves at most 200 candidates per
-query from the same lexical evidence boundary used by serving, and bounds the
-full pool at 200,000 results, 100,000 model examples, and 1,000,000 preference
-pairs. Candidate enumeration and pairwise gradients observe request
-cancellation. Query clusters are kept together across deterministic train,
-development, and test partitions; chronological holdout is supported when dates
-are present.
+Training accepts at most 1,000 queries and requests 100 local candidates per
+query. It applies the current denylist and the same visible and lexical evidence
+stages as serving. A denylist change applies to the next retrieval without a
+restart. The first 100 rows are eligible for learned scoring. Training creates
+preference pairs only between explicitly judged clusters. An explicit grade of
+zero is a judgment. An absent grade is not a negative judgment. Candidate
+enumeration and pairwise gradients observe request cancellation. Query clusters
+stay together across deterministic train, development, and test partitions. A
+chronological holdout is supported when dates are present. The limits are
+200,000 pooled results, 100,000 model examples, and 1,000,000 preference pairs.
 
-Lexical baseline, active incumbent, and proposal are evaluated on one frozen
-candidate pool. A proposal must beat both lexical ranking and the incumbent. An
-equal learned score preserves the incoming lexical order.
+The lexical baseline, active incumbent, and proposal use the same local pools.
+They use the serving prediction and final-ranking path. This path applies domain
+constraints, cluster consolidation, MMR, site crowding, and date ordering. The
+first-page pool has 100 candidates. The final window retains 50 results and one
+lookahead result. Top-10 metrics and rerank latency use this window. An equal
+learned score preserves the incoming order. A proposal must beat both lexical
+ranking and the incumbent.
 
-The evaluation report includes Recall@100/200, NDCG@10, ERR@10, navigational
-MRR, alpha-NDCG, intent coverage, duplicate-cluster rate, domain coverage,
-unsafe and spam counts, discounted unsafe and spam exposure at top 10, and
-p50/p95 rerank wall latency. Peer bytes and timeouts are nullable: local-only
-evaluation leaves them unmeasured instead of reporting false zeros.
+Each held-out query also has a separately retrieved pool of at most 200
+candidates. Recall@100, Recall@200, navigational MRR, and unsafe and spam counts
+use the ranked deep pool. This pool can have a different first-page order. It
+does not represent the served first page. A complete short or empty retrieval
+is valid. An incomplete retrieval refuses the proposal. Each deep pool is
+released after all comparison arms rank it.
+
+The report also includes NDCG@10, ERR@10, alpha-NDCG, intent coverage,
+duplicate-cluster rate, registrable-domain coverage, and discounted top-10
+exposure. Relevance metrics assign zero gain to unjudged rows and retain their
+positions. The `judged_share_at_10` field reports the mean share of returned
+top-10 rows with an explicit judgment. An empty result list has a judged share
+of zero. Peer bytes and timeouts are null when not measured. Local evaluation
+does not measure those values. It does not measure public recovery. When exact
+local retrieval is empty, evaluation reports an empty pool. Serving can return
+recovered local, peer, or web results. Fixed-pool comparisons do not measure
+retrieval loss or peer and web retrieval quality. A frozen mixed-source replay is
+a separate measurement.
 
 A proposal is promoted only when all gates pass:
 
@@ -323,7 +343,8 @@ vault-backed trusted-domain list and TrustRank blend.
 The Search Explain panel accepts local or global scope. Admin Search hands its
 query and scope to this panel. Local scope retains custom profile previews;
 global scope uses the active live profile and the normal 4.5-second interactive
-budget. The global explanation does not use the first-round swarm cache. Each row reports human-facing `local`, `peer`, or `web` provenance,
+budget. Explanation uses the first paging window before it returns ten rows.
+The global explanation does not use the first-round swarm cache. Each row reports human-facing `local`, `peer`, or `web` provenance,
 retrieval and final scores, field and raw evidence, reciprocal-rank branch
 contributions, partial failures, learned feature contributions, and histogram
 tree paths. The JSON request field `scope` defaults to `local`; `global` enables

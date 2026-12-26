@@ -26,10 +26,16 @@ type RankedCandidate struct {
 	Spam              bool
 }
 
+type DeepRanking struct {
+	Judgment   CanonicalJudgment
+	Candidates []RankedCandidate
+}
+
 type QueryObservation struct {
 	ID                    string
 	Judgment              CanonicalJudgment
 	Candidates            []RankedCandidate
+	Deep                  *DeepRanking
 	PeerResourcesMeasured bool
 	PeerBytes             int64
 	PeerTimeouts          int

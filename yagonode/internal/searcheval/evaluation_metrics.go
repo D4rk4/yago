@@ -23,6 +23,7 @@ type QueryMetrics struct {
 	RecallAt100                     float64
 	RecallAt200                     float64
 	NDCGAt10                        float64
+	JudgedShareAt10                 float64
 	ERRAt10                         float64
 	Navigational                    bool
 	NavigationalReciprocalRank      float64
@@ -46,6 +47,7 @@ type MetricSet struct {
 	RecallAt100                     float64
 	RecallAt200                     float64
 	NDCGAt10                        float64
+	JudgedShareAt10                 float64
 	ERRAt10                         float64
 	NavigationalMRR                 float64
 	AlphaNDCGAt10                   float64
@@ -69,19 +71,35 @@ type EvaluationReport struct {
 	Queries []QueryMetrics
 }
 
+func MeasureObservation(observation QueryObservation) (QueryMetrics, error) {
+	if err := validateObservation(observation); err != nil {
+		return QueryMetrics{}, err
+	}
+
+	return measureQuery(observationID(observation), observation), nil
+}
+
 func EvaluateHeldout(observations []QueryObservation) (EvaluationReport, error) {
 	queries := make([]QueryMetrics, 0, len(observations))
-	seen := make(map[string]bool, len(observations))
 	for _, observation := range observations {
-		if err := validateObservation(observation); err != nil {
+		metrics, err := MeasureObservation(observation)
+		if err != nil {
 			return EvaluationReport{}, err
 		}
-		id := observationID(observation)
-		if seen[id] {
-			return EvaluationReport{}, fmt.Errorf("duplicate observation id %q", id)
+		queries = append(queries, metrics)
+	}
+
+	return EvaluateQueryMetrics(queries)
+}
+
+func EvaluateQueryMetrics(values []QueryMetrics) (EvaluationReport, error) {
+	queries := append([]QueryMetrics(nil), values...)
+	seen := make(map[string]bool, len(queries))
+	for _, query := range queries {
+		if seen[query.ID] {
+			return EvaluationReport{}, fmt.Errorf("duplicate observation id %q", query.ID)
 		}
-		seen[id] = true
-		queries = append(queries, measureQuery(id, observation))
+		seen[query.ID] = true
 	}
 	sort.Slice(queries, func(i, j int) bool { return queries[i].ID < queries[j].ID })
 	slices := make(map[string][]QueryMetrics)
@@ -113,12 +131,20 @@ func validateObservation(observation QueryObservation) error {
 			observationID(observation),
 		)
 	}
-	for _, candidate := range observation.Candidates {
+	if err := validateCandidates(observationID(observation), observation.Candidates); err != nil {
+		return err
+	}
+	if observation.Deep != nil {
+		return validateCandidates(observationID(observation), observation.Deep.Candidates)
+	}
+
+	return nil
+}
+
+func validateCandidates(id string, candidates []RankedCandidate) error {
+	for _, candidate := range candidates {
 		if candidateCluster(candidate) == "" {
-			return fmt.Errorf(
-				"observation %q has a candidate without identity",
-				observationID(observation),
-			)
+			return fmt.Errorf("observation %q has a candidate without identity", id)
 		}
 	}
 
@@ -128,13 +154,28 @@ func validateObservation(observation QueryObservation) error {
 func measureQuery(id string, observation QueryObservation) QueryMetrics {
 	judgment := observation.Judgment
 	candidates := observation.Candidates
+	deepJudgment := judgment
+	deepCandidates := candidates
+	if observation.Deep != nil {
+		deepJudgment = observation.Deep.Judgment
+		deepCandidates = observation.Deep.Candidates
+	}
 	metrics := QueryMetrics{
-		ID:                              id,
-		QueryCluster:                    judgmentCluster(judgment),
-		SliceNames:                      normalizedSliceNames(judgment.SliceNames),
-		RecallAt100:                     canonicalRecall(candidates, judgment, firstRecallCutoff),
-		RecallAt200:                     canonicalRecall(candidates, judgment, secondRecallCutoff),
+		ID:           id,
+		QueryCluster: judgmentCluster(judgment),
+		SliceNames:   normalizedSliceNames(judgment.SliceNames),
+		RecallAt100: canonicalRecall(
+			deepCandidates,
+			deepJudgment,
+			firstRecallCutoff,
+		),
+		RecallAt200: canonicalRecall(
+			deepCandidates,
+			deepJudgment,
+			secondRecallCutoff,
+		),
 		NDCGAt10:                        canonicalNDCG(candidates, judgment, relevanceCutoff),
+		JudgedShareAt10:                 judgedShare(candidates, judgment, relevanceCutoff),
 		ERRAt10:                         canonicalERR(candidates, judgment, relevanceCutoff),
 		Navigational:                    judgment.Navigational,
 		HasIntents:                      judgmentIntentCount(judgment) > 0,
@@ -149,12 +190,12 @@ func measureQuery(id string, observation QueryObservation) QueryMetrics {
 	}
 	if judgment.Navigational {
 		metrics.NavigationalReciprocalRank = canonicalReciprocalRank(
-			candidates,
-			judgment,
+			deepCandidates,
+			deepJudgment,
 			secondRecallCutoff,
 		)
 	}
-	metrics.UnsafeErrors, metrics.SpamErrors = safetyErrors(candidates, secondRecallCutoff)
+	metrics.UnsafeErrors, metrics.SpamErrors = safetyErrors(deepCandidates, secondRecallCutoff)
 	metrics.UnsafeExposureAt10 = discountedExposure(
 		candidates,
 		func(candidate RankedCandidate) bool { return candidate.Unsafe },
@@ -516,6 +557,7 @@ func metricSetFor(queries []QueryMetrics) MetricSet {
 		metrics.RecallAt100 += query.RecallAt100
 		metrics.RecallAt200 += query.RecallAt200
 		metrics.NDCGAt10 += query.NDCGAt10
+		metrics.JudgedShareAt10 += query.JudgedShareAt10
 		metrics.ERRAt10 += query.ERRAt10
 		metrics.DuplicateClusterRateAt10 += query.DuplicateClusterRateAt10
 		metrics.UniqueRegistrableDomainCoverage += query.UniqueRegistrableDomainCoverage
@@ -544,6 +586,7 @@ func metricSetFor(queries []QueryMetrics) MetricSet {
 	metrics.RecallAt100 /= denominator
 	metrics.RecallAt200 /= denominator
 	metrics.NDCGAt10 /= denominator
+	metrics.JudgedShareAt10 /= denominator
 	metrics.ERRAt10 /= denominator
 	metrics.DuplicateClusterRateAt10 /= denominator
 	metrics.UniqueRegistrableDomainCoverage /= denominator

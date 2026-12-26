@@ -20,6 +20,7 @@ func newNodeRankingRuntime(parts nodeParts) nodeRankingRuntime {
 			parts.storage.searchIndex,
 			parts.ranking.Current,
 			parts.hostRank.Current,
+			parts.denylist,
 		),
 		tuner,
 		parts.models,

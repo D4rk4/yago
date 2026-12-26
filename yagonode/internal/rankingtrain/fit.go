@@ -159,23 +159,23 @@ func countGroupPreferencePairs(
 	return pairs, nil
 }
 
-func (m trainedRankingModel) predict(group rankfit.QueryGroup) ([]rankfit.RankedDocument, error) {
+func (m trainedRankingModel) snapshot() (learnedrank.Snapshot, error) {
 	switch m.family {
 	case FamilyLinearLambdaRank:
-		predictions, err := m.linear.Predict(group)
+		snapshot, err := learnedrank.NewLinearSnapshot("evaluation", m.linear)
 		if err != nil {
-			return nil, fmt.Errorf("predict linear LambdaRank: %w", err)
+			return learnedrank.Snapshot{}, fmt.Errorf("build evaluation snapshot: %w", err)
 		}
 
-		return predictions, nil
+		return snapshot, nil
 	case FamilyHistogramLambdaMART:
-		predictions, err := m.histogram.Predict(group)
+		snapshot, err := learnedrank.NewHistogramSnapshot("evaluation", m.histogram)
 		if err != nil {
-			return nil, fmt.Errorf("predict histogram LambdaMART: %w", err)
+			return learnedrank.Snapshot{}, fmt.Errorf("build evaluation snapshot: %w", err)
 		}
 
-		return predictions, nil
+		return snapshot, nil
 	default:
-		return nil, fmt.Errorf("model family %q is unsupported", m.family)
+		return learnedrank.Snapshot{}, fmt.Errorf("model family %q is unsupported", m.family)
 	}
 }

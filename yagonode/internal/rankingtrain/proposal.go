@@ -47,8 +47,7 @@ func BuildProposal(
 	if err != nil {
 		return Proposal{}, err
 	}
-	incumbent := incumbentRankingModel(config.Incumbent)
-	development, test, err := evaluateProposalSplits(ctx, model, incumbent, split, config)
+	development, test, err := evaluateProposalSplits(ctx, searcher, model, split, config)
 	if err != nil {
 		return Proposal{}, err
 	}
@@ -81,27 +80,31 @@ func incumbentRankingModel(snapshot *learnedrank.Snapshot) *trainedRankingModel 
 
 func evaluateProposalSplits(
 	ctx context.Context,
+	searcher searchcore.Searcher,
 	model trainedRankingModel,
-	incumbent *trainedRankingModel,
 	split datasetSplit,
 	config Config,
 ) (EvaluationComparison, EvaluationComparison, error) {
+	evaluation := rankingEvaluationConfig{
+		incumbent: incumbentRankingModel(config.Incumbent),
+		clock:     config.MeasurementClock,
+	}
 	development, err := evaluateRankingModel(
 		ctx,
+		searcher,
 		model,
-		incumbent,
 		split.development,
-		config.MeasurementClock,
+		evaluation,
 	)
 	if err != nil {
 		return EvaluationComparison{}, EvaluationComparison{}, err
 	}
 	test, err := evaluateRankingModel(
 		ctx,
+		searcher,
 		model,
-		incumbent,
 		split.test,
-		config.MeasurementClock,
+		evaluation,
 	)
 	if err != nil {
 		return EvaluationComparison{}, EvaluationComparison{}, err

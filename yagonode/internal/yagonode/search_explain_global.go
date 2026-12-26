@@ -8,6 +8,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/learnedrank"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searchindex"
+	"github.com/D4rk4/yago/yagonode/internal/searchsession"
 )
 
 type searchExplainOutcome struct {
@@ -78,7 +79,7 @@ func (e searchExplainEndpoint) searcherRankingOutcome(
 	servingRequest := searchcore.RequestWithParsedQuery(searchcore.Request{
 		Query:   query,
 		Source:  scope,
-		Limit:   searchExplainMaxResults,
+		Limit:   searchsession.FirstWindowRetrievalDepth(),
 		Explain: true,
 	})
 	candidateRequest := servingRequest
@@ -101,8 +102,9 @@ func (e searchExplainEndpoint) searcherRankingOutcome(
 			return searchExplainOutcome{}, fmt.Errorf("learned ranking failed: %w", err)
 		}
 	}
-	outcome.Results = searchcore.DiversifyResults(outcome.Results, servingRequest)
-	searchcore.OrderByDateWhenRequested(outcome.Results, servingRequest)
+	outcome.Results = searchcore.FinalizeRanking(
+		searchcore.Response{Results: outcome.Results}, servingRequest,
+	).Results
 	outcome.Results = outcome.Results[:min(len(outcome.Results), searchExplainMaxResults)]
 
 	return searchExplainOutcome{

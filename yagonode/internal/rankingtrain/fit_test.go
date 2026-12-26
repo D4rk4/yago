@@ -91,13 +91,13 @@ func TestPreferencePairCountingAndUnsupportedPrediction(t *testing.T) {
 		t.Fatalf("preference pairs = %d, %v", pairs, err)
 	}
 	for _, family := range []ModelFamily{FamilyLinearLambdaRank, FamilyHistogramLambdaMART} {
-		if _, err := (trainedRankingModel{family: family}).predict(dataset.group); err == nil {
+		if _, err := (trainedRankingModel{family: family}).snapshot(); err == nil {
 			t.Fatalf("invalid %s model predicted", family)
 		}
 	}
 	if _, err := (trainedRankingModel{
 		family: ModelFamily("future"),
-	}).predict(dataset.group); err == nil {
+	}).snapshot(); err == nil {
 		t.Fatal("unsupported model family predicted")
 	}
 	for _, family := range []ModelFamily{FamilyLinearLambdaRank, FamilyHistogramLambdaMART} {
@@ -161,6 +161,7 @@ func preferenceDataset(t *testing.T) queryDataset {
 		gradedJudgment{
 			query: "query",
 			relevant: map[string]int{
+				"https://bad.example":    0,
 				"https://middle.example": 1,
 				"https://good.example":   3,
 			},

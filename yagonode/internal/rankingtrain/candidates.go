@@ -7,10 +7,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/hostrank"
 	"github.com/D4rk4/yago/yagonode/internal/learnedrank"
 	"github.com/D4rk4/yago/yagonode/internal/rankfit"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
+	"github.com/D4rk4/yago/yagonode/internal/searchsession"
 )
 
 type gradedJudgment struct {
@@ -29,11 +31,11 @@ type rankingEvidenceMapper func(
 
 type modelCandidate struct {
 	identity string
-	slot     int
 	features rankfit.FeatureVector
 }
 
 type queryDataset struct {
+	grading         gradedJudgment
 	judgment        searcheval.CanonicalJudgment
 	request         searchcore.Request
 	results         []searchcore.Result
@@ -63,14 +65,15 @@ func retrieveCandidateDatasets(
 			return nil, fmt.Errorf("build ranking candidates: %w", err)
 		}
 		request := searchcore.RequestWithParsedQuery(searchcore.Request{
-			Query: judgment.query,
-			Limit: MaximumCandidatesPerQuery,
+			Query:           judgment.query,
+			Limit:           ModelCandidateWindow,
+			RankingFeatures: true,
 		})
-		response, err := searcher.Search(ctx, request)
+		serving, err := retrieveRankingCandidates(ctx, searcher, request)
 		if err != nil {
 			return nil, fmt.Errorf("retrieve candidates for query %q: %w", judgment.query, err)
 		}
-		datasets[index], err = buildQueryDataset(judgment, response.Results)
+		datasets[index], err = buildQueryDataset(judgment, serving)
 		if err != nil {
 			return nil, fmt.Errorf("build query %q candidates: %w", judgment.query, err)
 		}
@@ -173,49 +176,23 @@ func buildQueryDatasetWithMapper(
 ) (queryDataset, error) {
 	limit := min(len(results), MaximumCandidatesPerQuery)
 	results = results[:limit]
-	urlIdentity := make(map[string]string, limit*2)
-	for _, result := range results {
-		identity := rankingCandidateIdentity(result)
-		if identity == "" {
-			return queryDataset{}, fmt.Errorf("search result has no URL or cluster identity")
-		}
-		urlIdentity[result.URL] = identity
-		if result.RepresentativeURL != "" {
-			urlIdentity[result.RepresentativeURL] = identity
-		}
-	}
-	queryCluster := judgment.queryCluster
-	if queryCluster == "" {
-		queryCluster = canonicalQueryCluster(judgment.query)
-	}
-	canonical := searcheval.CanonicalJudgment{
-		Query:            judgment.query,
-		QueryCluster:     queryCluster,
-		ObservedAt:       judgment.observedAt,
-		RelevantClusters: canonicalRelevantClusters(judgment.relevant, urlIdentity),
-		ClusterIntents:   canonicalClusterIntents(judgment.clusterIntents, urlIdentity),
-		Navigational:     judgment.navigational,
-		SliceNames:       append([]string(nil), judgment.sliceNames...),
+	canonical, err := canonicalJudgmentForResults(judgment, results)
+	if err != nil {
+		return queryDataset{}, err
 	}
 	dataset := queryDataset{
+		grading:  judgment,
 		judgment: canonical,
 		request: searchcore.RequestWithParsedQuery(searchcore.Request{
 			Query: judgment.query,
-			Limit: MaximumCandidatesPerQuery,
+			Limit: searchsession.FirstWindowRetrievalDepth(),
 		}),
 	}
-	seen := make(map[string]struct{}, limit)
-	for _, result := range results {
+	dataset.results = cloneSearchResults(results)
+	window := results[:min(len(results), ModelCandidateWindow)]
+	seen := make(map[string]struct{}, len(window))
+	for _, result := range window {
 		identity := rankingCandidateIdentity(result)
-		if _, duplicate := seen[identity]; duplicate {
-			continue
-		}
-		seen[identity] = struct{}{}
-		slot := len(dataset.results)
-		dataset.results = append(dataset.results, result)
-		if slot >= ModelCandidateWindow {
-			continue
-		}
 		features, known, err := mapEvidence(result.Evidence)
 		if err != nil {
 			return queryDataset{}, fmt.Errorf("candidate %q evidence: %w", identity, err)
@@ -223,9 +200,15 @@ func buildQueryDatasetWithMapper(
 		if !known {
 			continue
 		}
+		if _, judged := canonical.RelevantClusters[identity]; !judged {
+			continue
+		}
+		if _, duplicate := seen[identity]; duplicate {
+			continue
+		}
+		seen[identity] = struct{}{}
 		dataset.modelCandidates = append(dataset.modelCandidates, modelCandidate{
 			identity: identity,
-			slot:     slot,
 			features: features,
 		})
 	}
@@ -336,7 +319,7 @@ func canonicalRankedCandidate(
 	return searcheval.RankedCandidate{
 		URL:               result.URL,
 		CanonicalCluster:  identity,
-		RegistrableDomain: result.Host,
+		RegistrableDomain: hostrank.RegistrableDomain(result.URL),
 		Score:             result.Score,
 		Unsafe:            result.SafetyRating == searchcore.SafetyExplicit,
 		Spam:              result.SpamRisk >= 1,

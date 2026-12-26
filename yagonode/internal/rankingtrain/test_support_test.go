@@ -50,6 +50,7 @@ func rankingFixture() ([]searcheval.Judgment, *scriptedSearcher) {
 		judgments[index] = searcheval.Judgment{
 			Query: query,
 			Relevant: map[string]int{
+				badURL:    0,
 				middleURL: 1,
 				goodURL:   3,
 			},
@@ -78,14 +79,25 @@ func rankingFixtureResult(url string, score, quality float64) searchcore.Result 
 
 func assertTrainingRequests(t *testing.T, requests []searchcore.Request, total int) {
 	t.Helper()
-	if len(requests) != total {
-		t.Fatalf("requests = %d, want %d", len(requests), total)
+	if len(requests) <= total {
+		t.Fatalf("requests = %d, want serving and held-out requests", len(requests))
 	}
+	serving := make(map[string]bool, total)
 	for index, request := range requests {
-		wantQuery := fmt.Sprintf("query %03d", index)
-		if request.Query != wantQuery || request.Limit != MaximumCandidatesPerQuery ||
-			request.Explain || len(request.Terms) == 0 {
+		if !request.RankingFeatures || request.Explain || len(request.Terms) == 0 {
 			t.Fatalf("request %d = %+v", index, request)
 		}
+		if index < total {
+			wantQuery := fmt.Sprintf("query %03d", index)
+			if request.Query != wantQuery || request.Limit != ModelCandidateWindow {
+				t.Fatalf("serving request %d = %+v", index, request)
+			}
+			serving[request.Query] = true
+			continue
+		}
+		if !serving[request.Query] || request.Limit != MaximumCandidatesPerQuery {
+			t.Fatalf("deep request %d = %+v", index, request)
+		}
+		delete(serving, request.Query)
 	}
 }
