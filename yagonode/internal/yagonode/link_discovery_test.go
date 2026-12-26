@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -14,6 +15,8 @@ import (
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/linkdiscovery"
+	"github.com/D4rk4/yago/yagonode/internal/nodeidentity"
+	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
 type knownLinkTargets []string
@@ -261,5 +264,45 @@ func TestAssembledNodeHasLinkDiscoveryTurnedOff(t *testing.T) {
 	t.Cleanup(assembled.crawl.Close)
 	if assembled.linkDiscovery == nil || assembled.linkDiscovery.enabled() {
 		t.Fatal("link discovery is absent, or it is on by default")
+	}
+}
+
+type discoveringCrawl struct {
+	recordingCrawl
+}
+
+func (*discoveringCrawl) automaticDiscoveryBacklog() automaticDiscoveryBacklog {
+	return &discoveryBacklog{}
+}
+
+type linkedDocumentReceiver struct {
+	documentstore.DocumentReceiver
+	knownLinkTargets
+}
+
+func TestNodeDoesNotStartWithoutTheLinkDiscoveryPositions(t *testing.T) {
+	restoreAssemblySeams(t)
+	runtime := &discoveringCrawl{}
+	buildRuntimeCrawl = func(
+		context.Context,
+		crawlConfig,
+		nodeidentity.Identity,
+		nodeStorage,
+		*vault.Vault,
+	) (crawlProcess, error) {
+		return runtime, nil
+	}
+	engine := newCtrlEngine()
+	engine.failProvision["linkdiscoverypositions"] = true
+
+	_, err := assembleNodeSurfaces(assembleSurfacesInput{
+		ctx: t.Context(), config: testConfig(t), vault: ctrlVault(t, engine),
+		storage: nodeStorage{documentReceiver: linkedDocumentReceiver{}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "open link discovery") {
+		t.Fatalf("err = %v", err)
+	}
+	if !runtime.closed.Load() {
+		t.Fatal("crawl runtime stayed open")
 	}
 }
