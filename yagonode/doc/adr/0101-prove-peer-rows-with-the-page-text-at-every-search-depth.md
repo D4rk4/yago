@@ -22,8 +22,9 @@ so the node does not fetch a denied host's page for peer evidence.
 The filter first keeps local rows and peer rows with sufficient visible
 evidence. When fewer than 10 rows are kept, it selects at most 10 minus the
 number kept for page proof. It selects no pages when 10 or more rows are kept.
-The complete page stage has a 1,000-millisecond budget. At most 10 page fetches
-run concurrently across the process. A shorter caller deadline still applies.
+The complete page stage has a 1,000-millisecond budget. At most 40 page fetches
+run concurrently across the process. This limit lets four parallel searches
+fetch 10 pages each. A shorter caller deadline still applies.
 
 Page text must satisfy the existing content-word evidence quorum. A matching
 page supplies a bounded snippet that contains the evidence span. An unmatched

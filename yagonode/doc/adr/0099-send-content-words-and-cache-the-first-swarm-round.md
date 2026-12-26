@@ -29,13 +29,15 @@ second-round request.
 
 The node keeps a first-round cache in memory. An entry expires five minutes
 after the first round ends. The cache holds at most 64 entries with a 16 MiB
-accounting limit.
+accounting limit. The accounting includes row properties, match evidence, peer
+seeds, and pending URLs.
 It admits a round only if at least one peer returned a row and the round
 completed without cancellation. It retains each peer's rows, peer failures,
 and open second-round requests. It does not retain index-abstract word lists.
 
 A cache hit skips the first round and sends only incomplete second-round
 requests. A second-round request is complete when its peer returns a row.
+An answer changes only the cached round that asked for it.
 A hit does not change peer reputation. The denylist, safe search, evidence
 filter, and ranking run after the cache on every request. Admin search
 explanation does not use this cache. The fan-out log records a
