@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/learnedrank"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
 )
@@ -17,23 +18,23 @@ func TestEvaluateRankingModelHandlesNoopCancellationAndModelErrors(t *testing.T)
 		URL:   "https://only.example",
 		Score: 1,
 	}}
-	unchanged, err := modelRankedResults(
-		trainedRankingModel{},
-		queryDataset{results: baseline},
-	)
-	if err != nil || len(unchanged) != 1 || unchanged[0].URL != baseline[0].URL ||
-		unchanged[0].Score != baseline[0].Score {
+	ranker, err := evaluationRanker(trainedRankingModel{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unchanged, err := ranker.Rerank(searchcore.Request{}, baseline)
+	if err != nil || len(unchanged.Results) != 1 || unchanged.Results[0].URL != baseline[0].URL ||
+		unchanged.Results[0].Score != baseline[0].Score {
 		t.Fatalf("no-op ranking = %+v, %v", unchanged, err)
 	}
 	baseline[0].Score = 9
-	if unchanged[0].Score == 9 {
+	if unchanged.Results[0].Score == 9 {
 		t.Fatal("ranked candidates alias the baseline")
 	}
 
 	dataset := preferenceDataset(t)
-	if _, err := modelRankedResults(
+	if _, err := evaluationRanker(
 		trainedRankingModel{family: ModelFamily("future")},
-		dataset,
 	); err == nil {
 		t.Fatal("unsupported model family ranked candidates")
 	}
@@ -41,9 +42,10 @@ func TestEvaluateRankingModelHandlesNoopCancellationAndModelErrors(t *testing.T)
 	cancel()
 	if _, err := evaluateRankingModel(
 		cancelled,
+		&scriptedSearcher{},
 		trainedRankingModel{},
-		nil,
 		[]queryDataset{{}},
+		rankingEvaluationConfig{},
 	); !errors.Is(
 		err,
 		context.Canceled,
@@ -52,9 +54,10 @@ func TestEvaluateRankingModelHandlesNoopCancellationAndModelErrors(t *testing.T)
 	}
 	if _, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		trainedRankingModel{family: ModelFamily("future")},
-		nil,
 		[]queryDataset{dataset},
+		rankingEvaluationConfig{},
 	); err == nil || !strings.Contains(err.Error(), "rank query") {
 		t.Fatalf("ranking error = %v", err)
 	}
@@ -63,9 +66,10 @@ func TestEvaluateRankingModelHandlesNoopCancellationAndModelErrors(t *testing.T)
 func TestEvaluateRankingModelPropagatesCanonicalEvaluationErrors(t *testing.T) {
 	if _, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		trainedRankingModel{},
-		nil,
 		[]queryDataset{{}},
+		rankingEvaluationConfig{},
 	); err == nil || !strings.Contains(err.Error(), "baseline") {
 		t.Fatalf("baseline evaluation error = %v", err)
 	}
@@ -80,23 +84,24 @@ func TestEvaluateRankingModelPropagatesCanonicalEvaluationErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("trainRankingModel: %v", err)
 	}
-	for index := range dataset.modelCandidates {
-		dataset.modelCandidates[index].identity = "mismatch"
-	}
+	dataset.results[0].URL = ""
+	dataset.results[0].ClusterID = ""
 	if _, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		model,
-		nil,
 		[]queryDataset{dataset},
+		rankingEvaluationConfig{},
 	); err == nil || !strings.Contains(err.Error(), "candidate") {
 		t.Fatalf("candidate evaluation error = %v", err)
 	}
 	incumbent := trainedRankingModel{}
 	if _, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		trainedRankingModel{},
-		&incumbent,
 		[]queryDataset{{}},
+		rankingEvaluationConfig{incumbent: &incumbent},
 	); err == nil || !strings.Contains(err.Error(), "active incumbent") {
 		t.Fatalf("incumbent evaluation error = %v", err)
 	}
@@ -104,11 +109,142 @@ func TestEvaluateRankingModelPropagatesCanonicalEvaluationErrors(t *testing.T) {
 	dataset = preferenceDataset(t)
 	if _, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		model,
-		&invalidIncumbent,
 		[]queryDataset{dataset},
+		rankingEvaluationConfig{incumbent: &invalidIncumbent},
 	); err == nil || !strings.Contains(err.Error(), "with active incumbent") {
 		t.Fatalf("incumbent ranking error = %v", err)
+	}
+}
+
+func TestEvaluationRankerRejectsInvalidWindowAndActivationFailure(t *testing.T) {
+	activate := (*learnedrank.Ranker).Activate
+	if _, err := newEvaluationRanker(trainedRankingModel{}, 1, activate); err == nil {
+		t.Fatal("invalid candidate window was accepted")
+	}
+	dataset := preferenceDataset(t)
+	model, _, _, err := trainRankingModel(
+		t.Context(), FamilyLinearLambdaRank, "evaluation", []queryDataset{dataset},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sentinel := errors.New("activation failed")
+	if _, err := newEvaluationRanker(model, ModelCandidateWindow,
+		func(*learnedrank.Ranker, learnedrank.Snapshot) error { return sentinel },
+	); !errors.Is(err, sentinel) {
+		t.Fatalf("activation error = %v", err)
+	}
+	if _, err := newEvaluationRanker(model, ModelCandidateWindow, activate); err != nil {
+		t.Fatalf("valid model refused: %v", err)
+	}
+}
+
+func TestEvaluationRejectsInvalidEvidenceInEachRankingArm(t *testing.T) {
+	dataset := preferenceDataset(t)
+	model, _, _, err := trainRankingModel(
+		t.Context(), FamilyLinearLambdaRank, "evaluation", []queryDataset{dataset},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := rankingFixtureResult("https://invalid.example/", 1, 1e13)
+	invalidServing := dataset
+	invalidServing.results = []searchcore.Result{bad}
+	for _, test := range []struct {
+		name      string
+		candidate trainedRankingModel
+		incumbent *trainedRankingModel
+		want      string
+	}{
+		{name: "candidate", candidate: model, want: "rank query"},
+		{name: "incumbent", incumbent: &model, want: "active incumbent"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := evaluateRankingModel(
+				t.Context(), &depthRankingSource{}, test.candidate, []queryDataset{invalidServing},
+				rankingEvaluationConfig{incumbent: test.incumbent},
+			)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("serving ranking error = %v", err)
+			}
+		})
+	}
+	ranker, err := evaluationRanker(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name      string
+		candidate *learnedrank.Ranker
+		incumbent *learnedrank.Ranker
+		want      string
+	}{
+		{name: "candidate", candidate: ranker, want: "rank deep query"},
+		{name: "incumbent", candidate: ranker, incumbent: ranker, want: "active incumbent"},
+	} {
+		t.Run("deep "+test.name, func(t *testing.T) {
+			_, _, _, err := evaluateDeepRanking(
+				t.Context(), &depthRankingSource{deep: []searchcore.Result{bad}},
+				dataset, test.candidate, test.incumbent,
+			)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("deep ranking error = %v", err)
+			}
+		})
+	}
+}
+
+func TestEvaluationReportsRejectInvalidObservationsAndDuplicateQueries(t *testing.T) {
+	valid := searcheval.QueryObservation{ID: "valid"}
+	invalid := searcheval.QueryObservation{
+		ID:         "invalid",
+		Candidates: []searcheval.RankedCandidate{{}},
+	}
+	for _, test := range []struct {
+		name                           string
+		baseline, incumbent, candidate searcheval.QueryObservation
+		hasIncumbent                   bool
+	}{
+		{name: "baseline", baseline: invalid, candidate: valid},
+		{name: "candidate", baseline: valid, candidate: invalid},
+		{name: "incumbent", baseline: valid, incumbent: invalid, candidate: valid, hasIncumbent: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, _, _, err := measureRankingObservations(
+				test.baseline, test.incumbent, test.candidate, test.hasIncumbent,
+			)
+			if err == nil || !strings.Contains(err.Error(), test.name) {
+				t.Fatalf("observation error = %v", err)
+			}
+		})
+	}
+	one := []searcheval.QueryMetrics{{ID: "one"}}
+	duplicate := []searcheval.QueryMetrics{{ID: "one"}, {ID: "one"}}
+	for _, test := range []struct {
+		name                           string
+		baseline, incumbent, candidate []searcheval.QueryMetrics
+		hasIncumbent                   bool
+	}{
+		{name: "baseline", baseline: duplicate, candidate: one},
+		{name: "candidate", baseline: one, candidate: duplicate},
+		{name: "incumbent", baseline: one, incumbent: duplicate, candidate: one, hasIncumbent: true},
+	} {
+		t.Run(test.name+" duplicate", func(t *testing.T) {
+			_, err := evaluationComparison(
+				test.baseline,
+				test.incumbent,
+				test.candidate,
+				test.hasIncumbent,
+			)
+			if err == nil || !strings.Contains(err.Error(), test.name) {
+				t.Fatalf("duplicate error = %v", err)
+			}
+		})
+	}
+	if _, err := evaluationComparison(one, one, one, true); err != nil {
+		t.Fatalf("valid reports refused: %v", err)
 	}
 }
 
@@ -125,8 +261,8 @@ func TestEvaluateRankingModelAppliesFinalHostCrowdingToBothArms(t *testing.T) {
 	results[len(results)-1].Host = "other.example"
 	comparison, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		trainedRankingModel{},
-		nil,
 		[]queryDataset{{
 			judgment: searcheval.CanonicalJudgment{
 				Query:            "crowded",
@@ -136,6 +272,7 @@ func TestEvaluateRankingModelAppliesFinalHostCrowdingToBothArms(t *testing.T) {
 			request: searchcore.Request{Query: "crowded"},
 			results: results,
 		}},
+		rankingEvaluationConfig{},
 	)
 	if err != nil {
 		t.Fatalf("evaluateRankingModel: %v", err)
@@ -163,15 +300,15 @@ func TestEvaluateRankingModelMeasuresBothArms(t *testing.T) {
 	}
 	comparison, err := evaluateRankingModel(
 		t.Context(),
+		&scriptedSearcher{},
 		trainedRankingModel{},
-		nil,
 		[]queryDataset{dataset},
-		func() time.Time {
+		rankingEvaluationConfig{clock: func() time.Time {
 			at := times[index]
 			index++
 
 			return at
-		},
+		}},
 	)
 	if err != nil {
 		t.Fatal(err)

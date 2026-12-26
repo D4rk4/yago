@@ -5,57 +5,160 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/learnedrank"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
 )
 
+type rankingEvaluationConfig struct {
+	incumbent *trainedRankingModel
+	clock     func() time.Time
+}
+
 func evaluateRankingModel(
 	ctx context.Context,
+	searcher searchcore.Searcher,
 	model trainedRankingModel,
-	incumbent *trainedRankingModel,
 	datasets []queryDataset,
-	clocks ...func() time.Time,
+	config rankingEvaluationConfig,
 ) (EvaluationComparison, error) {
-	clock := evaluationClock(clocks)
-	baseline := make([]searcheval.QueryObservation, len(datasets))
-	candidate := make([]searcheval.QueryObservation, len(datasets))
-	var active []searcheval.QueryObservation
+	clock := evaluationClock(config.clock)
+	candidateRanker, candidateErr := evaluationRanker(model)
+	incumbent := config.incumbent
+	var incumbentRanker *learnedrank.Ranker
+	var incumbentErr error
 	if incumbent != nil {
-		active = make([]searcheval.QueryObservation, len(datasets))
+		incumbentRanker, incumbentErr = evaluationRanker(*incumbent)
+	}
+	baseline := make([]searcheval.QueryMetrics, len(datasets))
+	candidate := make([]searcheval.QueryMetrics, len(datasets))
+	var active []searcheval.QueryMetrics
+	if incumbent != nil {
+		active = make([]searcheval.QueryMetrics, len(datasets))
 	}
 	for index, dataset := range datasets {
-		if err := ctx.Err(); err != nil {
-			return EvaluationComparison{}, fmt.Errorf("evaluate ranking model: %w", err)
-		}
-		baseline[index] = baselineObservation(dataset, clock)
-		if incumbent != nil {
-			observation, incumbentErr := learnedObservation(*incumbent, dataset, clock)
-			if incumbentErr != nil {
-				return EvaluationComparison{}, fmt.Errorf(
-					"rank query %q with active incumbent: %w",
-					dataset.judgment.Query,
-					incumbentErr,
-				)
-			}
-			active[index] = observation
-		}
-		observation, err := learnedObservation(model, dataset, clock)
+		baselineMetrics, activeMetrics, candidateMetrics, err := evaluateRankingQuery(
+			ctx, searcher, dataset,
+			rankingQueryEvaluation{
+				candidate: candidateRanker, candidateErr: candidateErr,
+				incumbent: incumbentRanker, incumbentErr: incumbentErr, clock: clock,
+			},
+		)
 		if err != nil {
-			return EvaluationComparison{}, fmt.Errorf(
-				"rank query %q: %w",
-				dataset.judgment.Query,
-				err,
-			)
+			return EvaluationComparison{}, err
 		}
-		candidate[index] = observation
+		baseline[index], candidate[index] = baselineMetrics, candidateMetrics
+		if incumbent != nil {
+			active[index] = activeMetrics
+		}
 	}
 
 	return evaluationComparison(baseline, active, candidate, incumbent != nil)
 }
 
-func evaluationClock(clocks []func() time.Time) func() time.Time {
-	if len(clocks) != 0 && clocks[0] != nil {
-		return clocks[0]
+type rankingQueryEvaluation struct {
+	candidate    *learnedrank.Ranker
+	candidateErr error
+	incumbent    *learnedrank.Ranker
+	incumbentErr error
+	clock        func() time.Time
+}
+
+func evaluateRankingQuery(
+	ctx context.Context,
+	searcher searchcore.Searcher,
+	dataset queryDataset,
+	evaluation rankingQueryEvaluation,
+) (searcheval.QueryMetrics, searcheval.QueryMetrics, searcheval.QueryMetrics, error) {
+	if err := ctx.Err(); err != nil {
+		return searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, searcheval.QueryMetrics{},
+			fmt.Errorf("evaluate ranking model: %w", err)
+	}
+	baseline := baselineObservation(dataset, evaluation.clock)
+	var active searcheval.QueryObservation
+	var err error
+	if evaluation.incumbent != nil || evaluation.incumbentErr != nil {
+		active, err = modelObservation(
+			evaluation.incumbent, evaluation.incumbentErr, dataset, evaluation.clock,
+			" with active incumbent",
+		)
+		if err != nil {
+			return searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, err
+		}
+	}
+	candidate, err := modelObservation(
+		evaluation.candidate, evaluation.candidateErr, dataset, evaluation.clock, "",
+	)
+	if err != nil {
+		return searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, err
+	}
+	baseline.Deep, active.Deep, candidate.Deep, err = evaluateDeepRanking(
+		ctx, searcher, dataset, evaluation.candidate, evaluation.incumbent,
+	)
+	if err != nil {
+		return searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, searcheval.QueryMetrics{}, err
+	}
+
+	return measureRankingObservations(baseline, active, candidate, evaluation.incumbent != nil)
+}
+
+func modelObservation(
+	ranker *learnedrank.Ranker,
+	rankerErr error,
+	dataset queryDataset,
+	clock func() time.Time,
+	role string,
+) (searcheval.QueryObservation, error) {
+	if rankerErr != nil {
+		return searcheval.QueryObservation{}, fmt.Errorf(
+			"rank query %q%s: %w", dataset.judgment.Query, role, rankerErr,
+		)
+	}
+	observation, err := learnedObservation(ranker, dataset, clock)
+	if err != nil {
+		return searcheval.QueryObservation{}, fmt.Errorf(
+			"rank query %q%s: %w", dataset.judgment.Query, role, err,
+		)
+	}
+
+	return observation, nil
+}
+
+func measureRankingObservations(
+	baseline, incumbent, candidate searcheval.QueryObservation,
+	hasIncumbent bool,
+) (searcheval.QueryMetrics, searcheval.QueryMetrics, searcheval.QueryMetrics, error) {
+	var active searcheval.QueryMetrics
+	var err error
+	if hasIncumbent {
+		active, err = searcheval.MeasureObservation(incumbent)
+		if err != nil {
+			return searcheval.QueryMetrics{}, active, searcheval.QueryMetrics{}, fmt.Errorf(
+				"evaluate active incumbent ranking: %w", err,
+			)
+		}
+	}
+	baselineMetrics, err := searcheval.MeasureObservation(baseline)
+	if err != nil {
+		return baselineMetrics, active, searcheval.QueryMetrics{}, fmt.Errorf(
+			"evaluate baseline ranking: %w",
+			err,
+		)
+	}
+	candidateMetrics, err := searcheval.MeasureObservation(candidate)
+	if err != nil {
+		return baselineMetrics, active, candidateMetrics, fmt.Errorf(
+			"evaluate candidate ranking: %w",
+			err,
+		)
+	}
+
+	return baselineMetrics, active, candidateMetrics, nil
+}
+
+func evaluationClock(clock func() time.Time) func() time.Time {
+	if clock != nil {
+		return clock
 	}
 
 	return time.Now
@@ -66,25 +169,27 @@ func baselineObservation(
 	clock func() time.Time,
 ) searcheval.QueryObservation {
 	started := clock()
-	results := searchcore.DiversifyResults(
-		cloneSearchResults(dataset.results),
+	results := searchcore.FinalizeRanking(
+		searchcore.Response{Results: cloneSearchResults(dataset.results)},
 		dataset.request,
-	)
+	).Results
 
 	return rankedObservation(dataset, results, max(clock().Sub(started), 0))
 }
 
 func learnedObservation(
-	model trainedRankingModel,
+	ranker *learnedrank.Ranker,
 	dataset queryDataset,
 	clock func() time.Time,
 ) (searcheval.QueryObservation, error) {
 	started := clock()
-	results, err := modelRankedResults(model, dataset)
+	outcome, err := ranker.Rerank(dataset.request, dataset.results)
 	if err != nil {
-		return searcheval.QueryObservation{}, err
+		return searcheval.QueryObservation{}, fmt.Errorf("apply evaluation model: %w", err)
 	}
-	results = searchcore.DiversifyResults(results, dataset.request)
+	results := searchcore.FinalizeRanking(
+		searchcore.Response{Results: outcome.Results}, dataset.request,
+	).Results
 
 	return rankedObservation(dataset, results, max(clock().Sub(started), 0)), nil
 }
@@ -103,14 +208,14 @@ func rankedObservation(
 }
 
 func evaluationComparison(
-	baseline []searcheval.QueryObservation,
-	incumbent []searcheval.QueryObservation,
-	candidate []searcheval.QueryObservation,
+	baseline []searcheval.QueryMetrics,
+	incumbent []searcheval.QueryMetrics,
+	candidate []searcheval.QueryMetrics,
 	hasIncumbent bool,
 ) (EvaluationComparison, error) {
 	comparison := EvaluationComparison{}
 	if hasIncumbent {
-		incumbentReport, incumbentErr := searcheval.EvaluateHeldout(incumbent)
+		incumbentReport, incumbentErr := searcheval.EvaluateQueryMetrics(incumbent)
 		if incumbentErr != nil {
 			return EvaluationComparison{}, fmt.Errorf(
 				"evaluate active incumbent ranking: %w",
@@ -119,11 +224,11 @@ func evaluationComparison(
 		}
 		comparison.Incumbent = &incumbentReport
 	}
-	baselineReport, err := searcheval.EvaluateHeldout(baseline)
+	baselineReport, err := searcheval.EvaluateQueryMetrics(baseline)
 	if err != nil {
 		return EvaluationComparison{}, fmt.Errorf("evaluate baseline ranking: %w", err)
 	}
-	candidateReport, err := searcheval.EvaluateHeldout(candidate)
+	candidateReport, err := searcheval.EvaluateQueryMetrics(candidate)
 	if err != nil {
 		return EvaluationComparison{}, fmt.Errorf("evaluate candidate ranking: %w", err)
 	}
@@ -134,32 +239,31 @@ func evaluationComparison(
 	return comparison, nil
 }
 
-func modelRankedResults(
+func evaluationRanker(model trainedRankingModel) (*learnedrank.Ranker, error) {
+	return newEvaluationRanker(model, ModelCandidateWindow, (*learnedrank.Ranker).Activate)
+}
+
+func newEvaluationRanker(
 	model trainedRankingModel,
-	dataset queryDataset,
-) ([]searchcore.Result, error) {
-	ranked := cloneSearchResults(dataset.results)
-	if !dataset.hasGroup || len(dataset.modelCandidates) < 2 {
-		return ranked, nil
+	window int,
+	activate func(*learnedrank.Ranker, learnedrank.Snapshot) error,
+) (*learnedrank.Ranker, error) {
+	ranker, err := learnedrank.NewRanker(window)
+	if err != nil {
+		return nil, fmt.Errorf("create evaluation ranker: %w", err)
 	}
-	predictions, err := model.predict(dataset.group)
+	if model.family == "" {
+		return ranker, nil
+	}
+	snapshot, err := model.snapshot()
 	if err != nil {
 		return nil, err
 	}
-	byIdentity := make(map[string]searchcore.Result, len(dataset.modelCandidates))
-	slots := make([]int, len(dataset.modelCandidates))
-	for index, candidate := range dataset.modelCandidates {
-		byIdentity[candidate.identity] = ranked[candidate.slot]
-		slots[index] = candidate.slot
-	}
-	for index, prediction := range predictions {
-		candidate := byIdentity[prediction.DocumentIdentifier]
-		candidate.Score = prediction.Score
-		candidate = searchcore.WithDiversityRelevance(candidate, prediction.Score)
-		ranked[slots[index]] = candidate
+	if err := activate(ranker, snapshot); err != nil {
+		return nil, fmt.Errorf("activate evaluation model: %w", err)
 	}
 
-	return ranked, nil
+	return ranker, nil
 }
 
 func canonicalRankedCandidates(results []searchcore.Result) []searcheval.RankedCandidate {

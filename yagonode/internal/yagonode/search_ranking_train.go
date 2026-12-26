@@ -210,6 +210,7 @@ type rankingMetricSummary struct {
 	RecallAt100                     float64 `json:"recall_at_100"`
 	RecallAt200                     float64 `json:"recall_at_200"`
 	NDCGAt10                        float64 `json:"ndcg_at_10"`
+	JudgedShareAt10                 float64 `json:"judged_share_at_10"`
 	ERRAt10                         float64 `json:"err_at_10"`
 	NavigationalMRR                 float64 `json:"navigational_mrr"`
 	AlphaNDCGAt10                   float64 `json:"alpha_ndcg_at_10"`
@@ -367,6 +368,7 @@ func rankingMetricSummaryFor(metrics searcheval.MetricSet) rankingMetricSummary 
 		RecallAt100:                     metrics.RecallAt100,
 		RecallAt200:                     metrics.RecallAt200,
 		NDCGAt10:                        metrics.NDCGAt10,
+		JudgedShareAt10:                 metrics.JudgedShareAt10,
 		ERRAt10:                         metrics.ERRAt10,
 		NavigationalMRR:                 metrics.NavigationalMRR,
 		AlphaNDCGAt10:                   metrics.AlphaNDCGAt10,

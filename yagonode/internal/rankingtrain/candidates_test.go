@@ -198,8 +198,8 @@ func TestBuildQueryDatasetUsesExactBoundedIdentities(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildQueryDataset: %v", err)
 	}
-	if len(dataset.results) != MaximumCandidatesPerQuery-1 ||
-		len(dataset.modelCandidates) != ModelCandidateWindow-1 || !dataset.hasGroup {
+	if len(dataset.results) != MaximumCandidatesPerQuery ||
+		len(dataset.modelCandidates) != 1 || !dataset.hasGroup {
 		t.Fatalf(
 			"dataset sizes = %d, %d, %v",
 			len(dataset.results),
@@ -219,7 +219,7 @@ func TestBuildQueryDatasetUsesExactBoundedIdentities(t *testing.T) {
 	}
 	first := canonicalRankedCandidates(dataset.results)[0]
 	if first.CanonicalCluster != "cluster:shared-cluster" || first.URL != results[0].URL ||
-		first.RegistrableDomain != "result.example" || !first.Unsafe || !first.Spam {
+		first.RegistrableDomain != "result-000.example" || !first.Unsafe || !first.Spam {
 		t.Fatalf("first candidate = %+v", first)
 	}
 	if dataset.results[len(dataset.results)-1].URL != results[MaximumCandidatesPerQuery-1].URL {
@@ -274,7 +274,7 @@ func TestBuildQueryDatasetRejectsInvalidState(t *testing.T) {
 		{
 			name: "empty group query",
 			judgment: gradedJudgment{
-				relevant: map[string]int{},
+				relevant: map[string]int{validResult.URL: 0},
 			},
 			results: []searchcore.Result{validResult},
 		},

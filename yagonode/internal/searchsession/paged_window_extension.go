@@ -78,6 +78,10 @@ func (s *stableSearcher) extendWindow(
 	return nil
 }
 
+func FirstWindowRetrievalDepth() int {
+	return retrievalDepth(sessionDepth)
+}
+
 func retrievalDepth(searchDepth int) int {
 	if searchDepth >= maxSessionDepth {
 		return maxSessionDepth

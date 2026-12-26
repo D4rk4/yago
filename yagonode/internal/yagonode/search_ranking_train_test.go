@@ -443,12 +443,25 @@ func evaluationReportPointer(metrics searcheval.MetricSet) *searcheval.Evaluatio
 
 func rankingMetricFixture(ndcg float64) searcheval.MetricSet {
 	return searcheval.MetricSet{
-		Queries: 2, RecallAt100: 0.1, RecallAt200: 0.2, NDCGAt10: ndcg,
+		Queries: 2, RecallAt100: 0.1, RecallAt200: 0.2, NDCGAt10: ndcg, JudgedShareAt10: 0.75,
 		ERRAt10: 0.3, NavigationalMRR: 0.4, AlphaNDCGAt10: 0.5,
 		IntentCoverageAt10: 0.6, DuplicateClusterRateAt10: 0.1,
 		UniqueRegistrableDomainCoverage: 0.8, UnsafeErrors: 1, SpamErrors: 2,
 		PeerResourcesMeasured: true, PeerBytes: 3, PeerTimeouts: 4,
 		RerankLatencyP50: time.Millisecond, RerankLatencyP95: 2 * time.Millisecond,
+	}
+}
+
+func TestRankingMetricSummaryIncludesJudgedShare(t *testing.T) {
+	summary := rankingMetricSummaryFor(rankingMetricFixture(0.5))
+	encoded, err := json.Marshal(summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.JudgedShareAt10 != 0.75 ||
+		!strings.Contains(string(encoded), `"judged_share_at_10":0.75`) ||
+		!strings.Contains(string(encoded), `"ndcg_at_10":0.5`) {
+		t.Fatalf("metric summary = %s", encoded)
 	}
 }
 

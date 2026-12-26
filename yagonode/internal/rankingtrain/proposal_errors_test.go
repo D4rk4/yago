@@ -132,12 +132,12 @@ func TestBuildProposalPropagatesDevelopmentTestAndFinalCancellation(t *testing.T
 	}{
 		{
 			name:     "development",
-			target:   "rankingtrain.evaluateRankingModel",
+			target:   "rankingtrain.evaluateRankingQuery",
 			cancelAt: 1,
 		},
 		{
 			name:     "test",
-			target:   "rankingtrain.evaluateRankingModel",
+			target:   "rankingtrain.evaluateRankingQuery",
 			cancelAt: len(split.development) + 1,
 		},
 		{

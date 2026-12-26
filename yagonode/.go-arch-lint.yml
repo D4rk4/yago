@@ -736,6 +736,8 @@ deps:
   rankingtrain:
     mayDependOn:
       - rankingtrain
+      - searchsession
+      - hostrank
       - learnedrank
       - rankfit
       - searchcore

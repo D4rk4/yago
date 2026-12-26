@@ -13,7 +13,7 @@ const (
 	MaximumCandidatePool      = 200000
 	MaximumModelExamples      = 100000
 	MaximumPreferencePairs    = 1000000
-	ModelCandidateWindow      = 100
+	ModelCandidateWindow      = learnedrank.DefaultCandidateWindow
 	MaximumTrainingQueries    = 1000
 )
 

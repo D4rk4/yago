@@ -73,7 +73,7 @@ func TestSearchExplainEndpointExplainsGlobalFusion(t *testing.T) {
 		t.Fatalf("status = %d body = %q", recorder.Code, recorder.Body.String())
 	}
 	if searcher.request.Source != searchcore.SourceGlobal || !searcher.request.Explain ||
-		searcher.request.Limit != searchExplainMaxResults {
+		searcher.request.Limit != 51 {
 		t.Fatalf("request = %#v", searcher.request)
 	}
 	var response searchExplainResponse

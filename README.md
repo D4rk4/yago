@@ -82,10 +82,11 @@ together, so upgrade a node and its crawlers to the same release.
 - **[YagoRank](yagonode/doc/yagorank.md)** — fielded BM25 with phrase and
   proximity evidence, persistent date, anchor, authority, quality, safety,
   duplicate-cluster, and peer-reputation signals, then a learned LambdaRank or
-  LambdaMART model. A new model is promoted only after held-out evaluation, the
-  console exposes 13 safe live ranking coefficients, and Search Explain traces
-  every result back to its `local`, `peer`, or `web` source. Pure Go, CPU-only,
-  no external API, sidecar, or YaCy wire change.
+  LambdaMART model. Held-out evaluation uses the serving ranking path and a
+  separate deep list for recall. Training pairs require explicit judgments.
+  The console exposes 13 safe live ranking coefficients. Search Explain traces
+  each result to its `local`, `peer`, or `web` source. The ranker uses pure Go
+  and CPU only. It needs no external API or sidecar. YaCy wire behavior is unchanged.
 - **Language-aware lexical search**: per-language analyzers rank word forms
   below exact wording, Arabic receives normalization and light stemming, and
   Chinese, Japanese, and Korean are indexed as character unigrams and bigrams,
