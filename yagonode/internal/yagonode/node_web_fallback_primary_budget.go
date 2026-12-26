@@ -2,4 +2,4 @@ package yagonode
 
 import "time"
 
-var webFallbackPrimaryStageBudget = 3200 * time.Millisecond
+var webFallbackPrimaryStageBudget = 4100 * time.Millisecond

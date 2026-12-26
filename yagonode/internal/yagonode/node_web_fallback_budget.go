@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	webFallbackProviderBudget             = 3600 * time.Millisecond
+	webFallbackProviderBudget             = interactiveSearchBudget
 	processWebFallbackExactStageAdmission = newInteractiveSearchAdmission(
 		interactiveSearchConcurrentWork,
 	)

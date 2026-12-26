@@ -28,7 +28,7 @@ const (
 	// waves even started — every peer reported as timed out (SEARCH-37).
 	DefaultConcurrency        = 32
 	DefaultPerPeerTimeout     = 1200 * time.Millisecond
-	DefaultOverallTimeout     = 1300 * time.Millisecond
+	DefaultOverallTimeout     = 2500 * time.Millisecond
 	DefaultMinimumPeerAgeDays = 3
 	DefaultMinimumPeerRWIs    = 1
 	maxPartitionExponent      = 8
