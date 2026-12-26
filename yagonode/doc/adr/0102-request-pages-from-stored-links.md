@@ -30,8 +30,9 @@ requests at most one page:
 - The sweep skips each page that the crawler already fetched.
 
 One sweep visits at most 256 origins. An origin without more targets rests for 24
-hours, and then starts again from its first target. The positions survive a
-restart.
+hours, and then starts again from its first target. Each new start changes
+between two orders. One pass prefers the links from other hosts. The next pass
+uses the followed targets in key order. The positions survive a restart.
 
 Each order fetches one page and follows no links. The links of that page become
 new targets. The queue rules do not change. They already give one lease in four
@@ -62,5 +63,7 @@ gates, a node with active crawls does not send its index to peers. The operator
 can permit this distribution with `YAGO_DHT_ALLOW_WHILE_CRAWLING`.
 
 A page that fails is requested again only after its origin starts again. A new
-target before the stored position waits for the same time. The effect on a
+target before the stored position waits for the same time. A preferred page that
+always fails cannot hold back the targets before it, because the next pass has no
+preference. The effect on a
 production node is not measured.

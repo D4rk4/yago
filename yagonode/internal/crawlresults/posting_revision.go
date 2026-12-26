@@ -21,17 +21,20 @@ type staleTransactionSweeper interface {
 type stalePostingReplacement struct {
 	postings rwi.PostingRevisionReceiver
 	sweeper  staleTransactionSweeper
-	unswept  liveWordsByURL
+	live     liveWordsByURL
+	awaited  int
 }
 
 func (r *stalePostingReplacement) Receive(
 	ctx context.Context,
 	entries []yagomodel.RWIPosting,
 ) (rwi.Receipt, error) {
-	live := r.unswept
-	r.unswept = nil
+	r.awaited -= len(entries)
 	receipt, err := r.postings.ReceiveRevision(ctx, entries, func(tx *vault.Txn) error {
-		if _, err := r.sweeper.PurgeStalePostingsInTx(tx, live); err != nil {
+		if r.awaited > 0 {
+			return nil
+		}
+		if _, err := r.sweeper.PurgeStalePostingsInTx(tx, r.live); err != nil {
 			return fmt.Errorf("sweep stale postings: %w", err)
 		}
 
@@ -81,8 +84,12 @@ func (c *IngestConsumer) replacingPostingReceiver(
 		return c.sweepStaleGroup(ctx, group), c.postings
 	}
 	kept, live := c.liveWords(ctx, group)
+	replacement := &stalePostingReplacement{postings: postings, sweeper: sweeper, live: live}
+	for _, delivery := range kept {
+		replacement.awaited += len(delivery.Batch.Postings)
+	}
 
-	return kept, &stalePostingReplacement{postings: postings, sweeper: sweeper, unswept: live}
+	return kept, replacement
 }
 
 func (c *IngestConsumer) liveWords(

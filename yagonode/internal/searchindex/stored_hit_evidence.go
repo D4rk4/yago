@@ -1,8 +1,10 @@
 package searchindex
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -1058,12 +1060,11 @@ func rescoreStoredProximity(results []SearchResult, req SearchRequest) {
 			weights.OrderedProximity*results[index].OrderedProximity +
 			weights.Proximity*results[index].Proximity
 	}
-	sort.SliceStable(results, func(left int, right int) bool {
-		if results[left].Score != results[right].Score {
-			return results[left].Score > results[right].Score
-		}
-
-		return results[left].DocumentID < results[right].DocumentID
+	slices.SortStableFunc(results, func(left, right SearchResult) int {
+		return cmp.Or(
+			strictMatchesThenScore(left, right),
+			cmp.Compare(left.DocumentID, right.DocumentID),
+		)
 	})
 }
 

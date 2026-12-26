@@ -116,6 +116,41 @@ func TestSearchEvidenceBoostsEveryProvenQuotedPhrase(t *testing.T) {
 	}
 }
 
+func TestStrictMatchStaysAheadOfABoostedRelaxedMatch(t *testing.T) {
+	for name, boost := range map[string]func(*SearchRequest){
+		"quoted phrase":  func(req *SearchRequest) { req.Phrases = []string{"alpha beta"} },
+		"word positions": func(req *SearchRequest) { req.IncludePositions = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidates := relaxedCandidates(11)
+			for index := range candidates {
+				candidates[index].Score = 1
+			}
+			candidates[0].StrictRank = 1
+			req := relaxedEvidenceRequest()
+			boost(&req)
+			enriched, err := searchEvidenceResults(
+				t.Context(), req, candidates,
+				func(index int) (documentstore.Document, bool, error) {
+					text := "unrelated"
+					switch index {
+					case 0:
+						text = "alpha one two three beta four five six gamma"
+					case 10:
+						text = "alpha beta gamma"
+					}
+
+					return documentstore.Document{ExtractedText: text}, true, nil
+				},
+			)
+			if err != nil || len(enriched) != 2 || enriched[0].DocumentID != "doc-000" ||
+				enriched[1].Score <= enriched[0].Score {
+				t.Fatalf("results = %#v, error = %v", enriched, err)
+			}
+		})
+	}
+}
+
 func TestSearchEvidenceReadsEachGroupOfDocumentsOnce(t *testing.T) {
 	candidates := relaxedCandidates(25)
 	directory := &evidenceDocumentSetDirectory{documents: map[string]documentstore.Document{

@@ -1,7 +1,7 @@
 package searchindex
 
 import (
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/blevesearch/bleve/v2/analysis"
@@ -137,7 +137,5 @@ func rescoreStoredQuotedPhrases(results []SearchResult, req SearchRequest) {
 			storedQuotedPhraseMaximumBoost*results[index].quotedPhrasePreference
 		results[index].quotedPhrasePreference = 0
 	}
-	sort.SliceStable(results, func(left int, right int) bool {
-		return results[left].Score > results[right].Score
-	})
+	slices.SortStableFunc(results, strictMatchesThenScore)
 }

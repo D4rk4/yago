@@ -18,6 +18,7 @@ import (
 type revisionPostingReceiver struct {
 	recordingPostingReceiver
 	revisions []int
+	capacity  int
 }
 
 func (r *revisionPostingReceiver) ReceiveRevision(
@@ -27,6 +28,9 @@ func (r *revisionPostingReceiver) ReceiveRevision(
 ) (rwi.Receipt, error) {
 	if len(entries) == 0 {
 		return r.receipt, r.err
+	}
+	if r.capacity > 0 && len(r.revisions) == r.capacity {
+		return rwi.Receipt{Busy: true}, nil
 	}
 	r.revisions = append(r.revisions, len(entries))
 	if err := dropStale(nil); err != nil {
@@ -106,7 +110,7 @@ func liveWordCounts(
 	return counts
 }
 
-func TestStalePostingsLeaveWithTheFirstPostingsOfAGroup(t *testing.T) {
+func TestStalePostingsLeaveOnceForAGroup(t *testing.T) {
 	const first, second = "https://example.org/a", "https://example.org/b"
 	limit := yagocrawlcontract.MaximumIngestPostings
 	for name, test := range map[string]struct {
@@ -152,6 +156,26 @@ func TestStalePostingsLeaveWithTheFirstPostingsOfAGroup(t *testing.T) {
 			live := liveWordCounts(t, sweeper.live[0], first, second)
 			if !maps.Equal(live, test.live) {
 				t.Fatalf("live = %v", live)
+			}
+		})
+	}
+}
+
+func TestStalePostingsStayUntilTheLastPostingsOfAGroupAreStored(t *testing.T) {
+	limit := yagocrawlcontract.MaximumIngestPostings
+	for name, test := range map[string]struct{ capacity, sweeps, acks, naks int }{
+		"last chunk refused": {capacity: 1, naks: 2},
+		"last chunk stored":  {capacity: 2, sweeps: 1, acks: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			postings := &revisionPostingReceiver{capacity: test.capacity}
+			sweeper := &transactionSweeper{}
+			counter := absorbRevisions(t, postings, sweeper,
+				revisionBatch("https://example.org/a", 2, limit),
+				revisionBatch("https://example.org/b", 1, 1))
+			acks, naks := counter.counts()
+			if acks != test.acks || naks != test.naks || len(sweeper.live) != test.sweeps {
+				t.Fatalf("acks = %d, naks = %d, sweeps = %d", acks, naks, len(sweeper.live))
 			}
 		})
 	}

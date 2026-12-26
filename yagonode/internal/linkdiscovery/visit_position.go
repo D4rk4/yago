@@ -17,6 +17,7 @@ const (
 type position struct {
 	After      string
 	RestsUntil time.Time
+	InKeyOrder bool
 }
 
 func (s *Sweep) position(ctx context.Context, origin string) (position, error) {

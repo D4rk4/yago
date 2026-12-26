@@ -80,7 +80,7 @@ func (s *Sweep) nextPage(
 ) (string, position, error) {
 	root := origin + "/"
 	if current.After == "" {
-		current = position{After: root}
+		current = position{After: root, InKeyOrder: current.InKeyOrder}
 		crawled, err := s.crawled(ctx, root)
 		if err != nil || !crawled {
 			return root, current, err
@@ -91,16 +91,20 @@ func (s *Sweep) nextPage(
 		return "", position{}, err
 	}
 	if len(targets) == 0 {
-		return "", position{RestsUntil: time.Now().Add(originRest)}, nil
+		return "", position{
+			RestsUntil: time.Now().Add(originRest), InKeyOrder: !current.InKeyOrder,
+		}, nil
 	}
-	for _, page := range followedTargets(targets) {
+	for _, page := range followedTargets(targets, current.InKeyOrder) {
 		crawled, err := s.crawled(ctx, page)
 		if err != nil || !crawled {
-			return page, position{After: page}, err
+			return page, position{After: page, InKeyOrder: current.InKeyOrder}, err
 		}
 	}
 
-	return "", position{After: targets[len(targets)-1].URL}, nil
+	return "", position{
+		After: targets[len(targets)-1].URL, InKeyOrder: current.InKeyOrder,
+	}, nil
 }
 
 func (s *Sweep) targetsOfOrigin(
@@ -133,12 +137,12 @@ func (s *Sweep) crawled(ctx context.Context, page string) (bool, error) {
 	return found && !document.FetchedAt.IsZero(), nil
 }
 
-func followedTargets(targets []documentstore.LinkTarget) []string {
+func followedTargets(targets []documentstore.LinkTarget, inKeyOrder bool) []string {
 	var fromOtherHosts, fromOwnHost []string
 	for _, target := range targets {
 		host := hostOf(target.URL)
 		switch {
-		case slices.ContainsFunc(target.Links, func(link documentstore.AnchorText) bool {
+		case !inKeyOrder && slices.ContainsFunc(target.Links, func(link documentstore.AnchorText) bool {
 			return !link.NoFollow && hostOf(link.URL) != host
 		}):
 			fromOtherHosts = append(fromOtherHosts, target.URL)

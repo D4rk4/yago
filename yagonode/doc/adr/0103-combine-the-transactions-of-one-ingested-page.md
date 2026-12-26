@@ -30,10 +30,12 @@ node reads the accepted document before that transaction starts. If the read
 fails, the node logs a warning and writes the schedule without validators. If the
 transaction fails, the node tries to remove the earlier validators separately.
 
-The transaction of the first posting chunk also removes the stale postings of
+The transaction of the last posting chunk also removes the stale postings of
 every page in the group. A failure or a capacity refusal rolls back both on each
 shard that did not commit. The node returns the deliveries to the queue. A single
-page now also splits its postings into chunks of at most 8,192.
+page now also splits its postings into chunks of at most 8,192. If the node
+refuses a later chunk, the stale postings stay, because the page does not yet
+have all its new postings.
 
 Each shard still commits separately. The node acknowledges a page only after all
 its durable writes. The storage format and the durability settings do not change.

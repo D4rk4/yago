@@ -195,6 +195,23 @@ func TestFailedPageIsAskedAgainOnlyWhenTheOriginStartsOver(t *testing.T) {
 	})
 }
 
+func TestFailedPreferredTargetDoesNotHoldBackEarlierTargets(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fixture := openSweep(t)
+		fixture.pages.crawl("https://a.example/")
+		fixture.targets.know("https://a.example/1", link("https://a.example/"))
+		fixture.targets.know("https://a.example/2", link(elsewhere))
+		preferred := [][]string{{"https://a.example/2"}, nil}
+		fixture.requireSweeps(t, 10, preferred...)
+		time.Sleep(originRest)
+		fixture.requireSweeps(t, 10,
+			[]string{"https://a.example/1"}, []string{"https://a.example/2"}, nil,
+		)
+		time.Sleep(originRest)
+		fixture.requireSweeps(t, 10, preferred...)
+	})
+}
+
 func TestSweepReadsPastAPageOfTargetsWithoutACandidate(t *testing.T) {
 	fixture := openSweep(t)
 	fixture.pages.crawl("https://a.example/")
