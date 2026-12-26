@@ -274,10 +274,10 @@ func rankingPromotionProposalFixture(t *testing.T) rankingProposalFixture {
 }
 
 func TestRankingTrainingCandidateSourceAvailability(t *testing.T) {
-	if newRankingTrainingCandidateSource(nil, nil, nil) != nil {
+	if newRankingTrainingCandidateSource(nil, nil, nil, nil) != nil {
 		t.Fatal("nil index produced a candidate source")
 	}
-	if newRankingTrainingCandidateSource(stubSearchIndex{}, nil, nil) == nil {
+	if newRankingTrainingCandidateSource(stubSearchIndex{}, nil, nil, nil) == nil {
 		t.Fatal("search index did not produce a candidate source")
 	}
 }

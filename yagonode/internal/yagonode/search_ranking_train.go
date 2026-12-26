@@ -18,6 +18,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
 	"github.com/D4rk4/yago/yagonode/internal/searchindex"
+	"github.com/D4rk4/yago/yagonode/internal/urldenylist"
 )
 
 const (
@@ -187,17 +188,21 @@ func newRankingTrainingCandidateSource(
 	index searchindex.SearchIndex,
 	weights func() searchindex.RankingWeights,
 	authority func() hostrank.AuthorityTable,
+	denylist *urldenylist.Store,
 ) searchcore.Searcher {
 	if index == nil {
 		return nil
 	}
 
-	return searchcore.NewLexicalEvidenceSearcherWithWeights(
-		searchcore.NewPseudoRelevanceSearcher(
-			newLocalRankingSearcher(index, weights, authority),
-		),
-		lexicalRankingWeights(weights),
+	local := searchcore.NewPseudoRelevanceSearcher(
+		newLocalRankingSearcher(index, weights, authority),
 	)
+	admitted := local
+	if denylist != nil {
+		admitted = withDenylistFilter(local, denylist)
+	}
+
+	return assembleRankingEvidenceStages(admitted, publicSearchAssembly{rankingWeights: weights})
 }
 
 type rankingTrainingRequest struct {

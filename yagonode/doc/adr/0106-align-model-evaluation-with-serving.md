@@ -33,10 +33,12 @@ Recall@200, navigational MRR, and safety counts from the deep list. The deep lis
 can have a different first-page order. It does not represent the served first page.
 Release each deep pool after the comparison arms rank it.
 
-Train preference pairs only from explicitly judged clusters. An explicit zero
-remains a judgment. Relevance metrics give unjudged rows zero gain and retain
-their positions. Report the judged share of returned top-10 rows. Count
-registrable domains with the public suffix list.
+Apply the current denylist to the local pool. Use the same visible and lexical
+evidence stages for training, serving, and explanation. Train preference pairs
+only from explicitly judged clusters. An explicit zero remains a judgment.
+Relevance metrics give unjudged rows zero gain and retain their positions. Report
+the judged share of returned top-10 rows. Count registrable domains with the
+public suffix list.
 
 ## Alternatives considered
 
@@ -54,15 +56,24 @@ Saved model and judgment formats do not change. The training report adds
 A complete short or empty retrieval is a valid measurement. An incomplete
 retrieval refuses the proposal instead of reporting an available metric.
 Fixed-pool model comparisons do not measure retrieval loss. The local training
-pool does not measure peer or web retrieval. A frozen mixed-source replay
-measures ranking on that pool only.
+pool does not measure peer or web retrieval or public recovery. When exact local
+retrieval is empty, evaluation reports an empty pool. Serving can return recovered
+local, peer, or web results. A frozen mixed-source replay measures ranking on
+that pool only.
 
 A three-row synthetic replay gave NDCG@10 of 1.00000 offline and 0.95583 in
 serving for both model families before this change. Both paths give 0.95583 after
-this change. This sample does not predict production quality. An on-disk index
-test used 20,000 synthetic documents and 120 synthetic queries. The operating
-system page cache was warm. The test measured retrieval only. Retrieval took
-5.67–5.98 seconds with separate pools and 7.38–7.68 seconds with the prior pool.
+this change. This sample does not predict production quality. A second synthetic
+fixture used 40 documents and the same raw pool. Before the evidence correction,
+NDCG@10 was 0.30103 offline and 0.00000 in serving. Both paths give 0.00000 after
+the correction, with and without each model family.
+
+An on-disk index test used 20,000 synthetic documents and 120 synthetic queries.
+The operating system page cache was warm. The test measured retrieval only.
+Two runs took 4.45–4.64 seconds with the corrected separate pools and an empty
+denylist. The same runs took 5.75–6.08 seconds with the prior separate pools.
+The original single-pool policy took 7.60–7.64 seconds. These results describe
+this synthetic workload and do not predict production latency.
 
 ## Research
 

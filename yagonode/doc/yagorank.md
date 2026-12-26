@@ -233,14 +233,15 @@ Rollback is atomic, and the active model is restored on restart.
 ## Evaluation and promotion
 
 Training accepts at most 1,000 queries and requests 100 local candidates per
-query. It uses the same lexical evidence boundary as serving. The first 100 rows
-are eligible for learned scoring. Training creates preference pairs only between
-explicitly judged clusters. An explicit grade of zero is a judgment. An absent
-grade is not a negative judgment. Candidate enumeration and pairwise gradients
-observe request cancellation. Query clusters stay together across deterministic
-train, development, and test partitions. A chronological holdout is supported
-when dates are present. The limits are 200,000 pooled results, 100,000 model
-examples, and 1,000,000 preference pairs.
+query. It applies the current denylist and the same visible and lexical evidence
+stages as serving. A denylist change applies to the next retrieval without a
+restart. The first 100 rows are eligible for learned scoring. Training creates
+preference pairs only between explicitly judged clusters. An explicit grade of
+zero is a judgment. An absent grade is not a negative judgment. Candidate
+enumeration and pairwise gradients observe request cancellation. Query clusters
+stay together across deterministic train, development, and test partitions. A
+chronological holdout is supported when dates are present. The limits are
+200,000 pooled results, 100,000 model examples, and 1,000,000 preference pairs.
 
 The lexical baseline, active incumbent, and proposal use the same local pools.
 They use the serving prediction and final-ranking path. This path applies domain
@@ -263,9 +264,11 @@ exposure. Relevance metrics assign zero gain to unjudged rows and retain their
 positions. The `judged_share_at_10` field reports the mean share of returned
 top-10 rows with an explicit judgment. An empty result list has a judged share
 of zero. Peer bytes and timeouts are null when not measured. Local evaluation
-does not measure those values. Fixed-pool comparisons do not measure retrieval
-loss or peer and web retrieval quality. A frozen mixed-source replay is a
-separate measurement.
+does not measure those values. It does not measure public recovery. When exact
+local retrieval is empty, evaluation reports an empty pool. Serving can return
+recovered local, peer, or web results. Fixed-pool comparisons do not measure
+retrieval loss or peer and web retrieval quality. A frozen mixed-source replay is
+a separate measurement.
 
 A proposal is promoted only when all gates pass:
 
