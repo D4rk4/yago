@@ -275,6 +275,7 @@ The dial budget therefore runs independently of the HTTP request deadline.
 | `YAGO_SWARM_SEED_CRAWL` | `true` | Greedy learning (YaCy 1.5): enqueue a domain-scoped crawl order (depth and page limits from the two settings below, coalescing each normalized URL while its automatic-discovery order is pending or leased, permitting retry after settlement, and skipping URLs that the crawler already fetched) for every URL surfaced by swarm search, so the index grows from what the network already answers with. Requires crawler integration; orders respect robots.txt and blacklist handling. |
 | `YAGO_SWARM_SEED_DEPTH` | `1` | Crawl depth for greedy-learning orders (0–8). |
 | `YAGO_SWARM_SEED_MAX_PAGES` | `25` | Whole-run page cap for each greedy-learning crawl task. The global crawler run cap may reduce it further. |
+| `YAGO_LINK_DISCOVERY_CRAWL` | `false` | Crawl pages that stored pages link to and that the crawler did not fetch before. Each minute the node adds one-page orders until 64 automatic discovery orders wait in the queue. Web and swarm seeds count toward this limit. The node starts with the root page of a site and then requests one more page of that site on each visit. It skips links marked `rel=nofollow`. While this setting is on, the queue almost always has work, so outbound DHT distribution stays closed unless `YAGO_DHT_ALLOW_WHILE_CRAWLING` is `true`. Requires crawler integration. Admin key: `crawl.link_discovery.enabled`; applies live. |
 
 ## Privacy
 
@@ -580,10 +581,11 @@ generation cannot create an unbounded recrawl storm.
 
 Automatic swarm crawls are enabled by default at depth 1 and 25 pages per
 task. Web-discovery crawling remains disabled until the operator enables it;
-its ready profile uses the same depth and whole-run page cap. Both automatic paths crawl
-query-bearing URLs, accept untrusted TLS certificate authorities, use the HTTP
+its ready profile uses the same depth and whole-run page cap. Link discovery also
+remains disabled until the operator enables it. It fetches one page for each order
+and follows no links. All automatic paths crawl query-bearing URLs, accept untrusted TLS certificate authorities, use the HTTP
 fast path without browser rendering, honor robots.txt, and skip links marked
-`rel=nofollow`. Both paths use a base recrawl interval of 30 days. These
+`rel=nofollow`. All paths use a base recrawl interval of 30 days. These
 values are editable under Admin → Configuration → Crawler; runtime overrides
 take precedence over the environment-derived defaults. The three web-discovery
 knobs — `web.fallback.seed_crawl`, `web.fallback.seed_depth`, and

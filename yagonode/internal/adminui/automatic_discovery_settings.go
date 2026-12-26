@@ -1,6 +1,7 @@
 package adminui
 
 var automaticDiscoverySettingKeys = map[string]bool{
+	"crawl.link_discovery.enabled":           true,
 	"swarm.seed.enabled":                     true,
 	"swarm.seed.depth":                       true,
 	"swarm.seed.max_pages":                   true,

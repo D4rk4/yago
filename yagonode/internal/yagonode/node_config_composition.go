@@ -53,6 +53,7 @@ func composeNodeConfig(in nodeConfigComposition) nodeConfig {
 		LANDiscovery:                 in.derived.lanDiscovery,
 		PeerHTTPSPreferred:           in.derived.peerHTTPSPreferred,
 		SwarmSeed:                    in.derived.swarmSeed,
+		LinkDiscoveryCrawl:           in.linkDiscoveryCrawl,
 		AutocrawlerCrawl:             defaultSeedCrawlOptions(),
 		DeclaredBirthDate:            in.derived.birthDate,
 		DHT:                          in.derived.dht,

@@ -340,6 +340,7 @@ func serve(
 	background.Add(3)
 	startPeerPresenceLoops(ctx, &background, assembled)
 	startRedirectPurge(ctx, &background, assembled)
+	startLinkDiscovery(ctx, &background, assembled.linkDiscovery)
 	startCrawlScheduleLoop(ctx, &background, assembled)
 	startTransferTallyFlush(ctx, &background, assembled.transferTally)
 	go func() {

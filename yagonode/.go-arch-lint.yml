@@ -170,6 +170,8 @@ components:
     in: internal/observationorder/**
   recrawlfrontier:
     in: internal/recrawlfrontier/**
+  linkdiscovery:
+    in: internal/linkdiscovery/**
   remotecrawl:
     in: internal/remotecrawl/**
   searchremote:
@@ -752,6 +754,13 @@ deps:
       - metrichistory
     canUse:
       - prometheus
+  linkdiscovery:
+    mayDependOn:
+      - linkdiscovery
+      - documentstore
+      - vault
+      - memvault
+      - boltvault
   recrawlfrontier:
     mayDependOn:
       - recrawlfrontier
@@ -1075,6 +1084,7 @@ deps:
       - crawlresults
       - crawlbroker
       - crawlruns
+      - linkdiscovery
       - recrawlfrontier
       - remotecrawl
       - adminauth

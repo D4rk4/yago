@@ -155,6 +155,7 @@ type nodeConfig struct {
 	LANDiscovery                 bool
 	PeerHTTPSPreferred           bool
 	SwarmSeed                    swarmSeedConfig
+	LinkDiscoveryCrawl           bool
 	AutocrawlerCrawl             seedCrawlOptions
 	DeclaredBirthDate            time.Time
 	Crawl                        crawlConfig
@@ -187,6 +188,7 @@ type nodeConfigComposition struct {
 	derived               derivedConfigs
 	networkAuthentication networkAuthenticationConfig
 	remoteCrawl           remoteCrawlConfig
+	linkDiscoveryCrawl    bool
 	peerName              string
 	networkName           string
 }
@@ -219,6 +221,10 @@ func loadNodeConfig(getenv func(string) string) (nodeConfig, error) {
 	if err != nil {
 		return nodeConfig{}, err
 	}
+	linkDiscoveryCrawl, err := loadLinkDiscoveryCrawl(getenv)
+	if err != nil {
+		return nodeConfig{}, err
+	}
 	peerName, err := parsePeerName(getenv(envPeerName))
 	if err != nil {
 		return nodeConfig{}, fmt.Errorf("%s: %w", envPeerName, err)
@@ -242,6 +248,7 @@ func loadNodeConfig(getenv func(string) string) (nodeConfig, error) {
 		derived:               derived,
 		networkAuthentication: networkAuthentication,
 		remoteCrawl:           remoteCrawl,
+		linkDiscoveryCrawl:    linkDiscoveryCrawl,
 		peerName:              peerName,
 		networkName:           networkName,
 	})

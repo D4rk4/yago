@@ -151,7 +151,8 @@ together, so upgrade a node and its crawlers to the same release.
   the base. A page that returns 404 or 410 leaves the index.
 - Automatic discovery: swarm greedy-learning and opt-in web-discovery seeding
   use a small depth-1, 25-page profile. Their switches, depths, and page caps
-  apply live without a restart.
+  apply live without a restart. Opt-in link discovery crawls new pages that
+  stored pages link to.
 
 ### 🎨 A public portal your users can keep
 

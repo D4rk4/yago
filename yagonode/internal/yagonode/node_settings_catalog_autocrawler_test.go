@@ -18,6 +18,7 @@ func TestAutocrawlerCatalogShippedProfile(t *testing.T) {
 	definitions := indexSettingDefinitions()
 	want := map[string]string{
 		"swarm.seed.enabled":                 "true",
+		"crawl.link_discovery.enabled":       "false",
 		"swarm.seed.depth":                   "1",
 		"swarm.seed.max_pages":               "25",
 		"web.fallback.seed_crawl":            "false",

@@ -76,6 +76,7 @@ type node struct {
 	index           searchindex.SearchIndex
 	docScan         documentstore.StoredDocuments
 	redirectPurge   redirectCorpusPurge
+	linkDiscovery   *linkDiscovery
 	anchorRefresh   documentstore.InboundAnchorDocumentRefresher
 	activity        *searchactivity.Tracker
 	schedules       *crawlschedule.Store
@@ -291,6 +292,7 @@ type nodeSurfaces struct {
 	theme       *portaltheme.Theme
 	peerEvents  *peerReputationObserver
 	corpusPass  *corpusSignalRefresh
+	discovery   *linkDiscovery
 }
 
 func assembleNodeSurfaces(in assembleSurfacesInput) (nodeSurfaces, error) {
@@ -304,10 +306,7 @@ func assembleNodeSurfaces(in assembleSurfacesInput) (nodeSurfaces, error) {
 			runtime.Close()
 		}
 	}()
-	attachCrawlMetrics(runtime, in.telemetry.crawl)
-	attachCrawlStateMetrics(runtime, in.telemetry.registry)
-	attachSearchIndexWriteMetrics(runtime, in.telemetry.indexWrites)
-	attachCrawlRunObserver(runtime, in.telemetry.crawlRuns, in.telemetry.recorder)
+	attachCrawlTelemetry(runtime, in.telemetry)
 	attachRemoteCrawlOrders(
 		runtime,
 		newRemoteCrawlBrokerOrderStager(
@@ -321,6 +320,10 @@ func assembleNodeSurfaces(in assembleSurfacesInput) (nodeSurfaces, error) {
 		return nodeSurfaces{}, err
 	}
 	attachCrawlURLDenylist(runtime, denylist)
+	discovery, err := openLinkDiscovery(in, runtime)
+	if err != nil {
+		return nodeSurfaces{}, err
+	}
 	learning, err := openSearchLearningStores(in.ctx, in.vault, in.telemetry.storagePressure)
 	if err != nil {
 		return nodeSurfaces{}, err
@@ -370,6 +373,7 @@ func assembleNodeSurfaces(in assembleSurfacesInput) (nodeSurfaces, error) {
 		trust:       learning.trust,
 		peerEvents:  learning.peerEvents,
 		corpusPass:  corpusSignals.refresh,
+		discovery:   discovery,
 	}, nil
 }
 
@@ -478,6 +482,7 @@ type nodeParts struct {
 	peerEvents    *peerReputationObserver
 	peerLifecycle *nodePeerLifecycle
 	corpusPass    *corpusSignalRefresh
+	linkDiscovery *linkDiscovery
 	tally         *transfertally.Tally
 	events        *events.Recorder
 	peerType      localPeerClassification
@@ -521,6 +526,7 @@ func newAssembledNode(parts nodeParts, toggles *runtimeToggles) node {
 		index:         parts.storage.searchIndex,
 		docScan:       parts.storage.storedDocuments(),
 		redirectPurge: newNodeRedirectPurge(parts.storage, parts.vault),
+		linkDiscovery: parts.linkDiscovery,
 		anchorRefresh: inboundAnchorRefresher(parts.storage),
 		activity:      parts.activity,
 		schedules:     parts.schedules,

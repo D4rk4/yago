@@ -67,6 +67,7 @@ func completeNodeAssembly(in nodeAssemblyCompletion) node {
 		peerEvents:    in.surfaces.peerEvents,
 		peerLifecycle: in.peerLifecycle,
 		corpusPass:    in.surfaces.corpusPass,
+		linkDiscovery: in.surfaces.discovery,
 		swarmMorph:    in.config.SwarmMorphology,
 		tally:         in.tally,
 		events:        in.telemetry.recorder,

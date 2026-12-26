@@ -21,6 +21,10 @@ func automaticDiscoverySettingsView() SettingsView {
 			Boolean: true, Category: "Web fallback",
 		},
 		{
+			Key: "crawl.link_discovery.enabled", Title: "Link discovery", Value: "false",
+			Boolean: true, Category: "Crawler",
+		},
+		{
 			Key: "autocrawler.crawl.no_browser", Title: "Disable browser rendering",
 			Value: "true", Boolean: true, Category: "Crawler",
 		},
@@ -76,6 +80,7 @@ func TestConfigurationCrawlerOwnsAutomaticDiscoveryAndFormats(t *testing.T) {
 	for _, want := range []string{
 		`id="panel-crawler"`, `>Automatic discovery</legend>`,
 		`name="value:swarm.seed.enabled"`, `name="value:web.fallback.seed_crawl"`,
+		`name="value:crawl.link_discovery.enabled"`,
 		`name="value:crawler.prioritize_automatic_discovery"`,
 		`>Crawler</legend>`, `name="value:crawler.fetch_workers"`,
 		`name="value:crawler.max_pages_per_second"`,

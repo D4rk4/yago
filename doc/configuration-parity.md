@@ -22,9 +22,9 @@ The persisted Configuration catalog covers these behavior groups:
   and DHT participation, distribution, gates, cadence, redundancy, and
   eligibility thresholds.
 - Crawler fetch workers, node-owned fleet-wide fetch-start ceiling, redirect limit,
-  active-task limit, global run cap, automatic-discovery priority, automatic
-  crawl options and format families, and the separate swarm/web depth and
-  complete-task caps. A positive global run cap may reduce an automatic task;
+  active-task limit, global run cap, automatic-discovery priority, link
+  discovery, automatic crawl options and format families, and the separate
+  swarm/web depth and complete-task caps. A positive global run cap may reduce an automatic task;
   global zero does not remove its dedicated task cap or per-host ceiling.
 - Crawler private-network policy, private CIDR exceptions, trusted Firefox
   executable and content sandbox, browser failure threshold, loopback-only

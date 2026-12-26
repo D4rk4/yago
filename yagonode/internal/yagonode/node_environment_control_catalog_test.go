@@ -960,6 +960,12 @@ func addWebFallbackEnvironmentSettings(add environmentCatalogAdder) {
 		"web.fallback.seed_max_pages",
 		environmentNodeConsumer,
 	)
+	addEnvironmentSetting(
+		add,
+		envLinkDiscoveryCrawl,
+		"crawl.link_discovery.enabled",
+		environmentNodeConsumer,
+	)
 }
 
 func addRuntimeEnvironmentFacilities(add environmentCatalogAdder) {

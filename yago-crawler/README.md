@@ -119,6 +119,11 @@ waiting normal order; with the setting disabled it selects both lanes in exact
 global FIFO order. Priority survives lease expiry, requeue, and node restart,
 and the crawler does not infer it from a profile name.
 
+The crawler applies its link rules to the start URLs of an automatic-discovery
+order that is not a recrawl. It refuses a URL that names an unsupported file type
+or that has the pattern of a crawler trap. An order without an accepted URL ends
+without a fetch.
+
 Running progress never blocks crawl execution. Absolute snapshots use one bounded
 ordered per-run queue; adjacent running updates coalesce, only one RPC is active,
 and deterministic phases spread reports instead of synchronizing 20 or more runs.
@@ -169,7 +174,8 @@ metadata and bounded image URL/alt metadata when available.
 When a request redirects, ingest also includes the requested URL.
 The node schedules that requested URL.
 A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.
-If that validator write fails, the requested URL keeps its earlier validators.
+The node changes the schedule and the validators in one transaction.
+If that write fails, the earlier schedule stays and the node tries to remove the earlier validators.
 The redirected batch does not create or remove a target schedule.
 An older crawler omits the requested URL, so the node schedules the fetched URL.
 An older node ignores the requested URL and schedules the fetched URL.

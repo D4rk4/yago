@@ -54,6 +54,9 @@ func catalogRoundTripCases() map[string]catalogRoundTripCase {
 			return c.RemoteTimeout == 6*time.Second
 		}},
 		"swarm.seed.enabled": {"true", func(c nodeConfig) bool { return c.SwarmSeed.Enabled }},
+		"crawl.link_discovery.enabled": {"true", func(c nodeConfig) bool {
+			return c.LinkDiscoveryCrawl
+		}},
 		"swarm.seed.depth": {
 			"4",
 			func(c nodeConfig) bool { return c.SwarmSeed.SeedDepth == 4 },

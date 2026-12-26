@@ -260,7 +260,8 @@ the same named gates and public-reachability evidence without turning
 `Unconfirmed` into `Unreachable` or a DHT blocking reason.
 
 Automatic-discovery and swarm-seed profiles are active crawls for gate 7 even
-when every custom profile was cancelled. To reopen distribution, either wait
+when every custom profile was cancelled. While link discovery is on, the crawl
+broker almost always has work. To reopen distribution, either wait
 until the crawl broker has no pending or leased work, or enable **Distribute
 while crawling** in Admin → Configuration → Swarm and restart the node. The
 active-crawl notification on Admin Network links to that exact setting; other

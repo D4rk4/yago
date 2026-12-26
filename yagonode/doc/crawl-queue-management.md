@@ -90,13 +90,14 @@ A canceled or finished run can remain in recent history.
 ## Prevent the queues from filling again
 
 Pause or delete unwanted recurring schedules on the Crawler page.
-Review **Greedy learning** and **Web-discovery crawling** under **Admin → Configuration → Crawler**.
+Review **Greedy learning**, **Web-discovery crawling**, and **Link discovery** under **Admin → Configuration → Crawler**.
 Recrawl schedules and API clients can also submit orders.
 A recrawl order fetches the due URL only and does not follow links.
 After a redirected page is stored, the node schedules the requested URL for recrawl.
 The node applies the existing URL identity limit to the requested URL.
 A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.
-If that validator write fails, the requested URL keeps its earlier validators.
+The node changes the schedule and the validators in one transaction.
+If that write fails, the earlier schedule stays and the node tries to remove the earlier validators.
 The redirected batch does not create or remove a schedule for the target URL.
 An existing target schedule and indexed source document remain.
 Schedule recording is best effort and requires a known crawl profile.

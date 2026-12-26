@@ -9,6 +9,13 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/metrics"
 )
 
+func attachCrawlTelemetry(runtime crawlProcess, telemetry nodeTelemetry) {
+	attachCrawlMetrics(runtime, telemetry.crawl)
+	attachCrawlStateMetrics(runtime, telemetry.registry)
+	attachSearchIndexWriteMetrics(runtime, telemetry.indexWrites)
+	attachCrawlRunObserver(runtime, telemetry.crawlRuns, telemetry.recorder)
+}
+
 // attachCrawlRunObserver wires crawl-run progress into the outcome metrics and
 // the operator event log when the runtime exposes a run registry. It mirrors
 // attachCrawlMetrics: a disabled crawl runtime or a test double leaves both

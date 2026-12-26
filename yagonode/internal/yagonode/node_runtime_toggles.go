@@ -34,6 +34,8 @@ type runtimeToggles struct {
 	swarmSeedCrawl    atomic.Bool
 	swarmSeedDepth    atomic.Int64
 	swarmSeedMaxPages atomic.Int64
+
+	linkDiscoveryCrawl atomic.Bool
 	// compaction holds the storage-compaction cadence in nanoseconds (0 = off);
 	// the compaction loop reads the current value each cycle.
 	// searchSessionTTL is the live public result-window lifetime, read when a
@@ -86,6 +88,7 @@ func newRuntimeToggles(config nodeConfig) *runtimeToggles {
 	toggles.swarmSeedCrawl.Store(config.SwarmSeed.Enabled)
 	toggles.swarmSeedDepth.Store(int64(config.SwarmSeed.SeedDepth))
 	toggles.swarmSeedMaxPages.Store(int64(config.SwarmSeed.SeedMaxPages))
+	toggles.linkDiscoveryCrawl.Store(config.LinkDiscoveryCrawl)
 	toggles.searchSessionTTL.Store(int64(config.SearchSessionTTL))
 	toggles.compaction.Store(int64(config.StorageCompaction))
 	toggles.autosplit.Store(config.StorageAutosplit)

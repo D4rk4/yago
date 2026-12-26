@@ -49,7 +49,7 @@ func (c *CrawlOrderConsumer) prepareCrawlOrder(
 		return crawladmission.AdmissionProfile{}, nil, false
 	}
 
-	return profile, requests, true
+	return profile, admittedStartRequests(order, profile, requests), true
 }
 
 func (c *CrawlOrderConsumer) compileCrawlOrder(
