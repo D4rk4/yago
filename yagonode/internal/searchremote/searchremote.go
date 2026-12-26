@@ -339,31 +339,18 @@ func (s searcher) searchExact(
 	// recovers documents whose matching words are held by different peers (no
 	// single peer holds all words). It is a best-effort enhancement layered on top
 	// of the primary results, not a replacement for them.
-	if len(hashes) > 1 {
-		secondaryResults, secondaryFailures := s.secondarySearch(
-			ctx,
-			req,
-			secondaryRetrievalPlan{
-				exactTerms:     hashes,
-				evidenceTerms:  evidenceBinding.wireRequirements,
-				primaryResults: results,
-				reputation:     reputation,
-				budget:         budget,
-			},
-		)
-		resp, answered := s.responseWithinBudget(
-			ctx,
-			req,
-			append(results, secondaryResults...),
-			reputation,
-			budget,
-		)
-		resp.PartialFailures = append(secondaryFailures, resp.PartialFailures...)
+	jobs, failures := s.secondRoundJobs(ctx, req, secondaryRetrievalPlan{
+		exactTerms:     hashes,
+		evidenceTerms:  evidenceBinding.wireRequirements,
+		primaryResults: results,
+		reputation:     reputation,
+		budget:         budget,
+	})
+	results = append(results, s.queryPeerJobsWithinBudget(ctx, jobs, budget)...)
+	resp, answered := s.responseWithinBudget(ctx, req, results, reputation, budget)
+	resp.PartialFailures = append(failures, resp.PartialFailures...)
 
-		return resp, answered
-	}
-
-	return s.responseWithinBudget(ctx, req, results, reputation, budget)
+	return resp, answered
 }
 
 func (s searcher) swarmMorphologyVariants(req searchcore.Request) []string {

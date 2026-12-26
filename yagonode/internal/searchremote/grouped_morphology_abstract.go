@@ -111,31 +111,17 @@ func (s searcher) groupedMorphologyRequirements(
 	return requirements, expanded
 }
 
-func (s searcher) secondarySearch(
+func (s searcher) secondaryRetrieval(
 	ctx context.Context,
 	req searchcore.Request,
 	plan secondaryRetrievalPlan,
-) ([]peerSearchResult, []searchcore.PartialFailure) {
+) (secondarySearchPlan, []searchcore.PartialFailure) {
 	requirements, expanded := s.groupedMorphologyRequirements(req.Terms)
 	if !expanded {
-		return s.primaryAbstractSecondarySearch(
-			ctx,
-			req,
-			primaryAbstractSecondaryPlan{
-				terms:         plan.exactTerms,
-				evidenceTerms: plan.evidenceTerms,
-				results:       plan.primaryResults,
-				budget:        plan.budget,
-			},
-		)
+		return primaryAbstractRetrieval(req, plan)
 	}
 
-	return s.groupedMorphologyAbstractSearch(
-		ctx,
-		req,
-		requirements,
-		plan,
-	)
+	return s.groupedMorphologyRetrieval(ctx, req, requirements, plan)
 }
 
 type secondaryRetrievalPlan struct {
@@ -146,12 +132,12 @@ type secondaryRetrievalPlan struct {
 	budget         *remoteQueryBudget
 }
 
-func (s searcher) groupedMorphologyAbstractSearch(
+func (s searcher) groupedMorphologyRetrieval(
 	ctx context.Context,
 	req searchcore.Request,
 	requirements []queryWordRequirement,
 	plan secondaryRetrievalPlan,
-) ([]peerSearchResult, []searchcore.PartialFailure) {
+) (secondarySearchPlan, []searchcore.PartialFailure) {
 	surfaces := distinctRequirementForms(requirements)
 	targets, failures := s.termTargets(ctx, surfaces)
 	targets = boundedMorphologyTargets(targets)
@@ -162,24 +148,14 @@ func (s searcher) groupedMorphologyAbstractSearch(
 		plan.reputation,
 		plan.budget,
 	)
-	failures = append(failures, abstractFailures...)
-	urls := intersectRequirementAbstracts(requirements, abstracts.terms)
-	if len(urls) == 0 {
-		return nil, failures
-	}
 
-	results := s.queryPeerJobsWithinBudget(ctx, secondarySearchJobs(secondarySearchPlan{
+	return secondarySearchPlan{
 		request:       req,
 		targets:       targets,
-		urls:          limitSecondaryURLs(req, urls),
+		urls:          intersectRequirementAbstracts(requirements, abstracts.terms),
 		evidenceTerms: plan.evidenceTerms,
 		abstracts:     abstracts,
-	},
-		s.networkName,
-		s.perPeerTimeout,
-	), plan.budget)
-
-	return results, failures
+	}, append(failures, abstractFailures...)
 }
 
 func distinctRequirementForms(requirements []queryWordRequirement) []yagomodel.Hash {

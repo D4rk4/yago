@@ -18,7 +18,7 @@ const (
 	remoteQueryResponseByteBudget  = 8 << 20
 	remoteQueryDecodedByteBudget   = 8 << 20
 	remoteQueryResultEntryBudget   = 1024
-	remoteQueryAbstractEntryBudget = 8192
+	remoteQueryAbstractEntryBudget = 65_536
 )
 
 var (

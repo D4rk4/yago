@@ -1,43 +1,27 @@
 package searchremote
 
 import (
-	"context"
-
 	"github.com/D4rk4/yago/yagomodel"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
 
-type primaryAbstractSecondaryPlan struct {
-	terms         []yagomodel.Hash
-	evidenceTerms []string
-	results       []peerSearchResult
-	budget        *remoteQueryBudget
-}
-
-func (s searcher) primaryAbstractSecondarySearch(
-	ctx context.Context,
+func primaryAbstractRetrieval(
 	req searchcore.Request,
-	plan primaryAbstractSecondaryPlan,
-) ([]peerSearchResult, []searchcore.PartialFailure) {
+	plan secondaryRetrievalPlan,
+) (secondarySearchPlan, []searchcore.PartialFailure) {
 	abstracts, failures := primaryIndexAbstractCatalogWithinBudget(
-		plan.results,
-		plan.terms,
+		plan.primaryResults,
+		plan.exactTerms,
 		plan.budget,
 	)
-	urls := intersectTermAbstracts(plan.terms, abstracts.terms)
-	if len(urls) == 0 {
-		return nil, failures
-	}
-	targets := primaryIndexAbstractTargets(plan.results, plan.terms, abstracts)
-	results := s.queryPeerJobsWithinBudget(ctx, secondarySearchJobs(secondarySearchPlan{
+
+	return secondarySearchPlan{
 		request:       req,
-		targets:       targets,
-		urls:          limitSecondaryURLs(req, urls),
+		targets:       primaryIndexAbstractTargets(plan.primaryResults, plan.exactTerms, abstracts),
+		urls:          intersectTermAbstracts(plan.exactTerms, abstracts.terms),
 		evidenceTerms: plan.evidenceTerms,
 		abstracts:     abstracts,
-	}, s.networkName, s.perPeerTimeout), plan.budget)
-
-	return results, failures
+	}, failures
 }
 
 func primaryIndexAbstractCatalogWithinBudget(
