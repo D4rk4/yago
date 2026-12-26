@@ -333,7 +333,7 @@ func (s searcher) searchExact(
 		return searchcore.Response{Request: req, PartialFailures: round.failures}, false
 	}
 	answers := s.queryPeerJobsWithinBudget(ctx, round.pending, budget)
-	s.firstRounds.complete(key, answers)
+	s.firstRounds.complete(key, round, answers)
 	resp, answered := s.responseWithinBudget(
 		ctx,
 		req,

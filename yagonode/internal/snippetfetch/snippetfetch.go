@@ -7,9 +7,10 @@ import (
 )
 
 const (
-	keptRowTarget    = 10
-	fetchConcurrency = 10
-	EnrichmentBudget = time.Second
+	keptRowTarget      = 10
+	parallelPageStages = 4
+	fetchConcurrency   = parallelPageStages * keptRowTarget
+	EnrichmentBudget   = time.Second
 )
 
 // TextFetcher loads a page and returns its visible text; implementations must

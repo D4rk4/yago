@@ -3,6 +3,8 @@ package snippetfetch
 import (
 	"context"
 	"fmt"
+	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -87,6 +89,38 @@ func TestTenPagesShareOnePageStage(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestFourPageStagesRunInParallel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		enricher := NewEnricher(matchingPageAfter(EnrichmentBudget - time.Millisecond))
+		proven := make([]int, 5)
+		var searches sync.WaitGroup
+		for number := range proven {
+			rows := make([]searchcore.Result, 0, keptRowTarget)
+			for page := range keptRowTarget {
+				rows = append(rows, peerRow(
+					fmt.Sprintf("https://peer%d.example/p%d", number, page), "peer row",
+				))
+			}
+			searches.Go(func() {
+				response, err := WithSnippetEnrichment(
+					innerSearcher{resp: searchcore.Response{Results: rows}},
+					enricher,
+					testTextEvidence,
+				).Search(t.Context(), searchcore.Request{Terms: []string{"zephyr"}})
+				if err != nil {
+					t.Errorf("Search: %v", err)
+				}
+				proven[number] = len(response.Results)
+			})
+			synctest.Wait()
+		}
+		searches.Wait()
+		if !slices.Equal(proven, []int{10, 10, 10, 10, 0}) {
+			t.Fatalf("proven rows = %v", proven)
+		}
+	})
 }
 
 func TestCallerDeadlineInThePageStageKeepsTheProvenRows(t *testing.T) {

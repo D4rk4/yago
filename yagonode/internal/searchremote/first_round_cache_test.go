@@ -3,6 +3,7 @@ package searchremote
 import (
 	"context"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -231,19 +232,109 @@ func recalled(cache *firstRoundCache, key string) bool {
 	return found
 }
 
+func roundWaitingFor(t *testing.T, name string, peer string) firstRound {
+	t.Helper()
+	round := roundWithRow(t, name)
+	round.pending = []peerSearchJob{{
+		peer:    yagomodel.Seed{Hash: hashFor(peer)},
+		request: yagoproto.SearchRequest{URLs: numberedHashes(peer, 3)},
+	}}
+
+	return round
+}
+
+func answerFrom(t *testing.T, peer string) peerSearchResult {
+	t.Helper()
+	answer := roundWithRow(t, peer).results[0]
+	answer.peer.Hash = hashFor(peer)
+
+	return answer
+}
+
+func TestSecondRoundAnswerCompletesOnlyTheRoundThatAsked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cache := newFirstRoundCache()
+		replaced := roundWaitingFor(t, "replaced", "late")
+		cache.keep("query", replaced)
+		time.Sleep(time.Nanosecond)
+		current := roundWaitingFor(t, "current", "late")
+		cache.keep("query", current)
+		for _, search := range []struct {
+			asked            firstRound
+			results, pending int
+		}{{replaced, 1, 1}, {current, 2, 0}} {
+			cache.complete("query", search.asked, []peerSearchResult{answerFrom(t, "late")})
+			round, _ := cache.recall("query")
+			if len(round.results) != search.results || len(round.pending) != search.pending {
+				t.Fatalf("results = %d, pending = %d", len(round.results), len(round.pending))
+			}
+		}
+	})
+}
+
+func TestFirstRoundCacheChargesTheMemoryOfPropertiesAndPeers(t *testing.T) {
+	charged := func(round firstRound) int {
+		cache := newFirstRoundCache()
+		cache.keep("query", round)
+
+		return cache.bytes
+	}
+	plain := charged(roundWaitingFor(t, "row", "late"))
+
+	properties := roundWaitingFor(t, "row", "late")
+	for number := range 100 {
+		properties.results[0].response.Resources[0].Properties[strconv.Itoa(number)] = ""
+	}
+	if extra := charged(properties) - plain; extra < 100*2*int(reflect.TypeFor[string]().Size()) {
+		t.Fatalf("100 properties = %d bytes", extra)
+	}
+
+	news := yagomodel.Some(strings.Repeat("n", 1000))
+	answering := roundWaitingFor(t, "row", "late")
+	answering.results[0].peer.News = news
+	if extra := charged(answering) - plain; extra != 1000 {
+		t.Fatalf("answering peer = %d bytes", extra)
+	}
+	waiting := roundWaitingFor(t, "row", "late")
+	waiting.pending[0].peer.News = news
+	if extra := charged(waiting) - plain; extra != 1000 {
+		t.Fatalf("pending peer = %d bytes", extra)
+	}
+
+	positions := roundWaitingFor(t, "row", "late")
+	positions.results[0].response.ResourceEvidence = map[yagomodel.Hash]yagoproto.QueryMatchEvidence{
+		hashFor("row"): {RequirementOrdinals: make([]int, 100)},
+	}
+	if extra := charged(positions) - plain; extra < 100*int(reflect.TypeFor[int]().Size()) {
+		t.Fatalf("100 positions = %d bytes", extra)
+	}
+}
+
+func TestCompletedSecondRoundRequestIsNoLongerCharged(t *testing.T) {
+	cache := newFirstRoundCache()
+	asked := roundWaitingFor(t, "row", "late")
+	cache.keep("query", asked)
+	cache.complete("query", asked, []peerSearchResult{answerFrom(t, "late")})
+	completed := roundWithRow(t, "row")
+	completed.results = append(completed.results, answerFrom(t, "late"))
+	fresh := newFirstRoundCache()
+	fresh.keep("query", completed)
+	if cache.bytes != fresh.bytes {
+		t.Fatalf("completed round = %d bytes, want %d", cache.bytes, fresh.bytes)
+	}
+}
+
 func TestFirstRoundExpiresFiveMinutesAfterItFinished(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cache := newFirstRoundCache()
-		round := roundWithRow(t, "row")
-		round.pending = []peerSearchJob{{peer: yagomodel.Seed{Hash: hashFor("late")}}}
+		round := roundWaitingFor(t, "row", "late")
 		cache.keep("query", round)
 		time.Sleep(firstRoundLifetime - time.Nanosecond)
 		if !recalled(cache, "query") {
 			t.Fatal("round expired early")
 		}
-		late := roundWithRow(t, "late").results[0]
-		late.peer.Hash = hashFor("late")
-		cache.complete("query", []peerSearchResult{late, late})
+		late := answerFrom(t, "late")
+		cache.complete("query", round, []peerSearchResult{late, late})
 		if round, _ := cache.recall("query"); len(round.results) != 2 || len(round.pending) != 0 {
 			t.Fatalf("results = %d, pending = %d", len(round.results), len(round.pending))
 		}
@@ -274,7 +365,8 @@ func TestFirstRoundCacheDropsTheOldestRoundAboveTheEntryLimit(t *testing.T) {
 func TestFirstRoundCacheDropsTheOldestRoundAboveTheByteLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		cache := newFirstRoundCache()
-		cache.keep("old", roundWithRow(t, "row"))
+		old := roundWithRow(t, "row")
+		cache.keep("old", old)
 		time.Sleep(time.Second)
 		cache.keep("middle", roundWithRow(t, "row"))
 		time.Sleep(time.Second)
@@ -284,7 +376,7 @@ func TestFirstRoundCacheDropsTheOldestRoundAboveTheByteLimit(t *testing.T) {
 		if cache.bytes != firstRoundByteLimit || !recalled(cache, "old") {
 			t.Fatalf("bytes = %d, limit = %d", cache.bytes, firstRoundByteLimit)
 		}
-		cache.complete("old", nil)
+		cache.complete("old", old, nil)
 		cache.keep("x", roundWithRow(t, "row"))
 		if recalled(cache, "old") || !recalled(cache, "middle") || !recalled(cache, "x") {
 			t.Fatal("the oldest round did not leave alone")

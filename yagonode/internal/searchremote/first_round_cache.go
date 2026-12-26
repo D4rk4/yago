@@ -1,20 +1,23 @@
 package searchremote
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/D4rk4/yago/yagomodel"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
-	"github.com/D4rk4/yago/yagoproto"
 )
 
 const (
 	firstRoundLifetime   = 5 * time.Minute
 	firstRoundEntryLimit = 64
 	firstRoundByteLimit  = 16 << 20
+
+	retainedPropertyBytes        = 64
+	retainedURLBytes             = 32
+	retainedBytesPerEvidenceByte = 4
 )
 
 type firstRound struct {
@@ -73,20 +76,27 @@ func (cache *firstRoundCache) keep(key string, round firstRound) {
 		round.bytes += answerBytes(result)
 	}
 	for _, job := range round.pending {
-		round.bytes += len(job.request.URLs) * yagomodel.HashLength
+		round.bytes += pendingBytes(job)
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	cache.store(key, round)
 }
 
-func (cache *firstRoundCache) complete(key string, answers []peerSearchResult) {
+func (cache *firstRoundCache) complete(
+	key string,
+	asked firstRound,
+	answers []peerSearchResult,
+) {
 	if cache == nil {
 		return
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	round := cache.rounds[key]
+	if !round.finishedAt.Equal(asked.finishedAt) {
+		return
+	}
 	for _, answer := range answers {
 		position := slices.IndexFunc(round.pending, func(job peerSearchJob) bool {
 			return peerRankingIdentity(job.peer) == peerRankingIdentity(answer.peer)
@@ -94,9 +104,9 @@ func (cache *firstRoundCache) complete(key string, answers []peerSearchResult) {
 		if position < 0 || !answeredWithRows(answer) {
 			continue
 		}
+		round.bytes += answerBytes(answer) - pendingBytes(round.pending[position])
 		round.pending = slices.Concat(round.pending[:position], round.pending[position+1:])
 		round.results = append(slices.Clip(round.results), answer)
-		round.bytes += answerBytes(answer)
 		cache.store(key, round)
 	}
 }
@@ -125,8 +135,17 @@ func answeredWithRows(result peerSearchResult) bool {
 }
 
 func answerBytes(result peerSearchResult) int {
-	return len(yagoproto.SearchResponse{
-		Resources:        result.response.Resources,
-		ResourceEvidence: result.response.ResourceEvidence,
-	}.Encode().Encode())
+	evidence, _ := json.Marshal(result.response.ResourceEvidence)
+	total := result.peer.RetainedBytes() + len(evidence)*retainedBytesPerEvidenceByte
+	for _, row := range result.response.Resources {
+		for name, value := range row.Properties {
+			total += retainedPropertyBytes + len(name) + len(value)
+		}
+	}
+
+	return total
+}
+
+func pendingBytes(job peerSearchJob) int {
+	return job.peer.RetainedBytes() + len(job.request.URLs)*retainedURLBytes
 }
