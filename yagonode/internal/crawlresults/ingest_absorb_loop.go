@@ -206,17 +206,7 @@ func (c *IngestConsumer) absorbReservedTail(
 		return
 	}
 
-	if err := c.sweepStale(ctx, batch); err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "stale posting sweep", err)
-		return
-	}
-	postingReceipt, err := c.postings.Receive(ctx, batch.Postings)
-	if err != nil {
-		c.redeliver(ctx, delivery, batch.SourceURL, "posting store", err)
-		return
-	}
-	if postingReceipt.Busy {
-		c.redeliver(ctx, delivery, batch.SourceURL, "posting store at capacity", nil)
+	if len(c.replaceStoredPostings(ctx, []IngestDelivery{delivery})) == 0 {
 		return
 	}
 
@@ -226,23 +216,7 @@ func (c *IngestConsumer) absorbReservedTail(
 	if !c.completeObservations(ctx, []IngestDelivery{delivery}) {
 		return
 	}
-	if c.observer != nil {
-		c.observer.ObserveAbsorbed(
-			len(batch.Document.ExtractedText),
-			len(batch.Metadata),
-			len(batch.Postings),
-		)
-	}
-	if err := delivery.Ack(ctx); err != nil {
-		slog.WarnContext(ctx, msgIngestAckFailed,
-			slog.String("sourceUrl", batch.SourceURL), slog.Any("error", err))
-		return
-	}
-	slog.DebugContext(ctx, msgIngestBatchAbsorbed,
-		slog.String("sourceUrl", batch.SourceURL),
-		slog.Bool("document", hasDocument(batch.Document)),
-		slog.Int("metadata", len(batch.Metadata)),
-		slog.Int("postings", len(batch.Postings)))
+	c.finishAbsorbed(ctx, delivery)
 }
 
 // storeDocument persists and indexes the batch's document, if it carries one. It

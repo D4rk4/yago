@@ -120,3 +120,4 @@ version from `PATH`.
 | [0099](0099-send-content-words-and-cache-the-first-swarm-round.md) | Send content words and cache the first swarm round | Accepted |
 | [0100](0100-allow-interactive-search-4-5-seconds.md) | Allow interactive search 4.5 seconds | Accepted |
 | [0101](0101-prove-peer-rows-with-the-page-text-at-every-search-depth.md) | Prove peer rows with the page text at every search depth | Accepted |
+| [0103](0103-combine-the-transactions-of-one-ingested-page.md) | Combine the transactions of one ingested page | Accepted |

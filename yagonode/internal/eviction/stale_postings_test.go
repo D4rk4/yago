@@ -185,3 +185,38 @@ func TestPurgeStalePostingsForURLsSweepsBatchInOneCall(t *testing.T) {
 		t.Fatalf("purged = %d, want beta for one and alpha for two", purged)
 	}
 }
+
+func TestStalePostingSweepSharesTheTransactionOfItsCaller(t *testing.T) {
+	t.Parallel()
+
+	alpha, beta := yagomodel.WordHash("alpha"), yagomodel.WordHash("beta")
+	live := map[yagomodel.Hash]map[yagomodel.Hash]struct{}{
+		yagomodel.WordHash("one"): {alpha: {}},
+		yagomodel.WordHash("two"): {alpha: {}, beta: {}},
+	}
+	failure := errors.New("purge failed")
+	for _, test := range []struct {
+		err    error
+		purged int
+	}{{nil, 1}, {failure, 0}} {
+		storage := openVault(t, 1024)
+		postings := &wordTrackingPostings{err: test.err}
+		evictor := eviction.NewEvictor(
+			storage, postings, multiWordReferences{words: []yagomodel.Hash{alpha, beta}},
+			&fakeURLs{}, nil, nil,
+		)
+		if err := storage.Update(t.Context(), func(tx *vault.Txn) error {
+			purged, err := evictor.PurgeStalePostingsInTx(tx, live)
+			if purged != test.purged || !errors.Is(err, test.err) {
+				t.Errorf("purged = %d, error = %v", purged, err)
+			}
+
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(postings.purged) != test.purged {
+			t.Fatalf("purged words = %d", len(postings.purged))
+		}
+	}
+}

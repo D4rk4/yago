@@ -28,10 +28,14 @@ func (i postingIntake) storageAtCapacity(ctx context.Context) (bool, error) {
 func (i postingIntake) storeEntries(
 	ctx context.Context,
 	entries []yagomodel.RWIPosting,
+	dropStale func(*vault.Txn) error,
 ) ([]yagomodel.Hash, bool, error) {
 	referenced := make([]yagomodel.Hash, 0, len(entries))
 	err := i.vault.Update(ctx, func(tx *vault.Txn) error {
 		referenced = referenced[:0]
+		if err := dropStale(tx); err != nil {
+			return fmt.Errorf("drop stale postings: %w", err)
+		}
 		for _, entry := range entries {
 			if err := ctx.Err(); err != nil {
 				return fmt.Errorf("context: %w", err)

@@ -34,19 +34,29 @@ func (e Evictor) PurgeStalePostingsForURLs(
 ) (int, error) {
 	purged := 0
 	err := e.vault.Update(ctx, func(tx *vault.Txn) error {
-		purged = 0
-		for url, live := range staleByURL {
-			count, err := e.purgeStaleInTx(tx, url, live)
-			if err != nil {
-				return err
-			}
-			purged += count
-		}
+		var err error
+		purged, err = e.PurgeStalePostingsInTx(tx, staleByURL)
 
-		return nil
+		return err
 	})
 	if err != nil {
 		return 0, fmt.Errorf("purge stale postings: %w", err)
+	}
+
+	return purged, nil
+}
+
+func (e Evictor) PurgeStalePostingsInTx(
+	tx *vault.Txn,
+	liveByURL map[yagomodel.Hash]map[yagomodel.Hash]struct{},
+) (int, error) {
+	purged := 0
+	for url, live := range liveByURL {
+		count, err := e.purgeStaleInTx(tx, url, live)
+		if err != nil {
+			return 0, err
+		}
+		purged += count
 	}
 
 	return purged, nil

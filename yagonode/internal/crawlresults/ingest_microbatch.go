@@ -129,24 +129,8 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 		return
 	}
 
-	group = c.sweepStaleGroup(ctx, group)
+	group = c.replaceStoredPostings(ctx, group)
 	if len(group) == 0 {
-		return
-	}
-
-	postings := make([]yagomodel.RWIPosting, 0, len(group))
-	for _, delivery := range group {
-		postings = append(postings, delivery.Batch.Postings...)
-	}
-	postingReceipt, err := receivePostingChunks(ctx, c.postings, postings)
-	if err != nil {
-		c.redeliverGroup(ctx, group, "posting store", err)
-
-		return
-	}
-	if postingReceipt.Busy {
-		c.redeliverGroup(ctx, group, "posting store at capacity", nil)
-
 		return
 	}
 
@@ -215,28 +199,7 @@ func (c *IngestConsumer) sweepStaleGroup(
 		return kept
 	}
 
-	staleByURL := make(map[yagomodel.Hash]map[yagomodel.Hash]struct{}, len(group))
-	kept := group[:0]
-	for _, delivery := range group {
-		batch := delivery.Batch
-		if len(batch.Postings) == 0 {
-			kept = append(kept, delivery)
-
-			continue
-		}
-		urlHash, err := c.hashURL(batch.SourceURL)
-		if err != nil {
-			c.redeliver(ctx, delivery, batch.SourceURL, "stale posting sweep", err)
-
-			continue
-		}
-		live := make(map[yagomodel.Hash]struct{}, len(batch.Postings))
-		for _, posting := range batch.Postings {
-			live[posting.WordHash] = struct{}{}
-		}
-		staleByURL[urlHash.Hash()] = live
-		kept = append(kept, delivery)
-	}
+	kept, staleByURL := c.liveWords(ctx, group)
 	if len(staleByURL) == 0 {
 		return kept
 	}

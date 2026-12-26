@@ -61,9 +61,7 @@ func storageWithGrowthAdmission(storage nodeStorage, admission growthAdmission) 
 	if admission == nil {
 		return storage
 	}
-	storage.postingReceiver = admittedPostingReceiver{
-		inner: storage.postingReceiver, admission: admission,
-	}
+	storage.postingReceiver = postingsWithGrowthAdmission(storage.postingReceiver, admission)
 	storage.urlReceiver = admittedURLReceiver{
 		inner: storage.urlReceiver, admission: admission,
 	}
