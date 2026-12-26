@@ -33,10 +33,8 @@ func clearRejectedQualityEvidence(deliveries []IngestDelivery, committed []docum
 		accepted[document.NormalizedURL] = struct{}{}
 	}
 	for index := range deliveries {
-		document := deliveries[index].Batch.Document
-		_, normalized := accepted[document.NormalizedURL]
-		_, canonical := accepted[document.CanonicalURL]
-		if !normalized && !canonical {
+		_, found := accepted[documentIdentity(deliveries[index].Batch.Document)]
+		if !found {
 			deliveries[index].qualityEvidence = nil
 		}
 	}

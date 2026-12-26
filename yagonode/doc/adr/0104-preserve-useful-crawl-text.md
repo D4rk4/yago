@@ -22,10 +22,11 @@ only for short text, symbols, or missing dictionary words. Word repetition
 checks skip unsegmented scripts. Parsed document formats bypass the gate.
 
 A nonblank title, heading, or image admits a page without extracted words. An
-empty render cannot replace a stored page with text. A full delivery also takes
-precedence over an empty render for the same document in one intake group. The
-node refuses the empty delivery after the full delivery completes. A storage
-failure retries both deliveries.
+empty render cannot replace a stored page with text while the gate is enabled.
+Intake processes other deliveries before empty renders in each microbatch.
+Observation history settles an empty render that predates a completed observation.
+The node refuses a newer empty render when its stored document has text. A retry
+in the first group retries the empty-render group.
 
 Repeated five-word phrases reduce the existing content-quality score. Other soft
 signs retain their existing calculation. The score uses the existing quality
@@ -58,7 +59,8 @@ admitted with a repetition fraction of 0.828571 and a score of -0.657143.
 The latter example records the repetition reduction cause. A missed block does
 not always receive a soft reduction.
 
-The gate can be disabled with the existing setting. A first refusal creates no
+The gate can be disabled with the existing setting. A disabled gate permits an
+empty render with metadata to replace stored text. A first refusal creates no
 refresh schedule. Recovery requires a new fetch and an available URL. Stored
 quality evidence remains unchanged until a subsequent full fetch updates it.
 A not-modified observation supplies no new text evidence. No separate reindex is

@@ -42,8 +42,6 @@ type IngestDelivery struct {
 	coalescedEvidence      []observationCandidate
 	qualityEvidence        *contentprior.Evidence
 	emptyPage              bool
-	textPage               bool
-	emptyRefusals          []*IngestDelivery
 }
 
 type IngestStream interface {

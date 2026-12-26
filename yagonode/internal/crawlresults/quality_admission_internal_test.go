@@ -27,6 +27,10 @@ func (d *qualityDirectory) Receive(
 	docs []documentstore.Document,
 ) (documentstore.Receipt, error) {
 	d.stored = append(d.stored, docs...)
+	if d.storeErr == nil && !d.receipt.Busy && d.receipt.Rejected == 0 && len(docs) > 0 {
+		d.previous = docs[len(docs)-1]
+		d.found = true
+	}
 	return d.receipt, d.storeErr
 }
 
@@ -35,7 +39,17 @@ func (d *qualityDirectory) Document(
 	url string,
 ) (documentstore.Document, bool, error) {
 	d.lookup = url
+	if len(d.stored) > 0 && documentstoreIdentity(d.previous) != url {
+		return documentstore.Document{}, false, d.err
+	}
 	return d.previous, d.found, d.err
+}
+
+func documentstoreIdentity(document documentstore.Document) string {
+	if document.NormalizedURL != "" {
+		return document.NormalizedURL
+	}
+	return document.CanonicalURL
 }
 
 func (*qualityDirectory) Count(context.Context) (int, error) { return 0, nil }
@@ -135,7 +149,9 @@ func TestEmptyRenderPreservesStoredTextAndRetriesLookupErrors(t *testing.T) {
 	}{
 		{"new page", documentstore.Document{}, false, nil, normalized, normalized, "ack"},
 		{"metadata replacement", documentstore.Document{Title: "Old"}, true, nil, normalized, normalized, "ack"},
+		{"symbol replacement", documentstore.Document{ExtractedText: "... !!!"}, true, nil, normalized, normalized, "ack"},
 		{"text replacement", documentstore.Document{ExtractedText: "Useful text"}, true, nil, normalized, normalized, "empty"},
+		{"number replacement", documentstore.Document{ExtractedText: "42"}, true, nil, normalized, normalized, "empty"},
 		{"canonical identity", documentstore.Document{ExtractedText: "Useful text"}, true, nil, "", canonical, "empty"},
 		{"lookup error", documentstore.Document{}, false, errors.New("lookup failed"), normalized, normalized, "nak"},
 	} {
@@ -271,6 +287,50 @@ func TestGroupedRejectedDocumentEvidenceKeepsOnlyCommittedPages(t *testing.T) {
 	}
 }
 
+func TestGroupedRejectedEvidenceUsesStorageIdentity(t *testing.T) {
+	const technical = "linux kernel driver module compile firmware bootloader chipset router firewall gateway payload buffer register opcode syscall mmap vector matrix tensor"
+	const normalized = "https://example.org/normalized"
+	const canonical = "https://example.org/canonical"
+	for _, tc := range []struct {
+		name      string
+		committed []documentstore.Document
+		want      []string
+	}{
+		{"normalized rejected", []documentstore.Document{{NormalizedURL: canonical}}, []string{"symbols"}},
+		{"canonical rejected", []documentstore.Document{{NormalizedURL: normalized}}, []string{"function-words"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			directory := &qualityDirectory{receipt: documentstore.Receipt{
+				Rejected: 1, CommittedDocuments: tc.committed,
+			}}
+			observer := &qualityObserver{}
+			consumer := newQualityConsumer(directory, observer)
+			var firstOutcome, secondOutcome string
+			first := yagocrawlcontract.DocumentIngest{
+				NormalizedURL: normalized, CanonicalURL: canonical, ExtractedText: technical,
+			}
+			second := yagocrawlcontract.DocumentIngest{
+				CanonicalURL:  canonical,
+				ExtractedText: "the and in of Alpha, alpha! beta gamma delta epsilon zeta eta theta iota kappa lambda #tag ## … ...",
+			}
+			consumer.absorbGroup(t.Context(), []IngestDelivery{
+				qualityDelivery(normalized, first, &firstOutcome),
+				qualityDelivery(canonical, second, &secondOutcome),
+			})
+			if firstOutcome != "ack" || secondOutcome != "ack" ||
+				!reflect.DeepEqual(observer.demotions, tc.want) {
+				t.Fatalf(
+					"outcomes=%q,%q demotions=%v want=%v",
+					firstOutcome,
+					secondOutcome,
+					observer.demotions,
+					tc.want,
+				)
+			}
+		})
+	}
+}
+
 func TestGroupedEmptyRenderDoesNotReplaceDifferentDocument(t *testing.T) {
 	const source = "https://example.org/source"
 	const previous = "https://example.org/previous"
@@ -289,8 +349,8 @@ func TestGroupedEmptyRenderDoesNotReplaceDifferentDocument(t *testing.T) {
 	}, &emptyOutcome)
 	empty.Batch.ObservedAt = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	consumer.absorbGroup(t.Context(), []IngestDelivery{full, empty})
-	if fullOutcome != "ack" || emptyOutcome != "ack" || len(directory.stored) != 1 ||
-		directory.stored[0].NormalizedURL != redirected || len(observer.refusals) != 0 {
+	if fullOutcome != "ack" || emptyOutcome != "ack" || len(directory.stored) != 2 ||
+		directory.stored[1].NormalizedURL != redirected || len(observer.refusals) != 0 {
 		t.Fatalf("full = %q, empty = %q, stored = %#v, refusals = %v",
 			fullOutcome, emptyOutcome, directory.stored, observer.refusals)
 	}
@@ -322,8 +382,8 @@ func TestGroupedEmptyWebPageDoesNotPreserveEmptyNonWebDocument(t *testing.T) {
 					group = []IngestDelivery{nonWeb, web}
 				}
 				consumer.absorbGroup(t.Context(), group)
-				if nonWebOutcome != "ack" || webOutcome != "ack" || len(directory.stored) != 1 ||
-					directory.stored[0].Title != "New page metadata" || len(observer.refusals) != 0 {
+				if nonWebOutcome != "ack" || webOutcome != "ack" || len(directory.stored) != 2 ||
+					directory.stored[1].Title != "New page metadata" || len(observer.refusals) != 0 {
 					t.Fatalf("non-web = %q, web = %q, stored = %#v, refusals = %v",
 						nonWebOutcome, webOutcome, directory.stored, observer.refusals)
 				}

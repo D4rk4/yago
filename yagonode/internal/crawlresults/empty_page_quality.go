@@ -24,7 +24,6 @@ func (c *IngestConsumer) admitQuality(ctx context.Context, delivery *IngestDeliv
 		c.rejectLowQuality(ctx, *delivery, rule)
 		return false
 	}
-	delivery.textPage = c.quality != nil && qualityGateDocument(batch)
 	return true
 }
 
@@ -45,22 +44,11 @@ func hasPageMetadata(document yagocrawlcontract.DocumentIngest) bool {
 	return false
 }
 
-func preservesText(full, empty IngestDelivery) bool {
-	return full.textPage && empty.emptyPage &&
-		documentIdentity(full.Batch.Document) == documentIdentity(empty.Batch.Document)
-}
-
 func documentIdentity(document yagocrawlcontract.DocumentIngest) string {
 	if document.NormalizedURL != "" {
 		return document.NormalizedURL
 	}
 	return document.CanonicalURL
-}
-
-func (c *IngestConsumer) recordEmptyRefusals(ctx context.Context, deliveries []*IngestDelivery) {
-	for _, delivery := range deliveries {
-		c.recordQualityRefusal(ctx, *delivery, "empty")
-	}
 }
 
 func (c *IngestConsumer) skipProtectedDocument(
@@ -93,7 +81,7 @@ func (c *IngestConsumer) preserveTextOnEmptyPage(
 			c.redeliver(ctx, delivery, delivery.Batch.SourceURL, "document lookup", err)
 			continue
 		}
-		if found && c.quality(previous.ExtractedText) != "empty" {
+		if found && hasExtractedWords(previous.ExtractedText) {
 			c.rejectLowQuality(ctx, delivery, "empty")
 			continue
 		}
