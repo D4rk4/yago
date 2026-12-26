@@ -6,6 +6,10 @@ Date: 2026-12-06
 
 Accepted
 
+[ADR-0103](0103-combine-the-transactions-of-one-ingested-page.md) changes one
+fact of this record. A single-delivery tail now also splits its postings into
+chunks of at most 8,192.
+
 ## Context
 
 Crawl ingest groups deliveries and combines their RWI postings. Each nonempty

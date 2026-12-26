@@ -40,18 +40,9 @@ func (i postingIntake) storeEntries(
 			if err := ctx.Err(); err != nil {
 				return fmt.Errorf("context: %w", err)
 			}
-
-			urlHash, err := entry.URLHash()
+			hash, err := i.storeEntry(tx, entry)
 			if err != nil {
-				return fmt.Errorf("rwi posting url hash: %w", err)
-			}
-			hash := urlHash.Hash()
-
-			if err := i.postings.Put(tx, postingKey(entry.WordHash, hash), entry); err != nil {
-				return fmt.Errorf("store rwi posting: %w", err)
-			}
-			if err := i.observers.stored(tx, entry.WordHash, hash); err != nil {
-				return fmt.Errorf("note referenced url: %w", err)
+				return err
 			}
 			referenced = append(referenced, hash)
 		}
@@ -68,4 +59,23 @@ func (i postingIntake) storeEntries(
 	}
 
 	return nil, false, fmt.Errorf("store rwi: %w", err)
+}
+
+func (i postingIntake) storeEntry(
+	tx *vault.Txn,
+	entry yagomodel.RWIPosting,
+) (yagomodel.Hash, error) {
+	urlHash, err := entry.URLHash()
+	if err != nil {
+		return "", fmt.Errorf("rwi posting url hash: %w", err)
+	}
+	hash := urlHash.Hash()
+	if err := i.postings.Put(tx, postingKey(entry.WordHash, hash), entry); err != nil {
+		return "", fmt.Errorf("store rwi posting: %w", err)
+	}
+	if err := i.observers.stored(tx, entry.WordHash, hash); err != nil {
+		return "", fmt.Errorf("note referenced url: %w", err)
+	}
+
+	return hash, nil
 }

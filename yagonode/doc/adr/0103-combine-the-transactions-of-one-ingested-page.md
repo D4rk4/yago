@@ -27,11 +27,13 @@ without its new words until the next delivery.
 
 The transaction of the refresh schedule also writes the response validators. The
 node reads the accepted document before that transaction starts. If the read
-fails, the node logs a warning and writes the schedule without validators.
+fails, the node logs a warning and writes the schedule without validators. If the
+transaction fails, the node tries to remove the earlier validators separately.
 
 The transaction of the first posting chunk also removes the stale postings of
 every page in the group. A failure or a capacity refusal rolls back both on each
-shard that did not commit. The node returns the deliveries to the queue.
+shard that did not commit. The node returns the deliveries to the queue. A single
+page now also splits its postings into chunks of at most 8,192.
 
 Each shard still commits separately. The node acknowledges a page only after all
 its durable writes. The storage format and the durability settings do not change.

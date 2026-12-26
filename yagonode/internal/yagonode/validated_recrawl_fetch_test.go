@@ -6,23 +6,24 @@ import (
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagonode/internal/crawlresults"
-	"github.com/D4rk4/yago/yagonode/internal/observationorder"
 )
 
 func validatedConditionalFetch(at time.Time) crawlresults.ObservedFetch {
 	validators := validatedResponseValidatorObservation()
 	validators.ObservedAt = at
 
-	return crawlresults.ObservedFetch{
+	fetch := crawlresults.ObservedFetch{
 		URL:           conditionalPageURL,
 		ProfileHandle: "handle-a",
 		Profile: &yagocrawlcontract.CrawlProfile{
 			Handle: "handle-a", RecrawlIfOlder: time.Hour,
 		},
-		FetchedAt:   at,
-		Observation: observationorder.Observation{ObservedAt: at},
-		Validators:  validators,
+		FetchedAt:  at,
+		Validators: validators,
 	}
+	fetch.Observation.ObservedAt = at
+
+	return fetch
 }
 
 func TestValidatedFetchSchedulesThePageAndBindsItsValidators(t *testing.T) {
