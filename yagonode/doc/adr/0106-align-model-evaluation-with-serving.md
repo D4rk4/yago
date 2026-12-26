@@ -55,6 +55,10 @@ Saved model and judgment formats do not change. The training report adds
 `judged_share_at_10`. Recall keys retain their 100-row and 200-row meanings.
 A complete short or empty retrieval is a valid measurement. An incomplete
 retrieval refuses the proposal instead of reporting an available metric.
+The first-page list and the deep list are read at different times. A page that
+is deleted between the two reads can be present in the first-page list only. All
+comparison arms use the same deep list. The evaluation does not refuse this case,
+because a node that crawls changes its index continuously.
 Fixed-pool model comparisons do not measure retrieval loss. The local training
 pool does not measure peer or web retrieval or public recovery. When exact local
 retrieval is empty, evaluation reports an empty pool. Serving can return recovered
@@ -72,8 +76,10 @@ An on-disk index test used 20,000 synthetic documents and 120 synthetic queries.
 The operating system page cache was warm. The test measured retrieval only.
 Two runs took 4.45–4.64 seconds with the corrected separate pools and an empty
 denylist. The same runs took 5.75–6.08 seconds with the prior separate pools.
-The original single-pool policy took 7.60–7.64 seconds. These results describe
-this synthetic workload and do not predict production latency.
+The original single-pool policy took 7.60–7.64 seconds. A second fixture with a
+different word distribution took 7.90 seconds with the corrected pools. The
+original policy took 7.79 seconds on that fixture. Thus the cost depends on the
+corpus. These synthetic results do not predict production latency.
 
 ## Research
 
