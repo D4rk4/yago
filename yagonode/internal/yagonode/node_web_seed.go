@@ -177,9 +177,9 @@ func selectMaxPagesPerRunSource(sources []func() int) func() int {
 func (s *webCrawlSeeder) stored(ctx context.Context, target string) bool {
 	lookupContext, cancel := context.WithTimeout(ctx, webSeedPresenceTimeout)
 	defer cancel()
-	_, found, err := s.documents.Document(lookupContext, target)
+	document, found, err := s.documents.Document(lookupContext, target)
 
-	return err == nil && found
+	return err == nil && found && !document.FetchedAt.IsZero()
 }
 
 // seedURL renders a web-surfaced URL in the crawl contract's canonical spelling

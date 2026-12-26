@@ -49,14 +49,19 @@ func (q *fakeCrawlQueue) snapshot() ([]string, []yagocrawlcontract.CrawlOrder) {
 }
 
 type fakeSeedDocuments struct {
-	stored map[string]bool
+	stored    map[string]bool
+	titleOnly map[string]bool
 }
 
 func (d fakeSeedDocuments) Document(
 	_ context.Context,
 	normalizedURL string,
 ) (documentstore.Document, bool, error) {
-	return documentstore.Document{}, d.stored[normalizedURL], nil
+	if d.titleOnly[normalizedURL] {
+		return documentstore.Document{Title: "title"}, true, nil
+	}
+
+	return documentstore.Document{FetchedAt: time.Unix(1, 0)}, d.stored[normalizedURL], nil
 }
 
 func (d fakeSeedDocuments) Count(context.Context) (int, error) {
@@ -115,6 +120,22 @@ func TestWebCrawlSeederPublishesUnknownURLs(t *testing.T) {
 	}
 	if order.Requests[0].Mode != yagocrawlcontract.CrawlRequestModeURL {
 		t.Errorf("mode = %v", order.Requests[0].Mode)
+	}
+}
+
+func TestTitleOnlyDocumentDoesNotBlockItsOwnCrawl(t *testing.T) {
+	queue := &fakeCrawlQueue{}
+	docs := fakeSeedDocuments{
+		stored:    map[string]bool{"https://known.example/": true},
+		titleOnly: map[string]bool{"https://titled.example/": true},
+	}
+	seeder := newWebCrawlSeeder(queue, docs, yagomodel.Hash("node"), webCrawlSeedProfile{
+		fallback: webFallbackConfig{SeedMaxPages: 1},
+	})
+	seeder.Seed(t.Context(), []string{"https://known.example/", "https://titled.example/"})
+	keys, _ := queue.snapshot()
+	if len(keys) != 1 || keys[0] != "https://titled.example/" {
+		t.Fatalf("seeded = %v, want the title-only page", keys)
 	}
 }
 

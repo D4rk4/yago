@@ -334,6 +334,7 @@ func (c *IngestConsumer) rejectLowQuality(
 	slog.InfoContext(ctx, msgIngestLowQuality,
 		slog.String("sourceUrl", delivery.Batch.SourceURL),
 		slog.String("rule", rule))
+	c.recordRejectedFetch(ctx, delivery)
 	if err := rejectIngestDelivery(ctx, delivery, rule); err != nil {
 		slog.WarnContext(ctx, msgIngestAckFailed,
 			slog.String("sourceUrl", delivery.Batch.SourceURL), slog.Any("error", err))
