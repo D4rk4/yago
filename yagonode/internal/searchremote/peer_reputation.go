@@ -76,6 +76,16 @@ func (session *reputationSession) record(
 	})
 }
 
+func (session *reputationSession) withoutObservations() *reputationSession {
+	if session == nil {
+		return nil
+	}
+	silent := *session
+	silent.observations = nil
+
+	return &silent
+}
+
 func (session *reputationSession) group(
 	peer yagomodel.Seed,
 	identity peerreputation.SignedPeerIdentity,

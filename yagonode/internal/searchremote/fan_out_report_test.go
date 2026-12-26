@@ -269,3 +269,20 @@ func TestFanOutCountsRowsDroppedByTheDecodedBudgetAsACut(t *testing.T) {
 		t.Fatalf("outcome = %s, want cut", peerCallOutcomeNames[outcome])
 	}
 }
+
+func TestFanOutReportNamesACachedFirstRound(t *testing.T) {
+	var journal bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&journal, &slog.HandlerOptions{
+		Level: slog.LevelDebug,
+	})))
+	defer slog.SetDefault(previous)
+	swarm := cachingSearcher(t, &twoRoundPeer{t: t, rows: numberedHashes("row", 1)})
+	for _, want := range []string{`"firstRoundCached":false`, `"firstRoundCached":true`} {
+		journal.Reset()
+		searchedURLs(t.Context(), t, swarm, twoWordRequest())
+		if !strings.Contains(journal.String(), want) {
+			t.Fatalf("journal = %s, want %s", journal.String(), want)
+		}
+	}
+}

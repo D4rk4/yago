@@ -36,9 +36,10 @@ type askedPeer struct {
 }
 
 type fanOutReport struct {
-	started       time.Time
-	peers         map[yagomodel.Hash]askedPeer
-	slowestAnswer time.Duration
+	started          time.Time
+	peers            map[yagomodel.Hash]askedPeer
+	slowestAnswer    time.Duration
+	firstRoundCached bool
 }
 
 func newFanOutReport() *fanOutReport {
@@ -105,6 +106,7 @@ func (report *fanOutReport) write(ctx context.Context, response *searchcore.Resp
 		level = slog.LevelWarn
 	}
 	slog.LogAttrs(ctx, level, remoteFanOutMessage,
+		slog.Bool("firstRoundCached", report.firstRoundCached),
 		slog.Int("peersAsked", len(report.peers)),
 		slog.Int("peersWithRows", counts[peerAnsweredRows]),
 		slog.Int("peersEmpty", counts[peerAnsweredEmpty]),

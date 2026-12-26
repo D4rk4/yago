@@ -23,12 +23,14 @@ func publicRemoteSearchConfig(assembly publicSearchAssembly) searchremote.Config
 		NetworkAccess:            assembly.identity.NetworkAccess(),
 		ObserveReceivedResources: assembly.observeRemoteResources,
 		Reachability:             assembly.peerReachability,
+		CacheFirstRounds:         true,
 	}
 }
 
 func publicDiagnosticRemoteSearchConfig(assembly publicSearchAssembly) searchremote.Config {
 	config := publicRemoteSearchConfig(assembly)
 	config.ReputationObservations = nil
+	config.CacheFirstRounds = false
 
 	return config
 }

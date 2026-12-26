@@ -82,6 +82,7 @@ type Config struct {
 	NetworkAccess                yagoproto.NetworkAccess
 	ObserveReceivedResources     func(context.Context, int)
 	Reachability                 PeerReachability
+	CacheFirstRounds             bool
 }
 
 type searcher struct {
@@ -114,6 +115,7 @@ type searcher struct {
 	lifecycle                    *peerLifecycleSession
 	reachability                 PeerReachability
 	report                       *fanOutReport
+	firstRounds                  *firstRoundCache
 }
 
 type peerSearchResult struct {
@@ -157,6 +159,11 @@ func NewSearcher(config Config) searchcore.Searcher {
 	if client == nil {
 		client = http.DefaultClient
 	}
+	var firstRounds *firstRoundCache
+	if config.CacheFirstRounds {
+		firstRounds = newFirstRoundCache()
+	}
+
 	return searcher{
 		client:                 client,
 		networkName:            config.NetworkName,
@@ -185,6 +192,7 @@ func NewSearcher(config Config) searchcore.Searcher {
 		signNetworkForm:          yagoproto.NetworkAccess.Sign,
 		observeReceivedResources: config.ObserveReceivedResources,
 		reachability:             config.Reachability,
+		firstRounds:              firstRounds,
 	}
 }
 
@@ -310,22 +318,55 @@ func (s searcher) searchExact(
 			}},
 		}, false
 	}
+	key := firstRoundKey(req, s.networkName, evidenceBinding)
+	round, recalled := s.firstRounds.recall(key)
+	if recalled {
+		s.report.firstRoundCached = true
+		reputation = reputation.withoutObservations()
+	} else {
+		round = s.askFirstRound(ctx, req, evidenceBinding, reputation, budget)
+		if ctx.Err() == nil {
+			s.firstRounds.keep(key, round)
+		}
+	}
+	if len(round.results) == 0 {
+		return searchcore.Response{Request: req, PartialFailures: round.failures}, false
+	}
+	answers := s.queryPeerJobsWithinBudget(ctx, round.pending, budget)
+	s.firstRounds.complete(key, answers)
+	resp, answered := s.responseWithinBudget(
+		ctx,
+		req,
+		slices.Concat(round.results, answers),
+		reputation,
+		budget,
+	)
+	resp.PartialFailures = slices.Concat(round.failures, resp.PartialFailures)
+
+	return resp, answered
+}
+
+func (s searcher) askFirstRound(
+	ctx context.Context,
+	req searchcore.Request,
+	evidenceBinding queryMatchEvidenceBinding,
+	reputation *reputationSession,
+	budget *remoteQueryBudget,
+) firstRound {
+	hashes := termHashes(req.Terms)
 	peers, noPeersReason := s.remotePeers(ctx, hashes)
 	if len(peers) == 0 {
 		// Unlike a termless query, this one had something to ask and no one to
 		// ask it of. A node with no reachable targets genuinely lacks the swarm's
 		// coverage, so this stays a lost source.
-		return searchcore.Response{
-			Request: req,
-			PartialFailures: []searchcore.PartialFailure{{
-				Source: searchcore.PartialFailureSourceRemoteYaCy,
-				Reason: noPeersReason,
-				Diagnostic: searchcore.PartialFailureDiagnostic{
-					Stage: searchcore.FailureStageRemoteSearch,
-					Cause: searchcore.FailureCauseNoTarget,
-				},
-			}},
-		}, false
+		return firstRound{failures: []searchcore.PartialFailure{{
+			Source: searchcore.PartialFailureSourceRemoteYaCy,
+			Reason: noPeersReason,
+			Diagnostic: searchcore.PartialFailureDiagnostic{
+				Stage: searchcore.FailureStageRemoteSearch,
+				Cause: searchcore.FailureCauseNoTarget,
+			},
+		}}}
 	}
 
 	// Primary search: send every query word hash to the selected DHT targets in a
@@ -346,11 +387,16 @@ func (s searcher) searchExact(
 		reputation:     reputation,
 		budget:         budget,
 	})
-	results = append(results, s.queryPeerJobsWithinBudget(ctx, jobs, budget)...)
-	resp, answered := s.responseWithinBudget(ctx, req, results, reputation, budget)
-	resp.PartialFailures = append(failures, resp.PartialFailures...)
+	for index := range results {
+		results[index].response.IndexAbstract = nil
+	}
 
-	return resp, answered
+	return firstRound{
+		results:    results,
+		failures:   failures,
+		pending:    jobs,
+		finishedAt: time.Now(),
+	}
 }
 
 func (s searcher) swarmMorphologyVariants(req searchcore.Request) []string {
