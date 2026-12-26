@@ -36,18 +36,18 @@ func TestYaCyQueryGoalWordFixtures(t *testing.T) {
 	if want := []string{"o'reily's", "book"}; !slices.Equal(got.Terms, want) {
 		t.Errorf("Terms = %q, want %q", got.Terms, want)
 	}
-	if want := []string{"the", "library"}; !slices.Equal(got.ExcludedTerms, want) {
-		t.Errorf("ExcludedTerms = %q, want %q", got.ExcludedTerms, want)
+	if len(got.ExcludedTerms) != 0 {
+		t.Errorf("ExcludedTerms = %q, want no separate words", got.ExcludedTerms)
 	}
 	if want := []string{"the library"}; !slices.Equal(got.ExcludePhrases, want) {
 		t.Errorf("ExcludePhrases = %q, want %q", got.ExcludePhrases, want)
 	}
 }
 
-func TestYaCyQueryGoalPrunesSingleCharacterTokens(t *testing.T) {
+func TestPublicQueryGoalKeepsSingleCharacterTokens(t *testing.T) {
 	got := ParseTextQuery("a book")
 
-	if want := []string{"book"}; !slices.Equal(got.IncludePhrases, want) {
+	if want := []string{"a", "book"}; !slices.Equal(got.IncludePhrases, want) {
 		t.Errorf("IncludePhrases = %q, want %q", got.IncludePhrases, want)
 	}
 }

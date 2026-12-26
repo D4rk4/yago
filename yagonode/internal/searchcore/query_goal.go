@@ -3,7 +3,6 @@ package searchcore
 import (
 	"slices"
 	"strings"
-	"unicode/utf8"
 )
 
 const queryGoalSeparators = ":;#*`!$%()=?^<>/&_"
@@ -28,12 +27,15 @@ func (p *ParsedQuery) addQueryWords(raw string) {
 		words = strings.ReplaceAll(words, string(separator), " ")
 	}
 
-	parseQueryPhrases(words, &p.IncludePhrases, &p.ExcludePhrases)
+	var excluded []string
+	parseQueryPhrases(words, &p.IncludePhrases, &excluded)
 	for _, phrase := range p.IncludePhrases {
 		parseQueryPhrases(phrase, &p.Terms, &p.Terms)
 	}
-	for _, phrase := range p.ExcludePhrases {
-		parseQueryPhrases(phrase, &p.ExcludedTerms, &p.ExcludedTerms)
+	for _, phrase := range excluded {
+		if !slices.Contains(p.ExcludePhrases, phrase) {
+			parseQueryPhrases(phrase, &p.ExcludedTerms, &p.ExcludedTerms)
+		}
 	}
 }
 
@@ -54,7 +56,6 @@ func parseQueryPhrases(s string, include, exclude *[]string) {
 		}
 	}
 
-	pruneSingleRunePhrases(include)
 }
 
 func nextQueryPhrase(s string) (phrase string, included bool, rest string, exhausted bool) {
@@ -106,26 +107,4 @@ func appendUniquePhrase(phrases *[]string, phrase string) {
 	if !slices.Contains(*phrases, phrase) {
 		*phrases = append(*phrases, phrase)
 	}
-}
-
-func pruneSingleRunePhrases(phrases *[]string) {
-	single, multiple := false, false
-	for _, phrase := range *phrases {
-		if utf8.RuneCountInString(phrase) == 1 {
-			single = true
-		} else {
-			multiple = true
-		}
-	}
-	if !single || !multiple {
-		return
-	}
-
-	kept := make([]string, 0, len(*phrases))
-	for _, phrase := range *phrases {
-		if utf8.RuneCountInString(phrase) > 1 {
-			kept = append(kept, phrase)
-		}
-	}
-	*phrases = kept
 }

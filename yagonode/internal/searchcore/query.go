@@ -15,18 +15,22 @@ const (
 )
 
 type ParsedQuery struct {
-	Terms          []string
-	ExcludedTerms  []string
-	IncludePhrases []string
-	ExcludePhrases []string
-	Language       string
-	SiteHost       string
-	InURL          string
-	TLD            string
-	FileType       string
-	Author         string
-	SortByDate     bool
-	Near           bool
+	Terms                []string
+	ExcludedTerms        []string
+	IncludePhrases       []string
+	ExcludePhrases       []string
+	RequiredPhrases      []string
+	RequiredLiterals     []string
+	ExcludedDomains      []string
+	unsupportedModifiers []string
+	Language             string
+	SiteHost             string
+	InURL                string
+	TLD                  string
+	FileType             string
+	Author               string
+	SortByDate           bool
+	Near                 bool
 }
 
 func ParseTextQuery(raw string) ParsedQuery {
@@ -34,6 +38,7 @@ func ParseTextQuery(raw string) ParsedQuery {
 	var words []string
 	for _, token := range queryTokens(raw) {
 		if !parsed.addModifier(token) {
+			parsed.addQueryConditions(token)
 			words = append(words, normalizeQueryTokenDashes(token))
 		}
 	}
@@ -62,6 +67,18 @@ func RequestWithParsedQuery(req Request) Request {
 	}
 	if len(req.Phrases) == 0 {
 		req.Phrases = parsed.Phrases()
+	}
+	if len(req.RequiredPhrases) == 0 {
+		req.RequiredPhrases = parsed.RequiredPhrases
+	}
+	if len(req.ExcludedPhrases) == 0 {
+		req.ExcludedPhrases = parsed.ExcludePhrases
+	}
+	if len(req.RequiredLiterals) == 0 {
+		req.RequiredLiterals = parsed.RequiredLiterals
+	}
+	for _, domain := range parsed.ExcludedDomains {
+		appendUniquePhrase(&req.ExcludeDomains, domain)
 	}
 	req.Query = strings.Join(req.Terms, " ")
 	if req.Language == "" {
@@ -92,12 +109,16 @@ func (p *ParsedQuery) addModifier(token string) bool {
 	if strings.HasPrefix(token, `"`) || strings.HasPrefix(token, "'") {
 		return false
 	}
+	negative := strings.HasPrefix(token, "-")
 	token = strings.TrimPrefix(token, "-")
 	if token == "" {
 		return false
 	}
 
 	lower := strings.ToLower(token)
+	if negative {
+		return p.addNegativeModifier(token, lower)
+	}
 	switch {
 	case lower == operatorDate:
 		p.SortByDate = true
@@ -137,7 +158,8 @@ func queryTokens(raw string) []string {
 			if r == quote {
 				quote = 0
 			}
-		case (r == '"' || r == '\'') && token.Len() == 0:
+		case (r == '"' || r == '\'') &&
+			(token.Len() == 0 || token.String() == "-" || token.String() == "+"):
 			quote = r
 			token.WriteRune(r)
 		case isQuerySpace(r):
