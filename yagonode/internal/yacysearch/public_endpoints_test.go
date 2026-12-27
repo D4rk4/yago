@@ -51,6 +51,9 @@ func TestRSSEndpointReturnsOpenSearchShape(t *testing.T) {
 			Size:       12,
 			Date:       "20260101",
 			DisplayURL: "example.org/doc",
+		}, {
+			Title: "Undated result",
+			URL:   "https://example.org/undated",
 		}},
 	}}
 	rec := httptest.NewRecorder()
@@ -83,6 +86,12 @@ func TestRSSEndpointReturnsOpenSearchShape(t *testing.T) {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("missing %q in %s", expected, body)
 		}
+	}
+	if items := strings.Count(body, "<item>"); items != 2 {
+		t.Fatalf("items = %d, want 2 in %s", items, body)
+	}
+	if dates := strings.Count(body, "<pubDate>"); dates != 1 {
+		t.Fatalf("pubDate elements = %d, want 1 for the dated item only", dates)
 	}
 	if got := suggestions.Suggest("go", 1); len(got) != 1 || got[0] != "golang" {
 		t.Fatalf("suggestions = %#v", got)

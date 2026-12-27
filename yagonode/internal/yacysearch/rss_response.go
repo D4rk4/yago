@@ -84,7 +84,7 @@ type rssItem struct {
 	Title       string  `xml:"title"`
 	Link        string  `xml:"link"`
 	Description string  `xml:"description"`
-	PubDate     string  `xml:"pubDate"`
+	PubDate     string  `xml:"pubDate,omitempty"`
 	Creator     string  `xml:"dc:creator"`
 	Publisher   string  `xml:"dc:publisher"`
 	Subject     string  `xml:"dc:subject"`
