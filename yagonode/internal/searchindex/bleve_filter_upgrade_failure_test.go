@@ -173,60 +173,53 @@ func TestBleveFilterUpgradeRetainsUnreadablePresence(t *testing.T) {
 func TestBleveFilterUpgradeGroupRetainsEntriesAfterBatchFailure(t *testing.T) {
 	for _, oversized := range []bool{false, true} {
 		t.Run(fmt.Sprintf("oversized=%t", oversized), func(t *testing.T) {
-			first := filterParityDocuments()[0]
-			if oversized {
-				first.ExtractedText = strings.Repeat("a", bleveFilterUpgradeBatchTextBytes/2+1)
-			}
-			documents := make([]documentstore.Document, bleveFilterUpgradeBatchDocuments+1)
-			if oversized {
-				documents = documents[:2]
-			}
-			for position := range documents {
-				documents[position] = first
-				documents[position].NormalizedURL = fmt.Sprintf(
-					"https://upgrade.invalid/failure/%03d",
-					position,
-				)
-			}
-			index := newFilterUpgradeFixture(t, documents)
-			failure := errors.New("synthetic batch failure")
-			original := append([]bleve.Index(nil), index.shards...)
-			for number, shard := range index.shards {
-				index.shards[number] = filterUpgradeIndexProbe{
-					bleveIndexContract: shard,
-					batchErr:           failure,
-				}
-			}
-			ids := make([]string, len(documents))
-			for position, document := range documents {
-				ids[position] = documentID(document)
-			}
-			written, skipped, err := index.upgradeBleveFilterGroup(
-				t.Context(),
-				ids,
-				nil,
-				time.Millisecond,
-			)
-			if written != 0 || skipped != 0 || !errors.Is(err, failure) {
-				t.Fatalf("failed group written=%d skipped=%d error=%v", written, skipped, err)
-			}
-			for number := range index.shards {
-				index.shards[number] = original[number]
-			}
-			missing, err := index.bleveFilterUpgradeMissing(t.Context(), ids)
-			if err != nil || len(missing) != len(ids) {
-				t.Fatalf("remaining entries=%d error=%v, want %d", len(missing), err, len(ids))
-			}
-			written, skipped, err = index.upgradeBleveFilterGroup(
-				t.Context(),
-				ids,
-				nil,
-				time.Millisecond,
-			)
-			if err != nil || written != len(ids) || skipped != 0 {
-				t.Fatalf("recovered group written=%d skipped=%d error=%v", written, skipped, err)
-			}
+			checkBleveFilterUpgradeGroupBatchFailure(t, oversized)
 		})
+	}
+}
+
+func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
+	t.Helper()
+	first := filterParityDocuments()[0]
+	if oversized {
+		first.ExtractedText = strings.Repeat("a", bleveFilterUpgradeBatchTextBytes/2+1)
+	}
+	documents := make([]documentstore.Document, bleveFilterUpgradeBatchDocuments+1)
+	if oversized {
+		documents = documents[:2]
+	}
+	for position := range documents {
+		documents[position] = first
+		documents[position].NormalizedURL = fmt.Sprintf(
+			"https://upgrade.invalid/failure/%03d",
+			position,
+		)
+	}
+	index := newFilterUpgradeFixture(t, documents)
+	failure := errors.New("synthetic batch failure")
+	original := append([]bleve.Index(nil), index.shards...)
+	for number, shard := range index.shards {
+		index.shards[number] = filterUpgradeIndexProbe{
+			bleveIndexContract: shard,
+			batchErr:           failure,
+		}
+	}
+	ids := make([]string, len(documents))
+	for position, document := range documents {
+		ids[position] = documentID(document)
+	}
+	written, skipped, err := index.upgradeBleveFilterGroup(t.Context(), ids, nil, time.Millisecond)
+	if written != 0 || skipped != 0 || !errors.Is(err, failure) {
+		t.Fatalf("failed group written=%d skipped=%d error=%v", written, skipped, err)
+	}
+	copy(index.shards, original)
+	missing, err := index.bleveFilterUpgradeMissing(t.Context(), ids)
+	if err != nil || len(missing) != len(ids) {
+		t.Fatalf("remaining entries=%d error=%v, want %d", len(missing), err, len(ids))
+	}
+	written, skipped, err = index.upgradeBleveFilterGroup(t.Context(), ids, nil, time.Millisecond)
+	if err != nil || written != len(ids) || skipped != 0 {
+		t.Fatalf("recovered group written=%d skipped=%d error=%v", written, skipped, err)
 	}
 }
 
