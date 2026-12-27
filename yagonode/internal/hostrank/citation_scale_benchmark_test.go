@@ -36,7 +36,7 @@ func BenchmarkCitationScale(b *testing.B) {
 					b.Fatal(err)
 				}
 				b.ReportMetric(float64(len(retained)), "retained-votes")
-				b.ReportMetric(float64(len(table)), "domains")
+				b.ReportMetric(float64(table.Len()), "domains")
 				b.ReportMetric(float64(len(checkpoint)), "checkpoint-bytes")
 			}
 		})

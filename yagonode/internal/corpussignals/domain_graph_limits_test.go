@@ -60,7 +60,7 @@ func TestDomainGraphLimitsRetainBoundedEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(graph.Domains, []string{"source.example", "a.test"}) ||
+	if !reflect.DeepEqual(graph.Domains, []string{"a.test", "source.example"}) ||
 		len(graph.Edges) != 1 ||
 		graph.Edges[0].FullPages != 3 {
 		t.Fatalf("bounded graph = %#v", graph)
@@ -175,7 +175,7 @@ func TestDomainGraphPageTargetSelectionIsOrderIndependent(t *testing.T) {
 		}
 		graph, err := builder.Finish(t.Context())
 		if err != nil ||
-			!reflect.DeepEqual(graph.Domains, []string{"source.example", "a.test", "b.test"}) ||
+			!reflect.DeepEqual(graph.Domains, []string{"a.test", "b.test", "source.example"}) ||
 			builder.Drops().PageTargets != 1 {
 			t.Fatalf("ordered graph = %#v, drops = %#v, error = %v", graph, builder.Drops(), err)
 		}

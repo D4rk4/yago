@@ -2,6 +2,7 @@ package corpussignals
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,11 +23,11 @@ func graphCheckpoint(size int, suffix string) Checkpoint {
 		Domains: make([]string, size),
 		Edges:   make([]hostrank.DomainEdge, 0, size-1),
 	}
-	checkpoint.Authority = make(hostrank.AuthorityTable, size)
+	values := make(map[string]hostrank.AuthorityEvidence, size)
 	for index := range size {
-		domain := fmt.Sprintf("d%d.%s", index, suffix)
+		domain := fmt.Sprintf("d%08d.%s", index, suffix)
 		checkpoint.Graph.Domains[index] = domain
-		checkpoint.Authority[domain] = hostrank.AuthorityEvidence{Score: 0.5, Confidence: 0.5}
+		values[domain] = hostrank.AuthorityEvidence{Score: 0.5, Confidence: 0.5}
 		if index > 0 {
 			checkpoint.Graph.Edges = append(
 				checkpoint.Graph.Edges,
@@ -34,6 +35,7 @@ func graphCheckpoint(size int, suffix string) Checkpoint {
 			)
 		}
 	}
+	checkpoint.Authority = authorityFixture(values)
 	checkpoint.Citations = []hostrank.Citation{}
 	return checkpoint
 }
@@ -105,6 +107,77 @@ func TestDomainGraphCheckpointMigratesLegacyAndRefusesLegacyRollback(t *testing.
 	}
 }
 
+func TestDomainGraphCheckpointRejectsMissingAuthoritySlot(t *testing.T) {
+	checkpoint := graphCheckpoint(3, "example")
+	checkpoint.GraphSlot = 1
+	checkpoint.GraphDomains = len(checkpoint.Graph.Domains)
+	checkpoint.GraphEdges = len(checkpoint.Graph.Edges)
+	checkpoint.Authority = hostrank.EmptyAuthorityTable()
+	record := checkpointRecord{Format: graphCheckpointFormat, Checkpoint: checkpoint}
+	if err := validateCheckpointRecord(record); err == nil {
+		t.Fatal("graph checkpoint without an authority slot was accepted")
+	}
+	record.Checkpoint.AuthoritySlot = 1
+	if err := validateCheckpointRecord(record); err != nil {
+		t.Fatalf("graph checkpoint with an authority slot was refused: %v", err)
+	}
+	record.Checkpoint.GraphSlot = 0
+	if err := validateCheckpointRecord(record); err == nil {
+		t.Fatal("graph checkpoint without a graph slot was accepted")
+	}
+}
+
+func TestDomainGraphCheckpointRejectsUnsortedNamesAndRebuilds(t *testing.T) {
+	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "signals.db"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	repository, err := Open(storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := graphCheckpoint(3, "example")
+	if err := repository.Replace(t.Context(), original); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.Update(t.Context(), func(tx *vault.Txn) error {
+		var names, edges, values []byte
+		for _, index := range []int{2, 0, 1} {
+			domain := original.Graph.Domains[index]
+			names = binary.BigEndian.AppendUint16(names, uint16(len(domain)))
+			names = append(names, domain...)
+			values = binary.BigEndian.AppendUint64(values, math.Float64bits(0.5))
+			values = binary.BigEndian.AppendUint64(values, math.Float64bits(0.5))
+		}
+		edges = appendDomainEdge(edges, hostrank.DomainEdge{Source: 1, Target: 2, FullPages: 1})
+		edges = appendDomainEdge(edges, hostrank.DomainEdge{Source: 2, Target: 0, FullPages: 1})
+		if err := repository.domains.Put(tx, graphSlotKey(1, 0), names); err != nil {
+			return fmt.Errorf("write test domains: %w", err)
+		}
+		if err := repository.authority.Put(tx, graphSlotKey(1, 0), values); err != nil {
+			return fmt.Errorf("write test authority: %w", err)
+		}
+		if err := repository.edges.Put(tx, graphSlotKey(1, 0), edges); err != nil {
+			return fmt.Errorf("write test edges: %w", err)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := repository.Load(t.Context()); err == nil || found {
+		t.Fatalf("unsorted checkpoint was accepted: %t, %v", found, err)
+	}
+	if err := repository.Replace(t.Context(), original); err != nil {
+		t.Fatalf("rebuild after unsorted checkpoint: %v", err)
+	}
+	loaded, found, err := repository.Load(t.Context())
+	if err != nil || !found || !reflect.DeepEqual(loaded.Graph, original.Graph) ||
+		!reflect.DeepEqual(loaded.Authority, original.Authority) {
+		t.Fatalf("rebuilt checkpoint = %#v, %t, %v", loaded, found, err)
+	}
+}
+
 func TestDomainGraphCheckpointRefusesInvalidMetadataBeforePublication(t *testing.T) {
 	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "signals.db"), 0)
 	if err != nil {
@@ -141,16 +214,29 @@ func TestDomainGraphCheckpointRejectsInvalidGraph(t *testing.T) {
 		name   string
 		mutate func(*Checkpoint)
 	}{
-		{"missing authority", func(c *Checkpoint) { delete(c.Authority, c.Graph.Domains[0]) }},
+		{"missing authority", func(c *Checkpoint) {
+			c.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+				c.Graph.Domains[1]: {}, c.Graph.Domains[2]: {},
+			})
+		}},
 		{"unknown authority", func(c *Checkpoint) {
-			delete(c.Authority, c.Graph.Domains[0])
-			c.Authority["other.test"] = hostrank.AuthorityEvidence{}
+			c.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+				"other.test": {}, c.Graph.Domains[1]: {}, c.Graph.Domains[2]: {},
+			})
 		}},
 		{"invalid domain", func(c *Checkpoint) { c.Graph.Domains[0] = "UPPER.test" }},
 		{"duplicate domain", func(c *Checkpoint) { c.Graph.Domains[0] = c.Graph.Domains[1] }},
 		{
 			"invalid score",
-			func(c *Checkpoint) { c.Authority[c.Graph.Domains[0]] = hostrank.AuthorityEvidence{Score: math.NaN()} },
+			func(c *Checkpoint) {
+				c.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+					c.Graph.Domains[0]: {
+						Score: math.NaN(),
+					},
+					c.Graph.Domains[1]: {},
+					c.Graph.Domains[2]: {},
+				})
+			},
 		},
 		{"source out of range", func(c *Checkpoint) { c.Graph.Edges[0].Source = 3 }},
 		{"target out of range", func(c *Checkpoint) { c.Graph.Edges[0].Target = 3 }},

@@ -29,8 +29,16 @@ func TestSearcherAppliesHostRankBoost(t *testing.T) {
 			{Title: "High", URL: highURL, Score: 0.9},
 		},
 	}}
-	table := hostrank.AuthorityTable{
-		hostrank.RegistrableDomain(highURL): {Score: 1, Confidence: 1},
+	table, err := hostrank.NewAuthorityTable([]hostrank.AuthorityEntry{
+		{
+			Domain: hostrank.RegistrableDomain(
+				highURL,
+			),
+			Evidence: hostrank.AuthorityEvidence{Score: 1, Confidence: 1},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	searcher := NewSearcherWithRanking(
 		index,
@@ -56,6 +64,39 @@ func TestSearcherAppliesHostRankBoost(t *testing.T) {
 	}
 }
 
+func TestAuthorityPriorDistinguishesMissingAndKnownZero(t *testing.T) {
+	table, err := hostrank.NewAuthorityTable([]hostrank.AuthorityEntry{{Domain: "known.example"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, testCase := range []struct {
+		name  string
+		table hostrank.AuthorityTable
+		url   string
+		known bool
+	}{
+		{"no table", nil, "https://known.example/", false},
+		{"unknown domain", table, "https://unknown.example/", false},
+		{"known zero", table, "https://known.example/", true},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			scorer := hostRankScorer{hostWeight: 1, authorityEvidence: true, table: testCase.table}
+			result := searchcore.Result{URL: testCase.url}
+			if prior := scorer.authorityPrior(&result); prior != 0 {
+				t.Fatalf("authority prior = %v", prior)
+			}
+			for _, signal := range []searchcore.RankingSignal{
+				searchcore.SignalAuthority, searchcore.SignalAuthorityConfidence,
+			} {
+				value, known := result.Evidence.Value(signal)
+				if known != testCase.known || value != 0 {
+					t.Fatalf("authority evidence %s = %v/%v", signal.Name(), value, known)
+				}
+			}
+		})
+	}
+}
+
 func TestSearcherSkipsHostRankWhenWeightZero(t *testing.T) {
 	index := &fakeIndex{response: searchindex.SearchResultSet{
 		Total: 2,
@@ -70,7 +111,7 @@ func TestSearcherSkipsHostRankWhenWeightZero(t *testing.T) {
 		func() searchindex.RankingWeights { return searchindex.RankingWeights{Title: 1} },
 		func() hostrank.AuthorityTable {
 			consulted = true
-			return hostrank.AuthorityTable{}
+			return hostrank.EmptyAuthorityTable()
 		},
 	)
 

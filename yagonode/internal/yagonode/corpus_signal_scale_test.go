@@ -24,8 +24,8 @@ func TestCorpusSignalRefreshIncludesAllIndependentDomainEdges(t *testing.T) {
 	}
 	refresh.scanAndPublish(t.Context())
 	table := holder.Current()
-	if len(table) != edges*2 {
-		t.Fatalf("authority domains = %d, want %d", len(table), edges*2)
+	if table.Len() != edges*2 {
+		t.Fatalf("authority domains = %d, want %d", table.Len(), edges*2)
 	}
 	for index := range edges {
 		domain := fmt.Sprintf("target-%05d.test", index)

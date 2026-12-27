@@ -36,11 +36,16 @@ generation and reuses graph chunks. Refuse an update based on an older checkpoin
 generation. Remove temporary runs and obsolete chunks
 after successful publication. Log cleanup failures and retry after a later
 publication. Load the graph from the vault for trust changes. Keep the authority
-table in memory for search.
+table in memory for search. Store its sorted domain names in one string, with
+32-bit end offsets and separate evidence values. Binary search finds each domain.
+The table does not retain the graph or propagation arrays. An unknown domain is
+different from a domain with zero evidence.
 
 The scan is time-distributed, not a point-in-time snapshot. A write during the
 pass makes the next scheduled pass scan again. Version 1 checkpoints remain
-readable. Version 0.0.101 refuses version 2 and rebuilds the earlier sample.
+readable. Version 2 requires ordered, unique domain names and valid graph and
+authority slots. A corrupt checkpoint triggers a rebuild. Version 0.0.101 refuses
+version 2 and rebuilds the earlier sample.
 
 ## Alternatives considered
 
@@ -60,10 +65,12 @@ The next due pass retries persistence even when the corpus has not changed.
 A graph read failure during a trust change also causes the next due pass to scan.
 A restart loads the previous durable checkpoint or rebuilds it.
 
-A synthetic one-million-vote graph with two million domains used 216 MB of
-forced-GC resident heap for its authority table. The prior sample used 2.2 MB.
-The full graph retained all one million independent edges. The earlier sample
-retained 3,276. These figures do not predict production memory or ranking.
+A synthetic one-million-vote graph with two million domains retained 79.5 MB of
+forced-GC heap for the published authority table. The prior sample retained
+0.9 MB with the same table representation. The new graph retained all one
+million independent edges. The earlier sample retained 3,276. Peak process RSS
+was 515 MB for the new graph. These figures do not predict production memory or
+ranking.
 
 ## Research
 

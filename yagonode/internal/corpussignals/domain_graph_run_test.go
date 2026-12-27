@@ -55,21 +55,22 @@ func TestDomainGraphRunsAggregateAndRecover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expectedDomains := []string{"source.example", "target.test", "other.example"}
+	expectedDomains := []string{"other.example", "source.example", "target.test"}
 	if !reflect.DeepEqual(graph.Domains, expectedDomains) ||
 		len(graph.Edges) != 2 ||
-		graph.Edges[0].FullPages != 8 ||
-		graph.Edges[0].WeakPages != 0 ||
-		graph.Edges[1].FullPages != 0 ||
-		graph.Edges[1].WeakPages != 8 {
+		graph.Edges[0].Source != 0 || graph.Edges[0].Target != 2 ||
+		graph.Edges[0].FullPages != 0 || graph.Edges[0].WeakPages != 8 ||
+		graph.Edges[1].Source != 1 || graph.Edges[1].Target != 2 ||
+		graph.Edges[1].FullPages != 8 || graph.Edges[1].WeakPages != 0 {
 		t.Fatalf("graph = %#v", graph)
 	}
 	checkpoint := validCheckpoint()
 	checkpoint.Graph = graph
-	checkpoint.Authority = hostrank.AuthorityTable{}
+	values := make(map[string]hostrank.AuthorityEvidence, len(graph.Domains))
 	for _, domain := range graph.Domains {
-		checkpoint.Authority[domain] = hostrank.AuthorityEvidence{Score: 0.5, Confidence: 0.5}
+		values[domain] = hostrank.AuthorityEvidence{Score: 0.5, Confidence: 0.5}
 	}
+	checkpoint.Authority = authorityFixture(values)
 	if err := repository.Replace(t.Context(), checkpoint); err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +224,25 @@ func TestDomainGraphEvidenceLimitsAndConfidence(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	addMixedConfidencePages(t, builder)
+	graph, err := builder.Finish(t.Context())
+	if err != nil || len(graph.Edges) != 3 || len(graph.Domains) != 5 {
+		t.Fatalf("evidence graph = %#v, %v", graph, err)
+	}
+	for _, edge := range graph.Edges {
+		if graph.Domains[edge.Source] == "mixed.example" &&
+			graph.Domains[edge.Target] == "mixed.test" {
+			if edge.FullPages != 5 || edge.WeakPages != 3 {
+				t.Fatalf("mixed confidence edge = %#v", edge)
+			}
+			return
+		}
+	}
+	t.Fatal("mixed confidence edge is missing")
+}
+
+func addMixedConfidencePages(t *testing.T, builder *DomainGraphBuilder) {
+	t.Helper()
 	for page := range 12 {
 		confidence := 0.4
 		if page < 5 {
@@ -235,14 +255,6 @@ func TestDomainGraphEvidenceLimitsAndConfidence(t *testing.T) {
 		); err != nil {
 			t.Fatal(err)
 		}
-	}
-	graph, err := builder.Finish(t.Context())
-	if err != nil || len(graph.Edges) != 3 || len(graph.Domains) != 5 {
-		t.Fatalf("evidence graph = %#v, %v", graph, err)
-	}
-	mixed := graph.Edges[len(graph.Edges)-1]
-	if mixed.FullPages != 5 || mixed.WeakPages != 3 {
-		t.Fatalf("mixed confidence edge = %#v", mixed)
 	}
 }
 

@@ -86,13 +86,7 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 	trustPolicy := r.currentTrustPolicy()
 	if !slices.Equal(checkpoint.TrustDomains, trustPolicy.Domains) ||
 		checkpoint.TrustBlend != trustPolicy.Blend {
-		var authority hostrank.AuthorityTable
-		var computeErr error
-		if checkpoint.Graph.Domains != nil {
-			authority, computeErr = r.computeGraphAuthority(ctx, checkpoint.Graph, trustPolicy)
-		} else {
-			authority, computeErr = r.computeAuthority(ctx, checkpoint.Citations, trustPolicy)
-		}
+		authority, computeErr := r.checkpointAuthority(ctx, checkpoint, trustPolicy)
 		if computeErr != nil {
 			slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", computeErr))
 
@@ -122,12 +116,7 @@ func (r *corpusSignalRefresh) acceptCheckpoint(
 	persisted bool,
 ) {
 	r.citations = checkpoint.Citations
-	r.domainGraph = checkpoint.Graph
-	if persisted {
-		if _, ok := r.checkpoints.(*corpussignals.CheckpointRepository); ok {
-			r.domainGraph = hostrank.DomainGraph{}
-		}
-	}
+	r.domainGraph = r.retainedCheckpointGraph(checkpoint, persisted)
 	r.citationsReady = true
 	r.spellingVocabulary = checkpoint.Spelling
 	r.wordFormsVocabulary = checkpoint.WordForms
@@ -147,6 +136,27 @@ func (r *corpusSignalRefresh) acceptCheckpoint(
 	if r.hostLinks != nil && checkpoint.HostLinksReady {
 		r.hostLinks.Replace(checkpoint.HostLinks)
 	}
+}
+
+func (r *corpusSignalRefresh) retainedCheckpointGraph(
+	checkpoint corpussignals.Checkpoint,
+	persisted bool,
+) hostrank.DomainGraph {
+	if _, durable := r.checkpoints.(*corpussignals.CheckpointRepository); persisted && durable {
+		return hostrank.DomainGraph{}
+	}
+	return checkpoint.Graph
+}
+
+func (r *corpusSignalRefresh) checkpointAuthority(
+	ctx context.Context,
+	checkpoint corpussignals.Checkpoint,
+	policy hosttrust.Policy,
+) (hostrank.AuthorityTable, error) {
+	if checkpoint.Graph.Domains != nil {
+		return r.computeGraphAuthority(ctx, checkpoint.Graph, policy)
+	}
+	return r.computeAuthority(ctx, checkpoint.Citations, policy)
 }
 
 func (r *corpusSignalRefresh) persistCheckpoint(

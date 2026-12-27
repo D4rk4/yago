@@ -11,7 +11,7 @@ func validateCheckpointCollections(checkpoint Checkpoint) error {
 		checkpoint.WordForms == nil || checkpoint.TrustDomains == nil {
 		return fmt.Errorf("corpus signal checkpoint contains missing collections")
 	}
-	if len(checkpoint.Authority) > maximumCheckpointAuthorityDomains ||
+	if checkpoint.Authority.Len() > maximumCheckpointAuthorityDomains ||
 		len(checkpoint.Citations) > maximumCheckpointCitations ||
 		len(checkpoint.Spelling) > maximumCheckpointSpellingTerms ||
 		len(checkpoint.WordForms) > maximumCheckpointWordFormTerms ||

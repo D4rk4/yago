@@ -194,7 +194,11 @@ func TestDomainGraphEdgeLimitCountsDistinctDroppedEdgesAcrossRuns(t *testing.T) 
 				TargetURL: "https://c.test/", Confidence: 1,
 			})
 		}
-		if err := builder.AddPage(t.Context(), "https://source.example/"+page, citations); err != nil {
+		if err := builder.AddPage(
+			t.Context(),
+			"https://source.example/"+page,
+			citations,
+		); err != nil {
 			t.Fatal(err)
 		}
 		if err := builder.flush(t.Context()); err != nil {
@@ -202,7 +206,7 @@ func TestDomainGraphEdgeLimitCountsDistinctDroppedEdgesAcrossRuns(t *testing.T) 
 		}
 	}
 	graph, err := builder.Finish(t.Context())
-	if err != nil || !reflect.DeepEqual(graph.Domains, []string{"source.example", "a.test"}) ||
+	if err != nil || !reflect.DeepEqual(graph.Domains, []string{"a.test", "source.example"}) ||
 		len(graph.Edges) != 1 || graph.Edges[0].FullPages != 3 || builder.Drops().Edges != 2 {
 		t.Fatalf("bounded graph = %#v, drops = %#v, error = %v", graph, builder.Drops(), err)
 	}
@@ -234,7 +238,7 @@ func TestDomainGraphEdgeLimitRemovesUnusedDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	graph, err := builder.Finish(t.Context())
-	if err != nil || !reflect.DeepEqual(graph.Domains, []string{"source.example", "a.test"}) ||
+	if err != nil || !reflect.DeepEqual(graph.Domains, []string{"a.test", "source.example"}) ||
 		len(graph.Edges) != 1 ||
 		builder.Drops().Edges != 1 {
 		t.Fatalf("bounded graph = %#v, drops = %#v, error = %v", graph, builder.Drops(), err)

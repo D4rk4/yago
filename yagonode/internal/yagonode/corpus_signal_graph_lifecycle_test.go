@@ -2,6 +2,7 @@ package yagonode
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -16,9 +17,78 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/hostlinks"
 	"github.com/D4rk4/yago/yagonode/internal/hostrank"
 	"github.com/D4rk4/yago/yagonode/internal/hosttrust"
+	"github.com/D4rk4/yago/yagonode/internal/memvault"
 	"github.com/D4rk4/yago/yagonode/internal/spellcheck"
+	"github.com/D4rk4/yago/yagonode/internal/vault"
 	"github.com/D4rk4/yago/yagonode/internal/wordforms"
 )
+
+func TestTemporaryGraphRepositoryFailures(t *testing.T) {
+	openErr := errors.New("temporary vault failure")
+	if _, closeRepository, err := openTemporaryGraphRepository(
+		nil,
+		openErr,
+	); !errors.Is(err, openErr) ||
+		closeRepository != nil {
+		t.Fatalf("vault open failure = %v", err)
+	}
+	engine := newCtrlEngine()
+	engine.failProvision[vault.Name("corpus_signal_checkpoints")] = true
+	storage := ctrlVault(t, engine)
+	if _, closeRepository, err := openTemporaryGraphRepository(
+		storage,
+		nil,
+	); err == nil ||
+		closeRepository != nil {
+		t.Fatalf("repository open failure = %v", err)
+	}
+	if _, err := storage.UsedBytes(t.Context()); err == nil {
+		t.Fatal("failed repository did not close its vault")
+	}
+	storage, err := memvault.Open(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repository, closeRepository, err := openTemporaryGraphRepository(storage, nil)
+	if err != nil || repository == nil || closeRepository == nil {
+		t.Fatalf("temporary repository = %v", err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := beginCorpusDomainGraph(
+		canceled,
+		repository,
+		nil,
+	); !errors.Is(
+		err,
+		context.Canceled,
+	) {
+		t.Fatalf("canceled graph begin = %v", err)
+	}
+	if _, err := beginCorpusDomainGraph(t.Context(), repository, nil); err != nil {
+		t.Fatalf("graph begin = %v", err)
+	}
+	closeRepository()
+	if _, err := storage.UsedBytes(t.Context()); err == nil {
+		t.Fatal("repository close did not close its vault")
+	}
+}
+
+func TestCorpusSignalCollectionRefusesRepositoryFailure(t *testing.T) {
+	openErr := errors.New("temporary repository failure")
+	refresh := &corpusSignalRefresh{}
+	if _, err := refresh.collectCorpusSignals(
+		t.Context(),
+		nil,
+		nil,
+		openErr,
+	); !errors.Is(
+		err,
+		openErr,
+	) {
+		t.Fatalf("collection error = %v", err)
+	}
+}
 
 type graphWarningCapture struct {
 	count  int
@@ -432,6 +502,143 @@ func TestCorpusSignalTrustChangeRetriesMissingGraph(t *testing.T) {
 	}
 }
 
+type publicationCancelContext struct {
+	context.Context
+	cancel    context.CancelFunc
+	completed int
+}
+
+func (c *publicationCancelContext) Err() error {
+	if slices.Contains(
+		callers(),
+		"github.com/D4rk4/yago/yagonode/internal/hostrank.propagateGraphRank",
+	) {
+		c.completed++
+	} else if c.completed > 0 &&
+		slices.Contains(
+			callers(),
+			"github.com/D4rk4/yago/yagonode/internal/yagonode.(*corpusSignalRefresh).publishCorpusScan",
+		) {
+		c.cancel()
+	}
+	if err := c.Context.Err(); err != nil {
+		return fmt.Errorf("publication context: %w", err)
+	}
+	return nil
+}
+
+func TestCorpusSignalCancellationBeforePublication(t *testing.T) {
+	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "signals.db"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	repository, err := corpussignals.Open(storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corpus := &countedCorpus{documents: []documentstore.Document{{
+		NormalizedURL: "https://source.example/", Outlinks: []string{"https://first.test/"},
+	}}}
+	refresh := &corpusSignalRefresh{
+		documents:   corpus,
+		hostRank:    hostrank.NewHolder(),
+		checkpoints: repository,
+	}
+	refresh.scanAndPublish(t.Context())
+	before, found, err := repository.Load(t.Context())
+	if err != nil || !found {
+		t.Fatalf("initial checkpoint = %t, %v", found, err)
+	}
+	published := refresh.hostRank.Current()
+	corpus.documents[0].Outlinks = []string{"https://second.test/"}
+	base, cancel := context.WithCancel(t.Context())
+	ctx := &publicationCancelContext{Context: base, cancel: cancel}
+	refresh.scanAndPublish(ctx)
+	cancel()
+	if ctx.completed == 0 || !reflect.DeepEqual(refresh.hostRank.Current(), published) {
+		t.Fatal("cancellation before publication changed authority")
+	}
+	after, found, err := repository.Load(t.Context())
+	if err != nil || !found || !reflect.DeepEqual(after, before) {
+		t.Fatalf("checkpoint after cancellation = %#v, %t, %v", after, found, err)
+	}
+	refresh.scanAndPublish(t.Context())
+	if refresh.hostRank.Current().Confidence("second.test") <= 0 {
+		t.Fatal("graph retry did not publish the replacement")
+	}
+}
+
+type graphStageCancelContext struct {
+	context.Context
+	cancel context.CancelFunc
+	stage  string
+}
+
+func (c *graphStageCancelContext) Err() error {
+	if slices.Contains(callers(), c.stage) {
+		c.cancel()
+	}
+	if err := c.Context.Err(); err != nil {
+		return fmt.Errorf("graph stage context: %w", err)
+	}
+	return nil
+}
+
+func TestCorpusSignalGraphStageFailuresPreserveCheckpoint(t *testing.T) {
+	stages := []string{
+		"github.com/D4rk4/yago/yagonode/internal/corpussignals.(*DomainGraphBuilder).AddPage",
+		"github.com/D4rk4/yago/yagonode/internal/corpussignals.(*DomainGraphBuilder).Finish",
+	}
+	for _, stage := range stages {
+		t.Run(stage, func(t *testing.T) { testCorpusSignalGraphStageFailure(t, stage) })
+	}
+}
+
+func testCorpusSignalGraphStageFailure(t *testing.T, stage string) {
+	t.Helper()
+	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "signals.db"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	repository, err := corpussignals.Open(storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	corpus := &countedCorpus{documents: []documentstore.Document{{
+		NormalizedURL: "https://source.example/", Outlinks: []string{"https://first.test/"},
+	}}}
+	refresh := &corpusSignalRefresh{
+		documents:   corpus,
+		hostRank:    hostrank.NewHolder(),
+		checkpoints: repository,
+	}
+	refresh.scanAndPublish(t.Context())
+	before, found, err := repository.Load(t.Context())
+	if err != nil || !found {
+		t.Fatalf("initial checkpoint = %t, %v", found, err)
+	}
+	published := refresh.hostRank.Current()
+	corpus.documents[0].Outlinks = []string{"https://second.test/"}
+	base, cancel := context.WithCancel(t.Context())
+	ctx := &graphStageCancelContext{Context: base, cancel: cancel, stage: stage}
+	refresh.scanAndPublish(ctx)
+	cancel()
+	if !errors.Is(ctx.Err(), context.Canceled) ||
+		!reflect.DeepEqual(refresh.hostRank.Current(), published) {
+		t.Fatal("canceled graph stage changed authority")
+	}
+	after, found, err := repository.Load(t.Context())
+	if err != nil || !found || !reflect.DeepEqual(after, before) {
+		t.Fatalf("checkpoint after cancellation = %#v, %t, %v", after, found, err)
+	}
+	refresh.scanAndPublish(t.Context())
+	if refresh.hostRank.Current().Confidence("second.test") <= 0 {
+		t.Fatal("graph retry did not publish the replacement")
+	}
+}
+
 func TestCorpusSignalGraphCancellationKeepsPublishedCheckpoint(t *testing.T) {
 	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "signals.db"), 0)
 	if err != nil {
@@ -498,7 +705,7 @@ func TestCorpusSignalGraphRebuildRepeatDeleteAndRestart(t *testing.T) {
 		t.Fatal("persisted graph remains in memory")
 	}
 	first := holder.Current()
-	if len(first) != 3 || first.Confidence("target.test") <= 0 {
+	if first.Len() != 3 || first.Confidence("target.test") <= 0 {
 		t.Fatalf("initial authority = %#v", first)
 	}
 	refresh.scanAndPublish(t.Context())
@@ -509,7 +716,7 @@ func TestCorpusSignalGraphRebuildRepeatDeleteAndRestart(t *testing.T) {
 	corpus.documents[0].Outlinks = []string{"https://replacement.test/"}
 	refresh.scanAndPublish(t.Context())
 	updated := holder.Current()
-	if len(updated) != 2 || updated.Confidence("replacement.test") <= 0 ||
+	if updated.Len() != 2 || updated.Confidence("replacement.test") <= 0 ||
 		updated.Confidence("target.test") != 0 {
 		t.Fatalf("replacement authority = %#v", updated)
 	}
@@ -542,7 +749,7 @@ func TestCorpusSignalGraphRebuildRepeatDeleteAndRestart(t *testing.T) {
 		trust:       trust,
 	}
 	restored.restoreCheckpoint(t.Context())
-	if len(restarted.Current()) != 2 || restarted.Current().Confidence("replacement.test") <= 0 {
+	if restarted.Current().Len() != 2 || restarted.Current().Confidence("replacement.test") <= 0 {
 		t.Fatalf("restored authority = %#v", restarted.Current())
 	}
 	if corpus.scans.Load() != 3 {

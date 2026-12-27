@@ -11,22 +11,11 @@ func ComputeGraphAuthority(
 	graph DomainGraph,
 	options DomainOptions,
 ) (AuthorityTable, error) {
-	if ctx == nil {
-		return nil, fmt.Errorf("domain authority context must not be nil")
-	}
-	if math.IsNaN(options.TrustBlend) || math.IsInf(options.TrustBlend, 0) ||
-		options.TrustBlend < 0 ||
-		options.TrustBlend > 1 {
-		return nil, fmt.Errorf("domain authority trust blend must be within zero and one")
-	}
-	if len(options.TrustedDomains) > maximumTrustedDomains {
-		return nil, fmt.Errorf("domain authority trusted domains exceed %d", maximumTrustedDomains)
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("compute domain authority: %w", err)
+	if err := validateGraphAuthorityInput(ctx, options); err != nil {
+		return nil, err
 	}
 	if len(graph.Domains) == 0 {
-		return AuthorityTable{}, nil
+		return NewSortedAuthorityTable(nil, nil)
 	}
 	teleport := graphTeleport(graph.Domains, options)
 	rank := make([]float64, len(graph.Domains))
@@ -62,14 +51,31 @@ func ComputeGraphAuthority(
 	for _, value := range rank {
 		highest = max(highest, value)
 	}
-	table := make(AuthorityTable, len(graph.Domains))
-	for index, domain := range graph.Domains {
-		table[domain] = AuthorityEvidence{
+	evidence := make([]AuthorityEvidence, len(graph.Domains))
+	for index := range graph.Domains {
+		evidence[index] = AuthorityEvidence{
 			Score:      rank[index] / highest,
 			Confidence: min(1, max(0, confidence[index])),
 		}
 	}
-	return table, nil
+	return NewSortedAuthorityTable(graph.Domains, evidence)
+}
+
+func validateGraphAuthorityInput(ctx context.Context, options DomainOptions) error {
+	if ctx == nil {
+		return fmt.Errorf("domain authority context must not be nil")
+	}
+	if math.IsNaN(options.TrustBlend) || math.IsInf(options.TrustBlend, 0) ||
+		options.TrustBlend < 0 || options.TrustBlend > 1 {
+		return fmt.Errorf("domain authority trust blend must be within zero and one")
+	}
+	if len(options.TrustedDomains) > maximumTrustedDomains {
+		return fmt.Errorf("domain authority trusted domains exceed %d", maximumTrustedDomains)
+	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("compute domain authority: %w", err)
+	}
+	return nil
 }
 
 type graphWeights struct {
@@ -90,10 +96,7 @@ func prepareGraphWeights(
 				return fmt.Errorf("build domain authority graph: %w", err)
 			}
 		}
-		if int(edge.Source) >= len(graph.Domains) || int(edge.Target) >= len(graph.Domains) ||
-			edge.Source == edge.Target ||
-			edge.FullPages == 0 && edge.WeakPages == 0 ||
-			int(edge.FullPages)+int(edge.WeakPages) > MaximumSourcePagesPerDomain {
+		if !validAuthorityEdge(edge, len(graph.Domains)) {
 			return fmt.Errorf("invalid domain authority edge")
 		}
 		sum := float64(edge.FullPages) + 0.4*float64(edge.WeakPages)
@@ -104,6 +107,12 @@ func prepareGraphWeights(
 		incoming[edge.Target]++
 	}
 	return nil
+}
+
+func validAuthorityEdge(edge DomainEdge, domains int) bool {
+	return int(edge.Source) < domains && int(edge.Target) < domains && edge.Source != edge.Target &&
+		(edge.FullPages != 0 || edge.WeakPages != 0) &&
+		int(edge.FullPages)+int(edge.WeakPages) <= MaximumSourcePagesPerDomain
 }
 
 type graphRank struct {

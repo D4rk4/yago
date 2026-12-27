@@ -17,16 +17,19 @@ func validGraphCheckpointHeader(record checkpointRecord) bool {
 	checkpoint := record.Checkpoint
 	if record.Format == checkpointFormat {
 		return checkpoint.GraphSlot == 0 && checkpoint.GraphDomains == 0 &&
-			checkpoint.GraphEdges == 0 &&
-			checkpoint.AuthoritySlot == 0
+			checkpoint.GraphEdges == 0 && checkpoint.AuthoritySlot == 0
 	}
+	return validGraphSlots(checkpoint) && validGraphCounts(checkpoint)
+}
+
+func validGraphSlots(checkpoint Checkpoint) bool {
 	return checkpoint.GraphSlot >= 1 && checkpoint.GraphSlot <= 2 &&
-		checkpoint.AuthoritySlot >= 0 &&
-		checkpoint.AuthoritySlot <= 2 &&
-		checkpoint.GraphDomains >= 0 &&
-		checkpoint.GraphDomains <= maximumGraphDomains &&
-		checkpoint.GraphEdges >= 0 &&
-		checkpoint.GraphEdges <= maximumGraphEdges
+		checkpoint.AuthoritySlot >= 1 && checkpoint.AuthoritySlot <= 2
+}
+
+func validGraphCounts(checkpoint Checkpoint) bool {
+	return checkpoint.GraphDomains >= 0 && checkpoint.GraphDomains <= maximumGraphDomains &&
+		checkpoint.GraphEdges >= 0 && checkpoint.GraphEdges <= maximumGraphEdges
 }
 
 func (r *CheckpointRepository) registerGraphRecords() error {
@@ -71,30 +74,16 @@ func (r *CheckpointRepository) writeDomainGraph(ctx context.Context, checkpoint 
 	if err := validateDomainGraph(checkpoint.Graph, checkpoint.Authority); err != nil {
 		return err
 	}
-	var current checkpointRecord
-	if err := r.storage.View(ctx, func(tx *vault.Txn) error {
-		var err error
-		current, _, err = r.records.Get(tx, checkpointKey)
-		if errors.Is(err, vault.ErrCorruptValue) {
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("read current graph checkpoint: %w", err)
-		}
-		return nil
-	}); err != nil {
-		return fmt.Errorf("load current graph checkpoint: %w", err)
+	current, err := r.currentGraphCheckpoint(ctx)
+	if err != nil {
+		return err
 	}
 	slot := 1
 	if current.Checkpoint.GraphSlot == 1 {
 		slot = 2
 	}
-	authoritySlot := current.Checkpoint.AuthoritySlot
-	if authoritySlot == 0 {
-		authoritySlot = current.Checkpoint.GraphSlot
-	}
-	authoritySlot = 3 - authoritySlot
-	if authoritySlot > 2 {
+	authoritySlot := 3 - current.Checkpoint.AuthoritySlot
+	if current.Checkpoint.AuthoritySlot == 0 {
 		authoritySlot = slot
 	}
 	if current.Checkpoint.Generation == ^uint64(0) {
@@ -111,9 +100,29 @@ func (r *CheckpointRepository) writeDomainGraph(ctx context.Context, checkpoint 
 	checkpoint.Generation = current.Checkpoint.Generation + 1
 	checkpoint.GraphDomains = len(checkpoint.Graph.Domains)
 	checkpoint.GraphEdges = len(checkpoint.Graph.Edges)
-	checkpoint.Authority = hostrank.AuthorityTable{}
+	checkpoint.Authority = hostrank.EmptyAuthorityTable()
 	checkpoint.Citations = []hostrank.Citation{}
 	return nil
+}
+
+func (r *CheckpointRepository) currentGraphCheckpoint(
+	ctx context.Context,
+) (checkpointRecord, error) {
+	var current checkpointRecord
+	if err := r.storage.View(ctx, func(tx *vault.Txn) error {
+		var err error
+		current, _, err = r.records.Get(tx, checkpointKey)
+		if errors.Is(err, vault.ErrCorruptValue) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read current graph checkpoint: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return checkpointRecord{}, fmt.Errorf("load current graph checkpoint: %w", err)
+	}
+	return current, nil
 }
 
 func (r *CheckpointRepository) writeDomainGraphNames(
@@ -121,45 +130,57 @@ func (r *CheckpointRepository) writeDomainGraphNames(
 	checkpoint *Checkpoint,
 	slot, authoritySlot int,
 ) error {
-	seen := make(map[string]struct{}, len(checkpoint.Graph.Domains))
-	for _, domain := range checkpoint.Graph.Domains {
-		if _, found := seen[domain]; found {
-			return fmt.Errorf("duplicate graph domain %q", domain)
+	ordinal := 0
+	var names, authority []byte
+	var writeErr error
+	checkpoint.Authority.Each(func(domain string, evidence hostrank.AuthorityEvidence) {
+		if writeErr != nil {
+			return
 		}
-		seen[domain] = struct{}{}
-	}
-	for start := 0; start < len(checkpoint.Graph.Domains); start += graphChunkEntries {
-		end := min(start+graphChunkEntries, len(checkpoint.Graph.Domains))
-		var names, authority []byte
-		for _, domain := range checkpoint.Graph.Domains[start:end] {
-			if !validCheckpointDomain(domain) {
-				return fmt.Errorf("invalid graph domain %q", domain)
-			}
-			names = binary.BigEndian.AppendUint16(names, uint16(len(domain)))
-			names = append(names, domain...)
-			evidence := checkpoint.Authority[domain]
-			authority = binary.BigEndian.AppendUint64(authority, math.Float64bits(evidence.Score))
-			authority = binary.BigEndian.AppendUint64(
+		names = binary.BigEndian.AppendUint16(names, uint16(len(domain)))
+		names = append(names, domain...)
+		authority = binary.BigEndian.AppendUint64(authority, math.Float64bits(evidence.Score))
+		authority = binary.BigEndian.AppendUint64(authority, math.Float64bits(evidence.Confidence))
+		if len(authority) == graphChunkEntries*16 {
+			writeErr = r.writeGraphNameChunk(
+				ctx,
+				graphSlotKey(slot, ordinal),
+				graphSlotKey(authoritySlot, ordinal),
+				names,
 				authority,
-				math.Float64bits(evidence.Confidence),
 			)
+			ordinal++
+			names, authority = nil, nil
 		}
-		key := graphSlotKey(slot, start/graphChunkEntries)
-		if err := r.storage.Update(ctx, func(tx *vault.Txn) error {
-			if err := r.domains.Put(tx, key, names); err != nil {
-				return fmt.Errorf("write domain graph names: %w", err)
-			}
-			if err := r.authority.Put(
-				tx,
-				graphSlotKey(authoritySlot, start/graphChunkEntries),
-				authority,
-			); err != nil {
-				return fmt.Errorf("write domain graph authority: %w", err)
-			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("write domain graph names and authority: %w", err)
+	})
+	if writeErr != nil {
+		return writeErr
+	}
+	if len(authority) > 0 {
+		return r.writeGraphNameChunk(
+			ctx,
+			graphSlotKey(slot, ordinal),
+			graphSlotKey(authoritySlot, ordinal),
+			names,
+			authority,
+		)
+	}
+	return nil
+}
+
+func (r *CheckpointRepository) writeGraphNameChunk(
+	ctx context.Context, nameKey, authorityKey vault.Key, names, authority []byte,
+) error {
+	if err := r.storage.Update(ctx, func(tx *vault.Txn) error {
+		if err := r.domains.Put(tx, nameKey, names); err != nil {
+			return fmt.Errorf("write domain graph names: %w", err)
 		}
+		if err := r.authority.Put(tx, authorityKey, authority); err != nil {
+			return fmt.Errorf("write domain graph authority: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("write domain graph names and authority: %w", err)
 	}
 	return nil
 }
@@ -191,33 +212,40 @@ func (r *CheckpointRepository) writeDomainGraphEdges(
 	return nil
 }
 
+func (r *CheckpointRepository) loadCheckpointGraph(
+	ctx context.Context,
+	checkpoint *Checkpoint,
+) error {
+	if checkpoint.GraphSlot == 0 {
+		return nil
+	}
+	return r.loadDomainGraph(ctx, checkpoint)
+}
+
 func (r *CheckpointRepository) loadDomainGraph(ctx context.Context, checkpoint *Checkpoint) error {
-	if checkpoint.GraphSlot < 1 || checkpoint.GraphSlot > 2 || checkpoint.GraphDomains < 0 ||
-		checkpoint.GraphDomains > maximumGraphDomains ||
-		checkpoint.GraphEdges < 0 ||
-		checkpoint.GraphEdges > maximumGraphEdges {
+	if !validGraphSlots(*checkpoint) || !validGraphCounts(*checkpoint) {
 		return fmt.Errorf("invalid domain graph checkpoint")
 	}
 	graph := hostrank.DomainGraph{
 		Domains: make([]string, 0, checkpoint.GraphDomains),
 		Edges:   make([]hostrank.DomainEdge, 0, checkpoint.GraphEdges),
 	}
-	authority := make(hostrank.AuthorityTable, checkpoint.GraphDomains)
-	authoritySlot := checkpoint.AuthoritySlot
-	if authoritySlot == 0 {
-		authoritySlot = checkpoint.GraphSlot
-	}
+	evidence := make([]hostrank.AuthorityEvidence, 0, checkpoint.GraphDomains)
 	if err := r.loadDomainGraphNames(
 		ctx,
 		checkpoint,
 		&graph,
-		authority,
-		authoritySlot,
+		&evidence,
+		checkpoint.AuthoritySlot,
 	); err != nil {
 		return err
 	}
 	if err := r.loadDomainGraphEdges(ctx, checkpoint, &graph); err != nil {
 		return err
+	}
+	authority, err := hostrank.NewSortedAuthorityTable(graph.Domains, evidence)
+	if err != nil {
+		return fmt.Errorf("load graph authority: %w", err)
 	}
 	if err := validateDomainGraph(graph, authority); err != nil {
 		return err
@@ -231,7 +259,7 @@ func (r *CheckpointRepository) loadDomainGraphNames(
 	ctx context.Context,
 	checkpoint *Checkpoint,
 	graph *hostrank.DomainGraph,
-	authority hostrank.AuthorityTable,
+	evidence *[]hostrank.AuthorityEvidence,
 	authoritySlot int,
 ) error {
 	for start := 0; start < checkpoint.GraphDomains; start += graphChunkEntries {
@@ -257,7 +285,7 @@ func (r *CheckpointRepository) loadDomainGraphNames(
 		}
 		if err := decodeGraphDomainChunk(
 			graph,
-			authority,
+			evidence,
 			names,
 			values,
 			min(graphChunkEntries, checkpoint.GraphDomains-start),
@@ -270,35 +298,42 @@ func (r *CheckpointRepository) loadDomainGraphNames(
 
 func decodeGraphDomainChunk(
 	graph *hostrank.DomainGraph,
-	authority hostrank.AuthorityTable,
+	evidence *[]hostrank.AuthorityEvidence,
 	names, values []byte,
 	count int,
 ) error {
 	for range count {
-		if len(names) < 2 || len(values) < 16 {
+		if len(values) < 16 {
 			return fmt.Errorf("invalid graph domain chunk")
 		}
-		length := int(binary.BigEndian.Uint16(names))
-		names = names[2:]
-		if length == 0 || length > len(names) {
-			return fmt.Errorf("invalid graph domain length")
+		domain, remaining, err := readGraphDomainName(names)
+		if err != nil {
+			return err
 		}
-		domain := string(names[:length])
-		names = names[length:]
-		if _, found := authority[domain]; found {
-			return fmt.Errorf("duplicate graph domain %q", domain)
-		}
+		names = remaining
 		graph.Domains = append(graph.Domains, domain)
-		authority[domain] = hostrank.AuthorityEvidence{
+		*evidence = append(*evidence, hostrank.AuthorityEvidence{
 			Score:      math.Float64frombits(binary.BigEndian.Uint64(values)),
 			Confidence: math.Float64frombits(binary.BigEndian.Uint64(values[8:])),
-		}
+		})
 		values = values[16:]
 	}
 	if len(names) != 0 || len(values) != 0 {
 		return fmt.Errorf("invalid graph domain chunk size")
 	}
 	return nil
+}
+
+func readGraphDomainName(names []byte) (string, []byte, error) {
+	if len(names) < 2 {
+		return "", nil, fmt.Errorf("invalid graph domain chunk")
+	}
+	length := int(binary.BigEndian.Uint16(names))
+	names = names[2:]
+	if length == 0 || length > maximumCheckpointDomainBytes || length > len(names) {
+		return "", nil, fmt.Errorf("invalid graph domain length")
+	}
+	return string(names[:length]), names[length:], nil
 }
 
 func (r *CheckpointRepository) loadDomainGraphEdges(
@@ -340,28 +375,38 @@ func validateDomainGraph(graph hostrank.DomainGraph, authority hostrank.Authorit
 	if len(graph.Domains) > maximumGraphDomains || len(graph.Edges) > maximumGraphEdges {
 		return fmt.Errorf("domain graph exceeds collection limits")
 	}
-	if len(authority) != len(graph.Domains) {
+	if authority.Len() != len(graph.Domains) {
 		return fmt.Errorf("domain graph authority does not match domains")
 	}
-	for _, domain := range graph.Domains {
-		if !validCheckpointDomain(domain) {
-			return fmt.Errorf("invalid graph domain %q", domain)
+	index := 0
+	matched := true
+	authority.Each(func(domain string, _ hostrank.AuthorityEvidence) {
+		if graph.Domains[index] != domain {
+			matched = false
 		}
-		if _, found := authority[domain]; !found {
-			return fmt.Errorf("domain graph authority is missing")
-		}
+		index++
+	})
+	if !matched {
+		return fmt.Errorf("domain graph authority does not match domains")
 	}
 	if err := validateAuthority(authority); err != nil {
 		return err
 	}
+	return validateGraphEdges(graph)
+}
+
+func validateGraphEdges(graph hostrank.DomainGraph) error {
 	for index, edge := range graph.Edges {
-		if int(edge.Source) >= len(graph.Domains) || int(edge.Target) >= len(graph.Domains) ||
-			edge.Source == edge.Target ||
-			edge.FullPages == 0 && edge.WeakPages == 0 ||
-			int(edge.FullPages)+int(edge.WeakPages) > hostrank.MaximumSourcePagesPerDomain ||
+		if !validGraphEdge(edge, len(graph.Domains)) ||
 			index > 0 && !edgeBefore(graph.Edges[index-1], edge) {
 			return fmt.Errorf("invalid domain graph edge")
 		}
 	}
 	return nil
+}
+
+func validGraphEdge(edge hostrank.DomainEdge, domains int) bool {
+	return int(edge.Source) < domains && int(edge.Target) < domains && edge.Source != edge.Target &&
+		(edge.FullPages != 0 || edge.WeakPages != 0) &&
+		int(edge.FullPages)+int(edge.WeakPages) <= hostrank.MaximumSourcePagesPerDomain
 }

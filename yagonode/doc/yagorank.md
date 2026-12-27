@@ -157,19 +157,23 @@ rejected page votes. Edges count rejected distinct domain edges. Repeated
 discarded targets can increase the page-target count more than once.
 
 Sorted graph runs use bounded chunks in the vault. The authority table and graph
-use separate chunks and an atomic checkpoint pointer. A trust change writes a
-new authority generation and reuses graph chunks. Old chunks are removed after
-publication. A cleanup failure logs a warning. A later publication retries cleanup.
-The YaCy host-link snapshot is separate. It retains at most 4,096
-target hosts, 64 sources per target, and 32,768 references.
+use separate chunks and an atomic checkpoint pointer. The in-memory table stores
+sorted domain names and compact offsets. It does not retain the graph. Search
+uses binary search and distinguishes an unknown domain from known zero evidence.
+A trust change writes a new authority generation and reuses graph chunks. Old
+chunks are removed after publication. A cleanup failure logs a warning. A later
+publication retries cleanup. The YaCy host-link snapshot is separate. It retains
+at most 4,096 target hosts, 64 sources per target, and 32,768 references.
 
 The node loads the latest valid checkpoint before search listeners open. A
 checkpoint less than ten minutes old delays the first scan until its due time.
 An older or future-dated checkpoint starts a replacement scan immediately.
 Missing morphology or host links also starts an immediate scan. Version 1
 checkpoints load without migration. The next complete pass writes version 2.
-Version 0.0.101 refuses version 2 and rebuilds its older sampled checkpoint from
-the corpus. The first rollback scan can take time. If checkpoint persistence
+Version 2 requires ordered, unique domain names and valid graph and authority
+slots. The node refuses a corrupt checkpoint and rebuilds it. Version 0.0.101
+refuses version 2 and rebuilds its older sampled checkpoint from the corpus. The
+first rollback scan can take time. If checkpoint persistence
 fails, the node logs a warning and keeps the new signals in memory. The next
 due pass retries persistence even when the corpus has not changed. A restart
 loads the previous durable checkpoint or rebuilds it.

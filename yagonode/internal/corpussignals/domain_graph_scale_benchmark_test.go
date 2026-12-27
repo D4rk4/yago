@@ -81,7 +81,7 @@ func benchmarkDomainGraphBuild(b *testing.B, sources, targets []string) {
 		b.Fatal(err)
 	}
 	b.ReportMetric(float64(len(graph.Edges)), "retained-edges")
-	b.ReportMetric(float64(len(authority)), "domains")
+	b.ReportMetric(float64(authority.Len()), "domains")
 	b.ReportMetric(float64(used), "vault-live-bytes")
 	b.ReportMetric(float64(file.Size()), "vault-file-bytes")
 }

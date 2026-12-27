@@ -103,14 +103,10 @@ func (b *DomainGraphBuilder) pageTargets(
 	citations []hostrank.Citation,
 ) (map[string]float64, graphTargetQueue) {
 	targets := make(map[string]float64, min(len(citations), b.limits.pageTargets))
-	var ordered graphTargetQueue
+	ordered := make(graphTargetQueue, 0, min(len(citations), b.limits.pageTargets))
 	for _, citation := range citations {
-		if len(citation.TargetURL) > maximumCheckpointURLBytes || citation.Confidence <= 0 ||
-			math.IsNaN(citation.Confidence) || math.IsInf(citation.Confidence, 0) {
-			continue
-		}
-		target := hostrank.RegistrableDomain(citation.TargetURL)
-		if target == "" || target == source || len(target) > maximumCheckpointDomainBytes {
+		target := graphPageTarget(source, citation)
+		if target == "" {
 			continue
 		}
 		if existing, exists := targets[target]; exists {
@@ -129,6 +125,18 @@ func (b *DomainGraphBuilder) pageTargets(
 	}
 	sort.Strings(ordered)
 	return targets, ordered
+}
+
+func graphPageTarget(source string, citation hostrank.Citation) string {
+	if len(citation.TargetURL) > maximumCheckpointURLBytes || citation.Confidence <= 0 ||
+		math.IsNaN(citation.Confidence) || math.IsInf(citation.Confidence, 0) {
+		return ""
+	}
+	target := hostrank.RegistrableDomain(citation.TargetURL)
+	if target == source || len(target) > maximumCheckpointDomainBytes {
+		return ""
+	}
+	return target
 }
 
 func (b *DomainGraphBuilder) addVote(
@@ -242,7 +250,7 @@ func (b *DomainGraphBuilder) Finish(ctx context.Context) (hostrank.DomainGraph, 
 	if err := b.repository.clearGraphBucket(ctx, graphRunBucket, b.repository.runs); err != nil {
 		return hostrank.DomainGraph{}, fmt.Errorf("delete domain graph runs: %w", err)
 	}
-	return graph, nil
+	return sortGraphDomains(graph), nil
 }
 
 func edgeBefore(left, right hostrank.DomainEdge) bool {

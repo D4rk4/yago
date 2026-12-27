@@ -164,9 +164,10 @@ func TestCorpusSignalRefreshRetainsCitationsForTrustChanges(t *testing.T) {
 
 func TestCorpusSignalRefreshFailurePreservesPublishedSignals(t *testing.T) {
 	hostRank := hostrank.NewHolder()
-	hostRank.Store(hostrank.AuthorityTable{
-		"preserved.example": {Score: 0.75, Confidence: 1},
-	})
+	hostRank.Store(corpusAuthorityFixture(hostrank.AuthorityEntry{
+		Domain:   "preserved.example",
+		Evidence: hostrank.AuthorityEvidence{Score: 0.75, Confidence: 1},
+	}))
 	spell := spellcheck.NewHolder()
 	spell.Store(spellcheck.New(map[string]int{"golang": 5}))
 	forms := wordforms.NewHolder()
@@ -239,7 +240,7 @@ func TestCorpusSignalRefreshHandlesMissingOutputsAndCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	canceled.scanAndPublish(ctx)
-	if len(holder.Current()) != 0 || canceled.citationsReady {
+	if holder.Current().Len() != 0 || canceled.citationsReady {
 		t.Fatalf("canceled refresh published state: %#v", holder.Current())
 	}
 	canceled.citationsReady = true

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"sort"
 
 	"github.com/D4rk4/yago/yagonode/internal/hostrank"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
@@ -83,30 +84,37 @@ func (b *DomainGraphBuilder) mergeStoredGraphRuns(
 		if err != nil {
 			return hostrank.DomainGraph{}, err
 		}
-		if dropped {
-			if !sameEdge(previous, next) {
-				b.drops.Edges++
-				previous = next
-			}
-			continue
-		}
-		if len(edges) > 0 && sameEdge(edges[len(edges)-1], next) {
-			edges[len(edges)-1] = mergeDomainEdge(edges[len(edges)-1], next)
-			continue
-		}
-		if len(edges) == b.limits.edges {
-			dropped = true
-			previous = next
-			b.drops.Edges++
-			continue
-		}
-		edges = append(edges, next)
+		edges, previous, dropped = b.mergeGraphEdge(edges, previous, dropped, next)
 	}
 	graph := hostrank.DomainGraph{Domains: b.domains, Edges: edges}
 	if b.drops.Edges > 0 {
 		graph = compactGraphDomains(graph)
 	}
 	return graph, nil
+}
+
+func (b *DomainGraphBuilder) mergeGraphEdge(
+	edges []hostrank.DomainEdge,
+	previous hostrank.DomainEdge,
+	dropped bool,
+	next hostrank.DomainEdge,
+) ([]hostrank.DomainEdge, hostrank.DomainEdge, bool) {
+	if dropped {
+		if !sameEdge(previous, next) {
+			b.drops.Edges++
+			previous = next
+		}
+		return edges, previous, true
+	}
+	if len(edges) > 0 && sameEdge(edges[len(edges)-1], next) {
+		edges[len(edges)-1] = mergeDomainEdge(edges[len(edges)-1], next)
+		return edges, previous, false
+	}
+	if len(edges) == b.limits.edges {
+		b.drops.Edges++
+		return edges, next, true
+	}
+	return append(edges, next), previous, false
 }
 
 func (b *DomainGraphBuilder) openGraphRuns(ctx context.Context) (graphRunQueue, error) {
@@ -139,6 +147,31 @@ func (b *DomainGraphBuilder) popRunEdge(
 		heap.Push(queue, cursor)
 	}
 	return next, nil
+}
+
+func sortGraphDomains(graph hostrank.DomainGraph) hostrank.DomainGraph {
+	identities := make([]uint32, len(graph.Domains))
+	for index := range identities {
+		identities[index] = uint32(index)
+	}
+	sort.Slice(identities, func(left, right int) bool {
+		return graph.Domains[identities[left]] < graph.Domains[identities[right]]
+	})
+	domains := make([]string, len(graph.Domains))
+	reassigned := make([]uint32, len(graph.Domains))
+	for index, old := range identities {
+		domains[index] = graph.Domains[old]
+		reassigned[old] = uint32(index)
+	}
+	for index := range graph.Edges {
+		graph.Edges[index].Source = reassigned[graph.Edges[index].Source]
+		graph.Edges[index].Target = reassigned[graph.Edges[index].Target]
+	}
+	sort.Slice(graph.Edges, func(left, right int) bool {
+		return edgeBefore(graph.Edges[left], graph.Edges[right])
+	})
+	graph.Domains = domains
+	return graph
 }
 
 func compactGraphDomains(graph hostrank.DomainGraph) hostrank.DomainGraph {

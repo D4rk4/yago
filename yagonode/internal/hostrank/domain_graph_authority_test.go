@@ -27,17 +27,15 @@ func TestGraphAuthorityMatchesExactVotes(t *testing.T) {
 	for range iterationCount {
 		rank = weighted.propagate(rank, teleport)
 	}
-	want := normalizeDomainAuthority(rank, weighted.confidence)
+	want, err := normalizeDomainAuthority(rank, weighted.confidence)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got, err := ComputeGraphAuthority(t.Context(), graph, options)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for domain, expected := range want {
-		if math.Abs(got[domain].Score-expected.Score) > 1e-12 ||
-			math.Abs(got[domain].Confidence-expected.Confidence) > 1e-12 {
-			t.Fatalf("authority %q = %#v, want %#v", domain, got[domain], expected)
-		}
-	}
+	assertAuthorityParity(t, got, want)
 }
 
 func TestGraphAuthorityMatchesUntruncatedSample(t *testing.T) {
@@ -61,16 +59,22 @@ func TestGraphAuthorityMatchesUntruncatedSample(t *testing.T) {
 			t.Fatal(err)
 		}
 		got, err := ComputeGraphAuthority(t.Context(), graph, options)
-		if err != nil || len(got) != len(want) {
+		if err != nil || got.Len() != want.Len() {
 			t.Fatalf("graph authority = %#v, %v", got, err)
 		}
-		for domain, expected := range want {
-			if math.Abs(got[domain].Score-expected.Score) > 1e-12 ||
-				math.Abs(got[domain].Confidence-expected.Confidence) > 1e-12 {
-				t.Fatalf("authority %q = %#v, want %#v", domain, got[domain], expected)
-			}
-		}
+		assertAuthorityParity(t, got, want)
 	}
+}
+
+func assertAuthorityParity(t *testing.T, got, want AuthorityTable) {
+	t.Helper()
+	want.Each(func(domain string, expected AuthorityEvidence) {
+		actual, found := got.Lookup(domain)
+		if !found || math.Abs(actual.Score-expected.Score) > 1e-12 ||
+			math.Abs(actual.Confidence-expected.Confidence) > 1e-12 {
+			t.Fatalf("authority %q = %#v, want %#v", domain, actual, expected)
+		}
+	})
 }
 
 func TestGraphAuthorityStopsDuringPropagation(t *testing.T) {
@@ -97,8 +101,15 @@ func TestGraphAuthorityRejectsInvalidAndCanceledInput(t *testing.T) {
 		valid,
 		DomainOptions{},
 	); err != nil ||
-		len(table) != 2 {
+		table.Len() != 2 {
 		t.Fatalf("valid graph = %#v, %v", table, err)
+	}
+	for _, domains := range [][]string{{"b.example", "a.example"}, {"a.example", "a.example"}} {
+		invalid := valid
+		invalid.Domains = domains
+		if _, err := ComputeGraphAuthority(t.Context(), invalid, DomainOptions{}); err == nil {
+			t.Fatalf("unordered graph domains were accepted: %v", domains)
+		}
 	}
 	invalid := valid
 	invalid.Edges = []DomainEdge{{Source: 0, Target: 2, FullPages: 1}}
@@ -140,7 +151,7 @@ func TestGraphAuthorityRejectsInvalidAndCanceledInput(t *testing.T) {
 		DomainGraph{},
 		DomainOptions{},
 	); err != nil ||
-		len(table) != 0 {
+		table.Len() != 0 {
 		t.Fatalf("empty graph = %#v, %v", table, err)
 	}
 }

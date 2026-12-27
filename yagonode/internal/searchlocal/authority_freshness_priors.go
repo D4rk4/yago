@@ -11,7 +11,7 @@ func (h *hostRankScorer) authorityPrior(result *searchcore.Result) float64 {
 	if h.hostWeight <= 0 && !h.authorityEvidence || h.table == nil {
 		return 0
 	}
-	authority, known := h.table[hostrank.RegistrableDomain(result.URL)]
+	authority, known := h.table.Lookup(hostrank.RegistrableDomain(result.URL))
 	if !known {
 		return 0
 	}

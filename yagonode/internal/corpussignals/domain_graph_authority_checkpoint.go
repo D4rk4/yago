@@ -26,45 +26,29 @@ func (r *CheckpointRepository) ReplaceAuthority(ctx context.Context, checkpoint 
 	}); err != nil {
 		return fmt.Errorf("load current graph checkpoint: %w", err)
 	}
-	if !found || checkpoint.GraphSlot == 0 ||
-		checkpoint.GraphSlot != current.Checkpoint.GraphSlot ||
-		checkpoint.GraphDomains != current.Checkpoint.GraphDomains ||
-		checkpoint.GraphEdges != current.Checkpoint.GraphEdges ||
-		checkpoint.AuthoritySlot != current.Checkpoint.AuthoritySlot ||
-		checkpoint.Generation != current.Checkpoint.Generation ||
-		checkpoint.CompletedAtUnixMilli != current.Checkpoint.CompletedAtUnixMilli {
-		return fmt.Errorf("domain graph checkpoint changed")
-	}
-	if checkpoint.Generation == ^uint64(0) {
-		return fmt.Errorf("domain graph generation is exhausted")
+	if err := validateAuthorityGeneration(checkpoint, current.Checkpoint, found); err != nil {
+		return err
 	}
 	if err := validateDomainGraph(checkpoint.Graph, checkpoint.Authority); err != nil {
 		return err
 	}
 	header := checkpoint
-	header.Authority = hostrank.AuthorityTable{}
+	header.Authority = hostrank.EmptyAuthorityTable()
 	header.Citations = []hostrank.Citation{}
 	if err := validateCheckpointRecord(
 		checkpointRecord{Format: graphCheckpointFormat, Checkpoint: header},
 	); err != nil {
 		return err
 	}
-	slot := current.Checkpoint.AuthoritySlot
-	if slot == 0 {
-		slot = current.Checkpoint.GraphSlot
-	}
-	slot = 3 - slot
+	slot := 3 - current.Checkpoint.AuthoritySlot
 	if err := r.writeGraphAuthority(ctx, checkpoint, slot); err != nil {
 		return err
 	}
 	checkpoint.AuthoritySlot = slot
 	checkpoint.Generation++
-	checkpoint.Authority = hostrank.AuthorityTable{}
+	checkpoint.Authority = hostrank.EmptyAuthorityTable()
 	checkpoint.Citations = []hostrank.Citation{}
 	record := checkpointRecord{Format: graphCheckpointFormat, Checkpoint: checkpoint}
-	if err := validateCheckpointRecord(record); err != nil {
-		return err
-	}
 	if err := r.storage.Update(ctx, func(tx *vault.Txn) error {
 		if err := r.records.Put(tx, checkpointKey, record); err != nil {
 			return fmt.Errorf("write authority checkpoint: %w", err)
@@ -77,31 +61,62 @@ func (r *CheckpointRepository) ReplaceAuthority(ctx context.Context, checkpoint 
 	return nil
 }
 
+func validateAuthorityGeneration(checkpoint, current Checkpoint, found bool) error {
+	if !found || !sameGraphGeneration(checkpoint, current) {
+		return fmt.Errorf("domain graph checkpoint changed")
+	}
+	if checkpoint.Generation == ^uint64(0) {
+		return fmt.Errorf("domain graph generation is exhausted")
+	}
+	return nil
+}
+
+func sameGraphGeneration(checkpoint, current Checkpoint) bool {
+	return checkpoint.GraphSlot != 0 && checkpoint.GraphSlot == current.GraphSlot &&
+		checkpoint.GraphDomains == current.GraphDomains && checkpoint.GraphEdges == current.GraphEdges &&
+		checkpoint.AuthoritySlot == current.AuthoritySlot && checkpoint.Generation == current.Generation &&
+		checkpoint.CompletedAtUnixMilli == current.CompletedAtUnixMilli
+}
+
 func (r *CheckpointRepository) writeGraphAuthority(
 	ctx context.Context,
 	checkpoint Checkpoint,
 	slot int,
 ) error {
-	for start := 0; start < len(checkpoint.Graph.Domains); start += graphChunkEntries {
-		end := min(start+graphChunkEntries, len(checkpoint.Graph.Domains))
-		values := make([]byte, 0, (end-start)*16)
-		for _, domain := range checkpoint.Graph.Domains[start:end] {
-			evidence := checkpoint.Authority[domain]
-			values = binary.BigEndian.AppendUint64(values, math.Float64bits(evidence.Score))
-			values = binary.BigEndian.AppendUint64(values, math.Float64bits(evidence.Confidence))
+	ordinal := 0
+	var values []byte
+	var writeErr error
+	checkpoint.Authority.Each(func(_ string, evidence hostrank.AuthorityEvidence) {
+		if writeErr != nil {
+			return
 		}
-		if err := r.storage.Update(ctx, func(tx *vault.Txn) error {
-			if err := r.authority.Put(
-				tx,
-				graphSlotKey(slot, start/graphChunkEntries),
-				values,
-			); err != nil {
-				return fmt.Errorf("write authority chunk: %w", err)
-			}
-			return nil
-		}); err != nil {
-			return fmt.Errorf("persist authority chunk: %w", err)
+		values = binary.BigEndian.AppendUint64(values, math.Float64bits(evidence.Score))
+		values = binary.BigEndian.AppendUint64(values, math.Float64bits(evidence.Confidence))
+		if len(values) == graphChunkEntries*16 {
+			writeErr = r.writeGraphAuthorityChunk(ctx, slot, ordinal, values)
+			ordinal++
+			values = nil
 		}
+	})
+	if writeErr != nil {
+		return writeErr
+	}
+	if len(values) > 0 {
+		return r.writeGraphAuthorityChunk(ctx, slot, ordinal, values)
+	}
+	return nil
+}
+
+func (r *CheckpointRepository) writeGraphAuthorityChunk(
+	ctx context.Context, slot, ordinal int, values []byte,
+) error {
+	if err := r.storage.Update(ctx, func(tx *vault.Txn) error {
+		if err := r.authority.Put(tx, graphSlotKey(slot, ordinal), values); err != nil {
+			return fmt.Errorf("write authority chunk: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("persist authority chunk: %w", err)
 	}
 	return nil
 }
@@ -118,14 +133,10 @@ func (r *CheckpointRepository) cleanPublishedGraphChunks(
 }
 
 func (r *CheckpointRepository) cleanGraphChunks(ctx context.Context, checkpoint Checkpoint) error {
-	authoritySlot := checkpoint.AuthoritySlot
-	if authoritySlot == 0 {
-		authoritySlot = checkpoint.GraphSlot
-	}
 	for _, collection := range []graphChunkCollection{
 		{graphDomainBucket, r.domains, checkpoint.GraphSlot, checkpoint.GraphDomains},
 		{graphEdgeBucket, r.edges, checkpoint.GraphSlot, checkpoint.GraphEdges},
-		{graphAuthorityBucket, r.authority, authoritySlot, checkpoint.GraphDomains},
+		{graphAuthorityBucket, r.authority, checkpoint.AuthoritySlot, checkpoint.GraphDomains},
 	} {
 		if err := r.cleanGraphCollection(ctx, collection); err != nil {
 			return err

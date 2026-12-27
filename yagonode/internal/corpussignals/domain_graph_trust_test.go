@@ -56,7 +56,7 @@ func TestGraphTrustChangeKeepsGraphChunks(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("load = %t, %v", found, err)
 	}
-	loaded.TrustDomains = []string{"d0.example"}
+	loaded.TrustDomains = []string{"d00000000.example"}
 	loaded.TrustBlend = 0.5
 	loaded.Authority, err = hostrank.ComputeGraphAuthority(
 		t.Context(),
