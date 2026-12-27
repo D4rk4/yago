@@ -56,18 +56,22 @@ func TestFederatedOriginKeepsCompleteSelectedEvidence(t *testing.T) {
 			if tc.wantLive {
 				want = remote
 			}
-			got := response.Results[0]
-			if got.Title != want.Title || got.Snippet != want.Snippet || got.Analyzer != want.Analyzer ||
-				got.EvidenceReady != want.EvidenceReady ||
-				!reflect.DeepEqual(got.EvidenceRequirementOrdinals, want.EvidenceRequirementOrdinals) ||
-				!reflect.DeepEqual(got.QueryMatches, want.QueryMatches) ||
-				!reflect.DeepEqual(got.BodyQueryMatches, want.BodyQueryMatches) ||
-				!reflect.DeepEqual(got.FieldScores, want.FieldScores) ||
-				!reflect.DeepEqual(got.FieldTermPositions, want.FieldTermPositions) {
-				t.Errorf("payload = %#v, want selected payload %#v", got, want)
-			}
-			if value, known := got.Evidence.Value(SignalTitleScore); !known || value != float64(len(want.Title)) {
-				t.Errorf("title evidence = %v/%t, want %d", value, known, len(want.Title))
+			for _, got := range []Result{
+				response.Results[0],
+				fuseFederatedOrigins([]Result{remote}, []Result{local})[0],
+			} {
+				if got.Title != want.Title || got.Snippet != want.Snippet || got.Analyzer != want.Analyzer ||
+					got.EvidenceReady != want.EvidenceReady ||
+					!reflect.DeepEqual(got.EvidenceRequirementOrdinals, want.EvidenceRequirementOrdinals) ||
+					!reflect.DeepEqual(got.QueryMatches, want.QueryMatches) ||
+					!reflect.DeepEqual(got.BodyQueryMatches, want.BodyQueryMatches) ||
+					!reflect.DeepEqual(got.FieldScores, want.FieldScores) ||
+					!reflect.DeepEqual(got.FieldTermPositions, want.FieldTermPositions) {
+					t.Errorf("payload = %#v, want selected payload %#v", got, want)
+				}
+				if value, known := got.Evidence.Value(SignalTitleScore); !known || value != float64(len(want.Title)) {
+					t.Errorf("title evidence = %v/%t, want %d", value, known, len(want.Title))
+				}
 			}
 		})
 	}

@@ -270,9 +270,11 @@ func TestSearchCandidatesFusesStrictAndRelaxedBranches(t *testing.T) {
 	if set.Total != 3 || !reflect.DeepEqual(set.Facets, facets) || len(set.Results) != 3 {
 		t.Fatalf("set = %#v", set)
 	}
+	wantScore := 1.0 / float64(62)
+	wantScore += 1.0 / float64(61)
 	if set.Results[0].DocumentID != "shared" || set.Results[0].StrictRank != 2 ||
 		set.Results[0].RelaxedRank != 1 || set.Results[0].StrictScore != 7 ||
-		set.Results[0].RelaxedScore != 6 {
+		set.Results[0].RelaxedScore != 6 || set.Results[0].Score != wantScore {
 		t.Fatalf("shared result = %#v", set.Results[0])
 	}
 }

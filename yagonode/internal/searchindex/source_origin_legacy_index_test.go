@@ -1,7 +1,6 @@
 package searchindex
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +21,15 @@ func TestOldDownloadedCandidateNeedsNoIndexRewrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	legacy := indexed
-	legacy.Candidate = strings.Replace(legacy.Candidate, `"o":"page",`, "", 1)
+	oldProjection := newStoredCandidateProjection(document)
+	oldProjection.Origin = ""
+	oldProjection.PeerIdentities = nil
+	legacy.Candidate = ""
+	oldProjection.IndexedForm = indexedFormIdentity(legacy)
+	legacy.Candidate, err = encodeStoredCandidateProjection(oldProjection)
+	if err != nil {
+		t.Fatal(err)
+	}
 	shard := observeDocumentShard(index, document.NormalizedURL)
 	if err := shard.bleveIndexContract.Index(document.NormalizedURL, legacy); err != nil {
 		t.Fatal(err)
