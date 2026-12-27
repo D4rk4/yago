@@ -628,7 +628,7 @@ func excludedDomain(host string, domains []string) bool {
 }
 
 func domainMatches(host string, domain string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
 	domain = strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
 	if host == "" || domain == "" {
 		return false
