@@ -8,13 +8,13 @@ optional and is disabled by default.
 ## Search conditions
 
 Put a phrase in straight single or double quotes to require its words in order
-in one field. Typographic quotes separate ordinary words. A single-quoted group
-with one word remains ordinary. Use a minus before a quoted phrase to exclude
-that phrase. Punctuation between adjacent words is allowed. A negative joined
-word excludes its adjacent words, not each word separately. Dotted numbers and
-symbol literals use exact matching. A sole one-character word remains
-searchable. Some lowercase one-character words inside longer queries remain
-optional and do not change ranking.
+in one field. Typographic quotes separate ordinary words. A positive
+single-quoted group with one word remains ordinary. Use a minus before a quoted
+phrase to exclude that phrase. Punctuation between adjacent words is allowed.
+A negative joined word excludes its adjacent words, not each word separately.
+Dotted numbers and symbol literals use exact matching. A sole one-character
+word remains searchable. Some lowercase one-character words inside longer
+queries remain optional and do not change ranking.
 
 A positive `site:` selects the exact host and its `www.` form. A negative
 `-site:` excludes the host family, including subdomains. Bare and `www.` forms

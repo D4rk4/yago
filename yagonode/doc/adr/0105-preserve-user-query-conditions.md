@@ -22,10 +22,10 @@ use word hashes and do not index one-character words with longer query words.
 
 Keep user conditions separate from the peer word selection. Only straight single
 and double quotes delimit phrases. Typographic quotes separate ordinary words.
-Require a closed positive phrase in one field value. A single-quoted group with
-one word remains ordinary. Exclude a closed negative phrase as a whole. Match
-ordered adjacent words with Unicode normalization and case folding. Allow
-punctuation between those words. Do not join text across field values. An
+Require a closed positive phrase in one field value. A positive single-quoted
+group with one word remains ordinary. Exclude a closed negative phrase as a
+whole. Match ordered adjacent words with Unicode normalization and case folding.
+Allow punctuation between those words. Do not join text across field values. An
 unclosed positive quote is not a phrase. An unclosed negative quote excludes the
 remaining ordinary words. An excluded joined word without an exact literal
 shape also excludes its words when they are adjacent.
