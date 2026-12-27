@@ -55,7 +55,7 @@ func ComputeDomainAuthority(
 		return nil, err
 	}
 	if len(graph.domains) == 0 {
-		return AuthorityTable{}, nil
+		return NewSortedAuthorityTable(nil, nil)
 	}
 	teleport := domainTeleport(graph.domains, options)
 	rank := make(map[string]float64, len(graph.domains))
@@ -69,7 +69,7 @@ func ComputeDomainAuthority(
 		rank = graph.propagate(rank, teleport)
 	}
 
-	return normalizeDomainAuthority(rank, graph.confidence), nil
+	return normalizeDomainAuthority(rank, graph.confidence)
 }
 
 func newWeightedDomainGraph(
@@ -242,20 +242,21 @@ func sortedDomainKeys[V any](values map[string]V) []string {
 func normalizeDomainAuthority(
 	rank map[string]float64,
 	confidence map[string]float64,
-) AuthorityTable {
+) (AuthorityTable, error) {
 	highest := 0.0
 	for _, value := range rank {
 		highest = max(highest, value)
 	}
-	table := make(AuthorityTable, len(rank))
-	for domain, value := range rank {
-		table[domain] = AuthorityEvidence{
-			Score:      value / highest,
+	domains := sortedDomainKeys(rank)
+	evidence := make([]AuthorityEvidence, len(domains))
+	for index, domain := range domains {
+		evidence[index] = AuthorityEvidence{
+			Score:      rank[domain] / highest,
 			Confidence: min(1, max(0, confidence[domain])),
 		}
 	}
 
-	return table
+	return NewSortedAuthorityTable(domains, evidence)
 }
 
 func RegistrableDomain(rawURL string) string {

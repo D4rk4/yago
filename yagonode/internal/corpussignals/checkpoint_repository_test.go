@@ -89,12 +89,24 @@ func (checkpointWriteFailureBucket) Scan(
 	return nil
 }
 
+func authorityFixture(values map[string]hostrank.AuthorityEvidence) hostrank.AuthorityTable {
+	entries := make([]hostrank.AuthorityEntry, 0, len(values))
+	for domain, evidence := range values {
+		entries = append(entries, hostrank.AuthorityEntry{Domain: domain, Evidence: evidence})
+	}
+	table, err := hostrank.NewAuthorityTable(entries)
+	if err != nil {
+		panic(err)
+	}
+	return table
+}
+
 func validCheckpoint() Checkpoint {
 	return Checkpoint{
-		Authority: hostrank.AuthorityTable{
+		Authority: authorityFixture(map[string]hostrank.AuthorityEvidence{
 			"source.example": {Score: 0.25, Confidence: 0.5},
 			"target.example": {Score: 1, Confidence: 1},
-		},
+		}),
 		Citations: []hostrank.Citation{{
 			SourceURL:  "https://source.example/page",
 			TargetURL:  "https://target.example/page",
@@ -139,7 +151,7 @@ func TestCheckpointRepositoryPersistsOwnedAtomicSnapshot(t *testing.T) {
 	if err := repository.Replace(t.Context(), input); err != nil {
 		t.Fatal(err)
 	}
-	input.Authority["target.example"] = hostrank.AuthorityEvidence{}
+	input.Authority = hostrank.EmptyAuthorityTable()
 	input.Citations[0].SourceURL = "https://changed.example/"
 	input.Spelling["golang"] = 1
 	input.WordForms["черногория"] = 1
@@ -151,7 +163,7 @@ func TestCheckpointRepositoryPersistsOwnedAtomicSnapshot(t *testing.T) {
 	if err != nil || !found || !reflect.DeepEqual(loaded, want) {
 		t.Fatalf("loaded checkpoint = %#v, %t, %v", loaded, found, err)
 	}
-	loaded.Authority["target.example"] = hostrank.AuthorityEvidence{}
+	loaded.Authority = hostrank.EmptyAuthorityTable()
 	loaded.Citations[0].TargetURL = "https://changed.example/"
 	loaded.Spelling["golang"] = 1
 	loaded.WordForms["черногории"] = 1
@@ -280,15 +292,7 @@ func TestCheckpointCodecRejectsInvalidRecords(t *testing.T) {
 		{name: "missing", mutate: func(record *checkpointRecord) {
 			record.Checkpoint.Authority = nil
 		}},
-		{name: "collections", mutate: func(record *checkpointRecord) {
-			record.Checkpoint.Authority = make(
-				hostrank.AuthorityTable,
-				maximumCheckpointAuthorityDomains+1,
-			)
-			for index := 0; index <= maximumCheckpointAuthorityDomains; index++ {
-				record.Checkpoint.Authority[fmt.Sprintf("%d.example", index)] = hostrank.AuthorityEvidence{}
-			}
-		}},
+		{name: "collections", mutate: oversizedCheckpointAuthority},
 		{name: "unavailable forms", mutate: func(record *checkpointRecord) {
 			record.Checkpoint.WordFormsReady = false
 		}},
@@ -308,15 +312,19 @@ func TestCheckpointCodecRejectsInvalidRecords(t *testing.T) {
 			record.Checkpoint.TrustBlend = math.Inf(1)
 		}},
 		{name: "authority domain", mutate: func(record *checkpointRecord) {
-			record.Checkpoint.Authority["UPPER.example"] = hostrank.AuthorityEvidence{}
+			record.Checkpoint.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+				"UPPER.example": {},
+			})
 		}},
 		{name: "authority score", mutate: func(record *checkpointRecord) {
-			record.Checkpoint.Authority["target.example"] = hostrank.AuthorityEvidence{Score: -1}
+			record.Checkpoint.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+				"target.example": {Score: -1},
+			})
 		}},
 		{name: "authority confidence", mutate: func(record *checkpointRecord) {
-			record.Checkpoint.Authority["target.example"] = hostrank.AuthorityEvidence{
-				Score: 1, Confidence: math.NaN(),
-			}
+			record.Checkpoint.Authority = authorityFixture(map[string]hostrank.AuthorityEvidence{
+				"target.example": {Score: 1, Confidence: math.NaN()},
+			})
 		}},
 		{name: "citation size", mutate: func(record *checkpointRecord) {
 			record.Checkpoint.Citations[0].SourceURL = strings.Repeat(
@@ -354,6 +362,14 @@ func TestCheckpointCodecRejectsInvalidRecords(t *testing.T) {
 	}
 }
 
+func oversizedCheckpointAuthority(record *checkpointRecord) {
+	values := make(map[string]hostrank.AuthorityEvidence, maximumCheckpointAuthorityDomains+1)
+	for index := 0; index <= maximumCheckpointAuthorityDomains; index++ {
+		values[fmt.Sprintf("%d.example", index)] = hostrank.AuthorityEvidence{}
+	}
+	record.Checkpoint.Authority = authorityFixture(values)
+}
+
 func TestCheckpointCodecEnforcesSerializedSize(t *testing.T) {
 	checkpoint := validCheckpoint()
 	checkpoint.Spelling = escapedVocabulary(maximumCheckpointSpellingTerms)
@@ -362,6 +378,22 @@ func TestCheckpointCodecEnforcesSerializedSize(t *testing.T) {
 		Format: checkpointFormat, Checkpoint: checkpoint,
 	}); err == nil {
 		t.Fatal("oversized checkpoint encoded")
+	}
+}
+
+func TestCheckpointJSONRejectsInvalidAuthority(t *testing.T) {
+	var checkpoint Checkpoint
+	if err := checkpoint.UnmarshalJSON(
+		[]byte(`{"completed_at_unix_milli":"invalid"}`),
+	); err == nil {
+		t.Fatal("invalid checkpoint field was accepted")
+	}
+	if err := checkpoint.UnmarshalJSON([]byte(`{"authority":[]}`)); err == nil {
+		t.Fatal("invalid authority was accepted")
+	}
+	checkpoint.Authority = hostrank.EmptyAuthorityTable()
+	if err := checkpoint.UnmarshalJSON([]byte(`{}`)); err != nil || checkpoint.Authority != nil {
+		t.Fatalf("missing authority = %#v, %v", checkpoint.Authority, err)
 	}
 }
 
@@ -379,7 +411,7 @@ func TestCheckpointCodecRejectsInvalidDocuments(t *testing.T) {
 	invalid, err := json.Marshal(checkpointRecord{
 		Format: checkpointFormat,
 		Checkpoint: Checkpoint{
-			Authority: hostrank.AuthorityTable{}, Citations: []hostrank.Citation{},
+			Authority: hostrank.EmptyAuthorityTable(), Citations: []hostrank.Citation{},
 			Spelling:  map[string]int{},
 			WordForms: map[string]int{}, TrustDomains: []string{},
 		},

@@ -264,6 +264,12 @@ func TestRankingFeaturesAttachAuthorityAndFreshnessAtZeroManualWeights(t *testin
 			DateConfidence: 1,
 		},
 	}}}
+	table, err := hostrank.NewAuthorityTable([]hostrank.AuthorityEntry{{
+		Domain: "example.com", Evidence: hostrank.AuthorityEvidence{Score: 0.8, Confidence: 0.5},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	tableReads := 0
 	searcher := NewSearcherWithRanking(
 		index,
@@ -271,9 +277,7 @@ func TestRankingFeaturesAttachAuthorityAndFreshnessAtZeroManualWeights(t *testin
 		func() hostrank.AuthorityTable {
 			tableReads++
 
-			return hostrank.AuthorityTable{
-				"example.com": {Score: 0.8, Confidence: 0.5},
-			}
+			return table
 		},
 	)
 	response, err := searcher.Search(t.Context(), searchcore.Request{
@@ -357,5 +361,3 @@ func mustDate(t *testing.T, yyyymmdd string) time.Time {
 
 	return parsed
 }
-
-var _ = hostrank.AuthorityTable{}

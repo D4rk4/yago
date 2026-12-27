@@ -82,10 +82,11 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 	if !found {
 		return 0
 	}
+	persisted := true
 	trustPolicy := r.currentTrustPolicy()
 	if !slices.Equal(checkpoint.TrustDomains, trustPolicy.Domains) ||
 		checkpoint.TrustBlend != trustPolicy.Blend {
-		authority, computeErr := r.computeAuthority(ctx, checkpoint.Citations, trustPolicy)
+		authority, computeErr := r.checkpointAuthority(ctx, checkpoint, trustPolicy)
 		if computeErr != nil {
 			slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", computeErr))
 
@@ -94,9 +95,9 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 		checkpoint.Authority = authority
 		checkpoint.TrustDomains = trustPolicy.Domains
 		checkpoint.TrustBlend = trustPolicy.Blend
-		r.persistCheckpoint(ctx, checkpoint)
+		persisted = r.persistAuthorityCheckpoint(ctx, checkpoint)
 	}
-	r.acceptCheckpoint(checkpoint)
+	r.acceptCheckpoint(checkpoint, persisted)
 	if r.includeWordForms && !checkpoint.WordFormsReady {
 		return 0
 	}
@@ -110,8 +111,12 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 	)
 }
 
-func (r *corpusSignalRefresh) acceptCheckpoint(checkpoint corpussignals.Checkpoint) {
+func (r *corpusSignalRefresh) acceptCheckpoint(
+	checkpoint corpussignals.Checkpoint,
+	persisted bool,
+) {
 	r.citations = checkpoint.Citations
+	r.domainGraph = r.retainedCheckpointGraph(checkpoint, persisted)
 	r.citationsReady = true
 	r.spellingVocabulary = checkpoint.Spelling
 	r.wordFormsVocabulary = checkpoint.WordForms
@@ -133,20 +138,58 @@ func (r *corpusSignalRefresh) acceptCheckpoint(checkpoint corpussignals.Checkpoi
 	}
 }
 
+func (r *corpusSignalRefresh) retainedCheckpointGraph(
+	checkpoint corpussignals.Checkpoint,
+	persisted bool,
+) hostrank.DomainGraph {
+	if _, durable := r.checkpoints.(*corpussignals.CheckpointRepository); persisted && durable {
+		return hostrank.DomainGraph{}
+	}
+	return checkpoint.Graph
+}
+
+func (r *corpusSignalRefresh) checkpointAuthority(
+	ctx context.Context,
+	checkpoint corpussignals.Checkpoint,
+	policy hosttrust.Policy,
+) (hostrank.AuthorityTable, error) {
+	if checkpoint.Graph.Domains != nil {
+		return r.computeGraphAuthority(ctx, checkpoint.Graph, policy)
+	}
+	return r.computeAuthority(ctx, checkpoint.Citations, policy)
+}
+
 func (r *corpusSignalRefresh) persistCheckpoint(
 	ctx context.Context,
 	checkpoint corpussignals.Checkpoint,
-) {
+) bool {
 	if r.checkpoints == nil {
-		return
+		return false
 	}
 	if err := r.checkpoints.Replace(ctx, checkpoint); err != nil {
-		slog.WarnContext(
-			ctx,
-			corpusSignalCheckpointPersistFailedMessage,
-			slog.Any("error", err),
-		)
+		slog.WarnContext(ctx, corpusSignalCheckpointPersistFailedMessage, slog.Any("error", err))
+		return false
 	}
+	return true
+}
+
+func (r *corpusSignalRefresh) persistAuthorityCheckpoint(
+	ctx context.Context,
+	checkpoint corpussignals.Checkpoint,
+) bool {
+	if repository, ok := r.checkpoints.(*corpussignals.CheckpointRepository); ok &&
+		checkpoint.GraphSlot != 0 {
+		if err := repository.ReplaceAuthority(ctx, checkpoint); err != nil {
+			slog.WarnContext(
+				ctx,
+				corpusSignalCheckpointPersistFailedMessage,
+				slog.Any("error", err),
+			)
+			return false
+		}
+		return true
+	}
+	return r.persistCheckpoint(ctx, checkpoint)
 }
 
 func (r *corpusSignalRefresh) checkpointWithTrustPolicy(

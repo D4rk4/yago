@@ -88,7 +88,7 @@ func TestCitationSamplePreservesIPDomainEdgesAcrossResampling(t *testing.T) {
 		t.Fatalf("IP samples = %#v/%#v", forward.Citations(), reverse.Citations())
 	}
 	table, err := ComputeDomainAuthority(t.Context(), forward.Citations(), DomainOptions{})
-	if err != nil || len(table) != 4 || table.Rank("2001:db8::2") == 0 ||
+	if err != nil || table.Len() != 4 || table.Rank("2001:db8::2") == 0 ||
 		table.Rank("198.51.100.2") == 0 {
 		t.Fatalf("IP domain authority = %#v/%v", table, err)
 	}

@@ -124,3 +124,4 @@ version from `PATH`.
 | [0103](0103-combine-the-transactions-of-one-ingested-page.md) | Combine the transactions of one ingested page | Accepted |
 | [0104](0104-preserve-useful-crawl-text.md) | Preserve useful crawl text | Accepted |
 | [0106](0106-align-model-evaluation-with-serving.md) | Align model evaluation with serving | Accepted |
+| [0109](0109-scale-domain-authority-graph.md) | Scale the domain authority graph | Accepted |

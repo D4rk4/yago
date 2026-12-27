@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/D4rk4/yago/yagonode/internal/hostlinkgraph"
 	"github.com/D4rk4/yago/yagonode/internal/hostrank"
@@ -14,6 +16,7 @@ import (
 
 const (
 	checkpointFormat                                = "yago-corpus-signals-v1"
+	graphCheckpointFormat                           = "yago-corpus-signals-v2"
 	maximumCheckpointBytes                          = 24 << 20
 	maximumCheckpointCitations                      = 4_096
 	maximumCheckpointAuthorityDomains               = 8_192
@@ -39,6 +42,34 @@ type Checkpoint struct {
 	TrustDomains         []string                `json:"trust_domains"`
 	TrustBlend           float64                 `json:"trust_blend"`
 	CompletedAtUnixMilli int64                   `json:"completed_at_unix_milli"`
+	Graph                hostrank.DomainGraph    `json:"-"`
+	GraphSlot            int                     `json:"graph_slot,omitempty"`
+	GraphDomains         int                     `json:"graph_domains,omitempty"`
+	GraphEdges           int                     `json:"graph_edges,omitempty"`
+	AuthoritySlot        int                     `json:"authority_slot,omitempty"`
+	Generation           uint64                  `json:"generation,omitempty"`
+}
+
+func (checkpoint *Checkpoint) UnmarshalJSON(data []byte) error {
+	type checkpointFields Checkpoint
+	var decoded struct {
+		*checkpointFields
+		Authority json.RawMessage `json:"authority"`
+	}
+	decoded.checkpointFields = (*checkpointFields)(checkpoint)
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return fmt.Errorf("decode corpus signal checkpoint: %w", err)
+	}
+	if decoded.Authority == nil {
+		checkpoint.Authority = nil
+		return nil
+	}
+	var err error
+	checkpoint.Authority, err = hostrank.DecodeAuthorityTableJSON(decoded.Authority)
+	if err != nil {
+		return fmt.Errorf("decode checkpoint authority: %w", err)
+	}
+	return nil
 }
 
 type checkpointRecord struct {
@@ -80,42 +111,105 @@ func (checkpointCodec) Decode(encoded []byte) (checkpointRecord, error) {
 }
 
 type CheckpointRepository struct {
-	storage *vault.Vault
-	records *vault.Collection[checkpointRecord]
+	mu        sync.RWMutex
+	storage   *vault.Vault
+	records   *vault.Collection[checkpointRecord]
+	runs      *vault.Keyspace[[]byte]
+	edges     *vault.Keyspace[[]byte]
+	domains   *vault.Keyspace[[]byte]
+	authority *vault.Keyspace[[]byte]
 }
 
 func Open(storage *vault.Vault) (*CheckpointRepository, error) {
-	records, err := vault.Register(storage, checkpointBucket, checkpointCodec{})
-	if err != nil {
-		return nil, fmt.Errorf("register corpus signal checkpoints: %w", err)
+	repository := &CheckpointRepository{storage: storage}
+	if err := repository.registerRecords(); err != nil {
+		return nil, err
 	}
+	return repository, nil
+}
 
-	return &CheckpointRepository{storage: storage, records: records}, nil
+func (r *CheckpointRepository) registerRecords() error {
+	records, err := vault.Register(r.storage, checkpointBucket, checkpointCodec{})
+	if err != nil {
+		return fmt.Errorf("register corpus signal checkpoints: %w", err)
+	}
+	r.records = records
+	return r.registerGraphRecords()
 }
 
 func (r *CheckpointRepository) Load(ctx context.Context) (Checkpoint, bool, error) {
-	var checkpoint Checkpoint
-	found := false
-	if err := r.storage.View(ctx, func(tx *vault.Txn) error {
-		record, exists, err := r.records.Get(tx, checkpointKey)
-		if err != nil {
-			return fmt.Errorf("read corpus signal checkpoint: %w", err)
-		}
-		if exists {
-			checkpoint = record.Checkpoint
-			found = true
-		}
-
-		return nil
-	}); err != nil {
-		return Checkpoint{}, false, fmt.Errorf("load corpus signal checkpoint: %w", err)
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	checkpoint, found, err := r.readCheckpoint(ctx)
+	if err != nil {
+		return Checkpoint{}, false, err
+	}
+	if err := r.loadCheckpointGraph(ctx, &checkpoint); err != nil {
+		return Checkpoint{}, false, err
 	}
 
 	return cloneCheckpoint(checkpoint), found, nil
 }
 
+func (r *CheckpointRepository) readCheckpoint(ctx context.Context) (Checkpoint, bool, error) {
+	var record checkpointRecord
+	var found bool
+	if err := r.storage.View(ctx, func(tx *vault.Txn) error {
+		var err error
+		record, found, err = r.records.Get(tx, checkpointKey)
+		if err != nil {
+			return fmt.Errorf("read corpus signal checkpoint: %w", err)
+		}
+		return nil
+	}); err != nil {
+		return Checkpoint{}, false, fmt.Errorf("load corpus signal checkpoint: %w", err)
+	}
+	return record.Checkpoint, found, nil
+}
+
 func (r *CheckpointRepository) Replace(ctx context.Context, checkpoint Checkpoint) error {
-	record := checkpointRecord{Format: checkpointFormat, Checkpoint: checkpoint}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.prepareCheckpointGraph(ctx, &checkpoint); err != nil {
+		return err
+	}
+	if err := r.writeCheckpoint(ctx, checkpoint); err != nil {
+		return err
+	}
+	if checkpoint.GraphSlot != 0 {
+		r.cleanPublishedGraphChunks(ctx, checkpoint)
+	}
+	return nil
+}
+
+func (r *CheckpointRepository) prepareCheckpointGraph(
+	ctx context.Context,
+	checkpoint *Checkpoint,
+) error {
+	if checkpoint.Graph.Domains == nil {
+		return nil
+	}
+	header := *checkpoint
+	header.Authority = hostrank.EmptyAuthorityTable()
+	header.Citations = []hostrank.Citation{}
+	header.GraphSlot = 1
+	header.AuthoritySlot = 1
+	header.GraphDomains = len(checkpoint.Graph.Domains)
+	header.GraphEdges = len(checkpoint.Graph.Edges)
+	if err := validateCheckpointRecord(
+		checkpointRecord{Format: graphCheckpointFormat, Checkpoint: header},
+	); err != nil {
+		return err
+	}
+	return r.writeDomainGraph(ctx, checkpoint)
+}
+
+func (r *CheckpointRepository) writeCheckpoint(ctx context.Context, checkpoint Checkpoint) error {
+	format := checkpointFormat
+	if checkpoint.GraphSlot != 0 {
+		format = graphCheckpointFormat
+	}
+	record := checkpointRecord{Format: format, Checkpoint: checkpoint}
 	if err := validateCheckpointRecord(record); err != nil {
 		return err
 	}
@@ -124,20 +218,21 @@ func (r *CheckpointRepository) Replace(ctx context.Context, checkpoint Checkpoin
 		if err := r.records.Put(tx, checkpointKey, record); err != nil {
 			return fmt.Errorf("write corpus signal checkpoint: %w", err)
 		}
-
 		return nil
 	}); err != nil {
 		return fmt.Errorf("persist corpus signal checkpoint: %w", err)
 	}
-
 	return nil
 }
 
 func validateCheckpointRecord(record checkpointRecord) error {
-	if record.Format != checkpointFormat {
+	if record.Format != checkpointFormat && record.Format != graphCheckpointFormat {
 		return fmt.Errorf("unsupported corpus signal checkpoint format %q", record.Format)
 	}
 	checkpoint := record.Checkpoint
+	if !validGraphCheckpointHeader(record) {
+		return fmt.Errorf("invalid domain graph checkpoint")
+	}
 	if err := validateCheckpointCollections(checkpoint); err != nil {
 		return err
 	}
@@ -148,6 +243,13 @@ func validateCheckpointRecord(record checkpointRecord) error {
 		checkpoint.TrustBlend < 0 || checkpoint.TrustBlend > 1 {
 		return fmt.Errorf("corpus signal checkpoint trust blend is invalid")
 	}
+	if err := validateCheckpointEvidence(checkpoint); err != nil {
+		return err
+	}
+	return validateCheckpointTrustDomains(checkpoint.TrustDomains)
+}
+
+func validateCheckpointEvidence(checkpoint Checkpoint) error {
 	if err := validateAuthority(checkpoint.Authority); err != nil {
 		return err
 	}
@@ -160,8 +262,12 @@ func validateCheckpointRecord(record checkpointRecord) error {
 	if err := validateVocabulary(checkpoint.WordForms); err != nil {
 		return fmt.Errorf("invalid word-form checkpoint: %w", err)
 	}
-	seenTrustDomains := make(map[string]struct{}, len(checkpoint.TrustDomains))
-	for _, domain := range checkpoint.TrustDomains {
+	return nil
+}
+
+func validateCheckpointTrustDomains(domains []string) error {
+	seenTrustDomains := make(map[string]struct{}, len(domains))
+	for _, domain := range domains {
 		if !validCheckpointDomain(domain) {
 			return fmt.Errorf("invalid checkpoint trust domain %q", domain)
 		}
@@ -175,15 +281,20 @@ func validateCheckpointRecord(record checkpointRecord) error {
 }
 
 func validateAuthority(authority hostrank.AuthorityTable) error {
-	for domain, evidence := range authority {
+	var invalid string
+	found := false
+	authority.Each(func(domain string, evidence hostrank.AuthorityEvidence) {
 		if !validCheckpointDomain(domain) || math.IsNaN(evidence.Score) ||
 			math.IsInf(evidence.Score, 0) || evidence.Score < 0 || evidence.Score > 1 ||
 			math.IsNaN(evidence.Confidence) || math.IsInf(evidence.Confidence, 0) ||
 			evidence.Confidence < 0 || evidence.Confidence > 1 {
-			return fmt.Errorf("invalid checkpoint authority for %q", domain)
+			invalid = domain
+			found = true
 		}
+	})
+	if found {
+		return fmt.Errorf("invalid checkpoint authority for %q", invalid)
 	}
-
 	return nil
 }
 
@@ -220,10 +331,6 @@ func validCheckpointDomain(domain string) bool {
 }
 
 func cloneCheckpoint(checkpoint Checkpoint) Checkpoint {
-	authority := make(hostrank.AuthorityTable, len(checkpoint.Authority))
-	for domain, evidence := range checkpoint.Authority {
-		authority[strings.Clone(domain)] = evidence
-	}
 	citations := make([]hostrank.Citation, len(checkpoint.Citations))
 	for index, citation := range checkpoint.Citations {
 		citations[index] = hostrank.Citation{
@@ -241,10 +348,25 @@ func cloneCheckpoint(checkpoint Checkpoint) Checkpoint {
 	}
 
 	return Checkpoint{
-		Authority: authority, Citations: citations, Spelling: spelling, WordForms: wordForms,
-		WordFormsReady: checkpoint.WordFormsReady, HostLinks: hostLinks,
-		HostLinksReady: checkpoint.HostLinksReady, TrustDomains: trustDomains,
-		TrustBlend: checkpoint.TrustBlend, CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
+		Authority:            checkpoint.Authority,
+		Citations:            citations,
+		Spelling:             spelling,
+		WordForms:            wordForms,
+		WordFormsReady:       checkpoint.WordFormsReady,
+		HostLinks:            hostLinks,
+		HostLinksReady:       checkpoint.HostLinksReady,
+		TrustDomains:         trustDomains,
+		TrustBlend:           checkpoint.TrustBlend,
+		CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
+		Graph: hostrank.DomainGraph{
+			Domains: slices.Clone(checkpoint.Graph.Domains),
+			Edges:   slices.Clone(checkpoint.Graph.Edges),
+		},
+		GraphSlot:     checkpoint.GraphSlot,
+		GraphDomains:  checkpoint.GraphDomains,
+		GraphEdges:    checkpoint.GraphEdges,
+		AuthoritySlot: checkpoint.AuthoritySlot,
+		Generation:    checkpoint.Generation,
 	}
 }
 

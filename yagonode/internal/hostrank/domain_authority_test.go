@@ -157,7 +157,7 @@ func TestComputeDomainAuthorityValidatesAndCancels(t *testing.T) {
 		}
 	}
 	empty, err := ComputeDomainAuthority(t.Context(), nil, DomainOptions{})
-	if err != nil || len(empty) != 0 {
+	if err != nil || empty.Len() != 0 {
 		t.Fatalf("empty authority = %#v/%v", empty, err)
 	}
 }
