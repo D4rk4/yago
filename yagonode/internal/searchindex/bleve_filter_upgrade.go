@@ -145,7 +145,9 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 		if err := waitBleveFilterStorage(ctx, admission, storagePause); err != nil {
 			return err
 		}
+		started := time.Now()
 		written, skipped, err := b.commitBleveFilterUpgrade(ctx, documents)
+		batchDuration := time.Since(started)
 		unreadable += skipped
 		if err != nil {
 			return err
@@ -153,7 +155,7 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 		upgraded += written
 		documents = nil
 		textBytes = 0
-		return waitBleveFilterUpgrade(ctx, bleveFilterUpgradePause)
+		return waitBleveFilterUpgrade(ctx, bleveFilterUpgradePauseForBatch(batchDuration))
 	}
 	for _, id := range ids {
 		if err := flush(bleveFilterUpgradeBatchFull(len(documents), textBytes)); err != nil {
@@ -180,6 +182,10 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 		return upgraded, unreadable, err
 	}
 	return upgraded, unreadable, nil
+}
+
+func bleveFilterUpgradePauseForBatch(duration time.Duration) time.Duration {
+	return max(bleveFilterUpgradePause, duration)
 }
 
 func bleveFilterUpgradeBatchFull(documents, textBytes int) bool {

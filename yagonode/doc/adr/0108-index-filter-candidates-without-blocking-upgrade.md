@@ -29,7 +29,8 @@ It checks each selected index entry again before it writes or removes that entry
 It retains unreadable or unpreparable documents as unversioned candidates and logs their count.
 It processes one shard per batch, with at most 128 documents and 4 MiB of extracted text.
 One larger document can occupy a batch alone.
-The upgrade pauses for 100 milliseconds after each nonempty batch and waits for storage admission.
+After each nonempty batch, the upgrade pauses for at least 100 milliseconds or the batch duration, whichever is longer.
+The batch duration excludes the storage admission wait.
 A restart continues with entries that still lack the current version.
 
 Keep the first result page in score order.

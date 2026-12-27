@@ -58,6 +58,18 @@ func (admission *filterUpgradeShardAdmission) CheckGrowth() error {
 	return nil
 }
 
+func TestBleveFilterUpgradePauseForBatch(t *testing.T) {
+	for _, test := range []struct{ batch, pause time.Duration }{
+		{25 * time.Millisecond, 100 * time.Millisecond},
+		{100 * time.Millisecond, 100 * time.Millisecond},
+		{3 * time.Second, 3 * time.Second},
+	} {
+		if got := bleveFilterUpgradePauseForBatch(test.batch); got != test.pause {
+			t.Fatalf("batch duration %v: pause = %v, want %v", test.batch, got, test.pause)
+		}
+	}
+}
+
 func TestBleveFilterUpgradeUsesOneShardPerBatch(t *testing.T) {
 	documents := filterBudgetDocuments()[:32]
 	index := newFilterUpgradeFixture(t, documents)
