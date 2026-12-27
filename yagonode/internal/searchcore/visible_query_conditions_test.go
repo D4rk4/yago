@@ -51,6 +51,10 @@ func TestVisibleConditionsRequireEvidence(t *testing.T) {
 		{"excluded phrase present", `amber -"blue lantern"`, "amber blue lantern", "", false},
 		{"excluded literal absent", "amber -C++", "amber", "", true},
 		{"excluded literal present", "amber -C++", "amber c++", "", false},
+		{"excluded version present", "amber -1.2.3", "amber 1.2.3", "", false},
+		{"excluded version separated", "amber -1.2.3", "amber 1 2 3", "", true},
+		{"excluded decimal separated", "amber -10.5", "amber 10 5", "", true},
+		{"excluded joined words", "amber -real-time", "amber real time", "", false},
 		{"ordinary query unchanged", "amber lantern", "amber", "", true},
 	}
 	for _, tc := range cases {

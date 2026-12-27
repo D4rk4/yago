@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/D4rk4/yago/yagonode/internal/querymatch"
 )
 
 func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
@@ -99,7 +101,7 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 		appendNonempty(&p.ExcludedLiterals, value)
 		return true
 	}
-	if exactLiteralShape(value) {
+	if querymatch.ExactLiteralShape(value) {
 		appendNonempty(&p.RequiredLiterals, strings.ToLower(value))
 	} else if adjacentLiteralShape(value) {
 		appendNonempty(&p.RequiredAdjacent, strings.ToLower(value))
@@ -111,36 +113,6 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 func quotedQueryCondition(value string) bool {
 	return len(value) > 1 && (value[0] == '"' || value[0] == '\'') &&
 		value[len(value)-1] == value[0]
-}
-
-func exactLiteralShape(value string) bool {
-	if len(value) > 1 && value[0] == '.' && allLetters(value[1:]) {
-		return true
-	}
-	base := strings.TrimRight(value, "#+")
-	if base != "" && base != value && allWordRunes(base) {
-		return true
-	}
-	return dottedNumberLiteral(value)
-}
-
-func dottedNumberLiteral(value string) bool {
-	parts := strings.Split(value, ".")
-	if len(parts) < 2 {
-		return false
-	}
-	for _, part := range parts {
-		if part == "" {
-			return false
-		}
-		for _, character := range part {
-			if !unicode.IsDigit(character) {
-				return false
-			}
-		}
-	}
-
-	return true
 }
 
 func adjacentLiteralShape(value string) bool {
@@ -155,17 +127,7 @@ func adjacentLiteralShape(value string) bool {
 }
 
 func hasJoinedToken(value string) bool {
-	return exactLiteralShape(value) || strings.ContainsAny(value, "-/&.")
-}
-
-func allLetters(value string) bool {
-	for _, character := range value {
-		if !unicode.IsLetter(character) {
-			return false
-		}
-	}
-
-	return true
+	return querymatch.ExactLiteralShape(value) || strings.ContainsAny(value, "-/&.")
 }
 
 func allWordRunes(value string) bool {

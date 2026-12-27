@@ -1,6 +1,10 @@
 package searchcore
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/D4rk4/yago/yagonode/internal/querymatch"
+)
 
 func TestQueryConditionIdentitySeparatesConditionGroupsAndValues(t *testing.T) {
 	identity := QueryConditionIdentity
@@ -59,7 +63,7 @@ func TestLiteralShapesRejectIncompleteAndNonWordTokens(t *testing.T) {
 		{"2.a", false},
 		{"2", false},
 	} {
-		if got := exactLiteralShape(tc.value); got != tc.want {
+		if got := querymatch.ExactLiteralShape(tc.value); got != tc.want {
 			t.Errorf("exactLiteralShape(%q) = %t, want %t", tc.value, got, tc.want)
 		}
 	}

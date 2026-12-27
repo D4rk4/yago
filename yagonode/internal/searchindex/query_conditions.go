@@ -148,9 +148,7 @@ func fieldsSatisfyExcludedConditions(fields []string, req SearchRequest) bool {
 		}
 	}
 	for _, literal := range req.ExcludedLiterals {
-		joinedWords := querymatch.SurfaceWords(literal)
-		if len(joinedWords) > 1 && querymatch.AnyFieldMatchesPhrase(fields, literal) ||
-			len(joinedWords) <= 1 && querymatch.AnyFieldMatchesLiteral(fields, literal) {
+		if querymatch.AnyFieldMatchesExcludedLiteral(fields, literal) {
 			return false
 		}
 	}

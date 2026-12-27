@@ -11,7 +11,7 @@ import (
 func TestStoredTextConditions(t *testing.T) {
 	doc := documentstore.Document{
 		Title: "Amber lantern", Headings: []string{"New new York", "Ёлка дом"},
-		ExtractedText: "The slow fox. A/B testing. C#-style. Machine distant learning.",
+		ExtractedText: "The slow fox. A/B testing. C#-style. Machine distant learning. 1 2 3.",
 	}
 	cases := []struct {
 		name string
@@ -53,6 +53,7 @@ func TestStoredTextConditions(t *testing.T) {
 		{"excluded joined present", SearchRequest{ExcludedLiterals: []string{"a/b"}}, false},
 		{"excluded joined absent", SearchRequest{ExcludedLiterals: []string{"a&c"}}, true},
 		{"excluded symbol distinct", SearchRequest{ExcludedLiterals: []string{"c++"}}, true},
+		{"excluded exact version distinct", SearchRequest{ExcludedLiterals: []string{"1.2.3"}}, true},
 		{
 			"excluded symbol case insensitive",
 			SearchRequest{ExcludedLiterals: []string{"C#"}},
