@@ -12,6 +12,7 @@ import (
 const (
 	remoteMetadataURLByteLimit      = 8 << 10
 	remoteMetadataTitleByteLimit    = 2 << 10
+	remoteMetadataAuthorByteLimit   = 2 << 10
 	remoteMetadataLanguageByteLimit = 64
 )
 

@@ -995,6 +995,16 @@ func searchResultWithinBudget(
 	if err != nil {
 		return searchcore.Result{}, err
 	}
+	author, err := decodedMetadataPropertyWithinBudget(
+		ctx,
+		row,
+		yagomodel.URLMetaAuthor,
+		remoteMetadataAuthorByteLimit,
+		budget,
+	)
+	if err != nil {
+		return searchcore.Result{}, err
+	}
 	parsed, _ := url.Parse(rawURL)
 	host, pathValue, file := parsedURLParts(parsed)
 	if title == "" {
@@ -1007,6 +1017,7 @@ func searchResultWithinBudget(
 
 	return searchcore.Result{
 		Title:         title,
+		Author:        author,
 		URL:           rawURL,
 		DisplayURL:    displayURL(host, pathValue),
 		Snippet:       title,
