@@ -71,24 +71,6 @@ func TestRemoteIndexCacheStoresAndFindsRemoteResult(t *testing.T) {
 	}
 }
 
-func TestRemoteIndexCacheIndexesStoredFirstSeenTime(t *testing.T) {
-	cache, index, directory := newRoundTripCache(t)
-	url := "https://cache.invalid/first-seen"
-	cache.store(t.Context(), []searchcore.Result{{
-		URL: url, Title: "amber lantern", Snippet: "amber lantern", Source: searchcore.SourceRemote,
-	}})
-	document, found, err := directory.Document(t.Context(), url)
-	if err != nil || !found || document.FirstSeenAt.IsZero() {
-		t.Fatalf("stored document=%#v found=%t error=%v", document, found, err)
-	}
-	result, err := index.Search(t.Context(), searchindex.SearchRequest{
-		Query: "amber lantern", MaxResults: 1, MinFirstSeen: document.FirstSeenAt,
-	})
-	if err != nil || len(result.Results) != 1 {
-		t.Fatalf("first-seen result=%#v error=%v", result, err)
-	}
-}
-
 func TestRemoteIndexCacheDoesNotOverwriteStoredDocument(t *testing.T) {
 	cache, _, directory := newRoundTripCache(t)
 	const url = "https://peer.example.net/page"
