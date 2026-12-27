@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/D4rk4/yago/yagomodel"
-	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
 
 const (
@@ -48,59 +47,13 @@ func decodedPeerAuthorWithinBudget(
 	row yagomodel.URIMetadataRow,
 	budget *remoteQueryBudget,
 ) string {
+	authorBudget := remoteQueryBudget{decodedBytesRemaining: budget.decodedAuthorBytesRemaining}
 	author, _ := decodedMetadataPropertyWithinBudget(
-		ctx, row, yagomodel.URLMetaAuthor, remoteMetadataAuthorByteLimit, budget,
+		ctx, row, yagomodel.URLMetaAuthor, remoteMetadataAuthorByteLimit, &authorBudget,
 	)
+	budget.decodedAuthorBytesRemaining = authorBudget.decodedBytesRemaining
 
 	return author
-}
-
-type peerAuthorGroup struct {
-	identity string
-	rows     []yagomodel.URIMetadataRow
-	results  []searchcore.Result
-}
-
-func retainPeerAuthors(
-	ctx context.Context,
-	groups []peerAuthorGroup,
-	budget *remoteQueryBudget,
-) {
-	for _, group := range groups {
-		for index := range group.results {
-			group.results[index].Author = decodedPeerAuthorWithinBudget(
-				ctx, group.rows[index], budget,
-			)
-		}
-	}
-}
-
-func peerResultsWithAuthors(
-	ctx context.Context,
-	req searchcore.Request,
-	groups []peerAuthorGroup,
-	budget *remoteQueryBudget,
-	results map[string][]searchcore.Result,
-) {
-	retainPeerAuthors(ctx, groups, budget)
-	for _, group := range groups {
-		ranked := rankRemoteResults(languageFiltered(req, group.results))
-		results[group.identity] = append(results[group.identity], ranked...)
-	}
-}
-
-func peerRankingTargets(
-	identity string,
-	peer yagomodel.Seed,
-	order []string,
-	seeds map[string]yagomodel.Seed,
-) []string {
-	if _, found := seeds[identity]; !found {
-		order = append(order, identity)
-		seeds[identity] = peer
-	}
-
-	return order
 }
 
 func boundedRowLanguage(

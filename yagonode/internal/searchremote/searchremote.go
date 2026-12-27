@@ -728,7 +728,6 @@ func (s searcher) responseWithinBudget(
 	peerResults := make(map[string][]searchcore.Result, len(results))
 	peerSeeds := make(map[string]yagomodel.Seed, len(results))
 	orderedResults := orderedPeerSearchResults(results)
-	var authors []peerAuthorGroup
 	var answers peerAnswerAvailability
 	for _, result := range orderedResults {
 		if result.err != nil {
@@ -749,7 +748,6 @@ func (s searcher) responseWithinBudget(
 				evidenceBinding: result.evidenceBinding,
 				scorer:          scorer,
 				budget:          budget,
-				deferAuthors:    true,
 			},
 		)
 		if err != nil {
@@ -761,7 +759,7 @@ func (s searcher) responseWithinBudget(
 			s.report.observe(result)
 			continue
 		}
-		invalid := peerAnswerInvalid(req, result, len(languageFiltered(req, normalized)))
+		invalid := peerAnswerInvalid(req, result, len(normalized))
 		reputation.record(result.peer, observationOutcome(nil, invalid))
 		answers.observeAnswer(result, invalid)
 		if result.resourcesTruncated {
@@ -771,14 +769,12 @@ func (s searcher) responseWithinBudget(
 			continue
 		}
 		identity := peerRankingIdentity(result.peer)
-		peerOrder = peerRankingTargets(identity, result.peer, peerOrder, peerSeeds)
-		authors = append(authors, peerAuthorGroup{
-			identity: identity,
-			rows:     result.response.Resources,
-			results:  normalized,
-		})
+		if _, found := peerResults[identity]; !found {
+			peerOrder = append(peerOrder, identity)
+			peerSeeds[identity] = result.peer
+		}
+		peerResults[identity] = append(peerResults[identity], normalized...)
 	}
-	peerResultsWithAuthors(ctx, req, authors, budget, peerResults)
 	answers.markAnsweredFailures(resp.PartialFailures)
 	fused, reputationErr := fusedPeerResponseResults(
 		reputation,
@@ -898,7 +894,7 @@ func searchResultsWithEvidenceWithinBudget(
 	ctx context.Context,
 	input evidenceSearchResults,
 ) ([]searchcore.Result, error) {
-	return searchResultsWithNegotiatedEvidenceWithinBudget(ctx, negotiatedSearchResults{
+	results, err := searchResultsWithNegotiatedEvidenceWithinBudget(ctx, negotiatedSearchResults{
 		request:         input.request,
 		rows:            input.rows,
 		evidence:        input.evidence,
@@ -906,6 +902,14 @@ func searchResultsWithEvidenceWithinBudget(
 		scorer:          input.scorer,
 		budget:          input.budget,
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("decode peer authors: %w", err)
+	}
+
+	return results, nil
 }
 
 func queryMatchEvidenceTerms(request searchcore.Request) []string {
@@ -923,7 +927,6 @@ type negotiatedSearchResults struct {
 	evidenceBinding queryMatchEvidenceBinding
 	scorer          remoteScorer
 	budget          *remoteQueryBudget
-	deferAuthors    bool
 }
 
 func searchResultsWithNegotiatedEvidenceWithinBudget(
@@ -933,7 +936,7 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 	rows := cappedPeerRows(input.rows, input.request.Offset+input.request.Limit)
 	results := make([]searchcore.Result, 0, len(rows))
 	for i, row := range rows {
-		result, err := searchResultWithoutAuthorWithinBudget(ctx, input.request, row, input.budget)
+		result, err := searchResultForRequestWithinBudget(ctx, input.request, row, input.budget)
 		if err != nil {
 			return nil, err
 		}
@@ -959,15 +962,7 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 		)
 		results = append(results, result)
 	}
-	if !input.deferAuthors {
-		retainPeerAuthors(ctx, []peerAuthorGroup{{rows: rows, results: results}}, input.budget)
-		if err := ctx.Err(); err != nil {
-			return nil, fmt.Errorf("decode peer authors: %w", err)
-		}
-		return rankRemoteResults(languageFiltered(input.request, results)), nil
-	}
-
-	return results, nil
+	return rankRemoteResults(languageFiltered(input.request, results)), nil
 }
 
 func searchResult(
@@ -982,11 +977,10 @@ func searchResultWithinBudget(
 	row yagomodel.URIMetadataRow,
 	budget *remoteQueryBudget,
 ) (searchcore.Result, error) {
-	result, err := searchResultWithoutAuthorWithinBudget(ctx, searchcore.Request{}, row, budget)
+	result, err := searchResultForRequestWithinBudget(ctx, searchcore.Request{}, row, budget)
 	if err != nil {
 		return searchcore.Result{}, err
 	}
-	result.Author = decodedPeerAuthorWithinBudget(ctx, row, budget)
 	if err := ctx.Err(); err != nil {
 		return searchcore.Result{}, fmt.Errorf("decode peer author: %w", err)
 	}
@@ -994,7 +988,7 @@ func searchResultWithinBudget(
 	return result, nil
 }
 
-func searchResultWithoutAuthorWithinBudget(
+func searchResultForRequestWithinBudget(
 	ctx context.Context,
 	req searchcore.Request,
 	row yagomodel.URIMetadataRow,
@@ -1044,6 +1038,7 @@ func searchResultWithoutAuthorWithinBudget(
 		Date:          peerRowDate(row, time.Now()),
 		ContentDomain: req.ContentDomain,
 		Language:      language,
+		Author:        decodedPeerAuthorWithinBudget(ctx, row, budget),
 	}, nil
 }
 

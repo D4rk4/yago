@@ -17,6 +17,7 @@ import (
 const (
 	remoteQueryResponseByteBudget  = 8 << 20
 	remoteQueryDecodedByteBudget   = 8 << 20
+	remoteQueryAuthorByteBudget    = remoteQueryDecodedByteBudget / 4
 	remoteQueryResultEntryBudget   = 1024
 	remoteQueryAbstractEntryBudget = 65_536
 )
@@ -28,14 +29,15 @@ var (
 )
 
 type remoteQueryBudget struct {
-	responseBytesRemaining   int
-	decodedBytesRemaining    int
-	resultEntriesRemaining   int
-	abstractEntriesRemaining int
-	omittedPeerJobs          int
-	peerCalls                *outboundCallBudget
-	transportAttempts        *outboundCallBudget
-	morphologyCalls          *outboundCallBudget
+	responseBytesRemaining      int
+	decodedBytesRemaining       int
+	decodedAuthorBytesRemaining int
+	resultEntriesRemaining      int
+	abstractEntriesRemaining    int
+	omittedPeerJobs             int
+	peerCalls                   *outboundCallBudget
+	transportAttempts           *outboundCallBudget
+	morphologyCalls             *outboundCallBudget
 }
 
 type peerResourceReduction struct {
@@ -66,13 +68,14 @@ type termAbstractReduction struct {
 
 func newRemoteQueryBudget() *remoteQueryBudget {
 	return &remoteQueryBudget{
-		responseBytesRemaining:   remoteQueryResponseByteBudget,
-		decodedBytesRemaining:    remoteQueryDecodedByteBudget,
-		resultEntriesRemaining:   remoteQueryResultEntryBudget,
-		abstractEntriesRemaining: remoteQueryAbstractEntryBudget,
-		peerCalls:                newOutboundCallBudget(remoteQueryPeerCallBudget),
-		transportAttempts:        newOutboundCallBudget(remoteQueryPeerCallBudget),
-		morphologyCalls:          newOutboundCallBudget(remoteMorphologyPeerCallBudget),
+		responseBytesRemaining:      remoteQueryResponseByteBudget,
+		decodedBytesRemaining:       remoteQueryDecodedByteBudget,
+		decodedAuthorBytesRemaining: remoteQueryAuthorByteBudget,
+		resultEntriesRemaining:      remoteQueryResultEntryBudget,
+		abstractEntriesRemaining:    remoteQueryAbstractEntryBudget,
+		peerCalls:                   newOutboundCallBudget(remoteQueryPeerCallBudget),
+		transportAttempts:           newOutboundCallBudget(remoteQueryPeerCallBudget),
+		morphologyCalls:             newOutboundCallBudget(remoteMorphologyPeerCallBudget),
 	}
 }
 

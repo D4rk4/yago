@@ -3,7 +3,9 @@ package searchremote
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,6 +86,23 @@ func TestPeerAuthorUsesDecodedMetadataBudget(t *testing.T) {
 	if err != nil || len(result.Author) != 2048 {
 		t.Fatalf("bounded author length = %d, err = %v", len(result.Author), err)
 	}
+	budget := newRemoteQueryBudget()
+	if budget.decodedAuthorBytesRemaining != remoteQueryDecodedByteBudget/4 {
+		t.Fatalf("author allowance = %d", budget.decodedAuthorBytesRemaining)
+	}
+	budget.decodedBytesRemaining = 2
+	budget.decodedAuthorBytesRemaining = 2048
+	result, err = searchResultWithinBudget(t.Context(), row, budget)
+	if err != nil || len(result.Author) != 2048 || budget.decodedBytesRemaining != 0 ||
+		budget.decodedAuthorBytesRemaining != 0 {
+		t.Fatalf(
+			"author length = %d, metadata remaining = %d, author remaining = %d, err = %v",
+			len(result.Author),
+			budget.decodedBytesRemaining,
+			budget.decodedAuthorBytesRemaining,
+			err,
+		)
+	}
 	row.Properties[yagomodel.URLMetaAuthor] = yagomodel.EncodeCompactWireForm(
 		strings.Repeat("a", 2049),
 	)
@@ -92,16 +111,63 @@ func TestPeerAuthorUsesDecodedMetadataBudget(t *testing.T) {
 		t.Fatalf("oversized author = %q, err = %v", result.Author, err)
 	}
 	row.Properties[yagomodel.URLMetaAuthor] = yagomodel.EncodeBase64WireForm("cd")
-	budget := newRemoteQueryBudget()
-	budget.decodedBytesRemaining = 3
+	budget = newRemoteQueryBudget()
+	budget.decodedBytesRemaining = 2
+	budget.decodedAuthorBytesRemaining = 1
 	result, err = searchResultWithinBudget(t.Context(), row, budget)
-	if err != nil || result.Author != "" || budget.decodedBytesRemaining != 1 {
+	if err != nil || result.Author != "" || budget.decodedBytesRemaining != 0 ||
+		budget.decodedAuthorBytesRemaining != 1 {
 		t.Fatalf(
-			"author = %q, remaining = %d, err = %v",
+			"author = %q, metadata remaining = %d, author remaining = %d, err = %v",
 			result.Author,
 			budget.decodedBytesRemaining,
+			budget.decodedAuthorBytesRemaining,
 			err,
 		)
+	}
+}
+
+func TestMorphologyPassesPreserveTitlesAfterLargeAuthors(t *testing.T) {
+	rows := peerAuthorRows(t)[:2]
+	rows[0].Properties[yagomodel.URLMetaAuthor] = yagomodel.EncodeCompactWireForm(
+		strings.Repeat("a", remoteMetadataAuthorByteLimit),
+	)
+	rows[1].Properties[yagomodel.URLMetaColDescription] = yagomodel.EncodeCompactWireForm(
+		strings.Repeat("b", remoteMetadataTitleByteLimit),
+	)
+	rows[1].Properties[yagomodel.URLMetaAuthor] = yagomodel.EncodeBase64WireForm("Bea")
+	var calls atomic.Int32
+	config := onePeerConfig(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		index := int(calls.Add(1)) - 1
+		if index >= len(rows) {
+			t.Errorf("unexpected peer call %d", index+1)
+			return
+		}
+		writeFixtureResponse(t, w, searchResponse(rows[index]).Encode().Encode())
+	}))
+	remote := NewSearcher(config).(searcher)
+	budget := newRemoteQueryBudget()
+	budget.decodedBytesRemaining = 3 + remoteMetadataTitleByteLimit
+	response, _ := remote.searchVariants(
+		t.Context(),
+		searchcore.Request{Terms: []string{"amber"}, Limit: 2},
+		[]string{"amber", "ambers"},
+		nil,
+		budget,
+	)
+	if calls.Load() != 2 || len(response.Results) != 2 || len(response.PartialFailures) != 0 {
+		t.Fatalf(
+			"calls = %d, rows = %d, failures = %#v",
+			calls.Load(), len(response.Results), response.PartialFailures,
+		)
+	}
+	authors := make(map[string]string, len(response.Results))
+	for _, result := range response.Results {
+		authors[result.URLHash] = result.Author
+	}
+	if len(authors[hashFor("author-one").String()]) != remoteMetadataAuthorByteLimit ||
+		authors[hashFor("author-two").String()] != "Bea" || budget.decodedBytesRemaining != 0 {
+		t.Fatalf("authors = %#v, title budget = %d", authors, budget.decodedBytesRemaining)
 	}
 }
 
@@ -136,7 +202,7 @@ func TestPeerResponseKeepsAuthorsForDuplicateHashes(t *testing.T) {
 	assertPeerAuthors(t, results, []string{"Ada", "Cid"})
 }
 
-func TestPeerResponsePreservesTitlesBeforeAuthors(t *testing.T) {
+func TestPeerResponsePreservesTitlesAfterAuthors(t *testing.T) {
 	rows := peerAuthorRows(t)
 	budget := newRemoteQueryBudget()
 	budget.decodedBytesRemaining = 6
@@ -144,7 +210,7 @@ func TestPeerResponsePreservesTitlesBeforeAuthors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertPeerAuthors(t, results, []string{"", "", ""})
+	assertPeerAuthors(t, results, []string{"Ada", "Cid", "Bea"})
 	if budget.decodedBytesRemaining != 0 {
 		t.Fatalf("remaining decoded bytes = %d, want 0", budget.decodedBytesRemaining)
 	}
@@ -172,7 +238,7 @@ func TestPeerResponsePreservesLaterPeerTitles(t *testing.T) {
 		authors[result.URLHash] = result.Author
 	}
 	if authors[hashFor("author-one").String()] != "Ada" ||
-		authors[hashFor("author-two").String()] != "" {
+		authors[hashFor("author-two").String()] != "Cid" {
 		t.Fatalf("authors = %#v", authors)
 	}
 }
@@ -198,7 +264,7 @@ func TestPeerAuthorDoesNotDisplaceLanguage(t *testing.T) {
 	budget := newRemoteQueryBudget()
 	budget.decodedBytesRemaining = 3
 	result, err := searchResultWithinBudget(t.Context(), row, budget)
-	if err != nil || result.Language != "e" || result.Author != "" ||
+	if err != nil || result.Language != "e" || result.Author != "cd" ||
 		budget.decodedBytesRemaining != 0 {
 		t.Fatalf(
 			"result = %#v, remaining = %d, err = %v",
@@ -206,6 +272,15 @@ func TestPeerAuthorDoesNotDisplaceLanguage(t *testing.T) {
 			budget.decodedBytesRemaining,
 			err,
 		)
+	}
+}
+
+func TestPeerResponsePropagatesRequiredMetadataErrors(t *testing.T) {
+	rows := peerAuthorRows(t)
+	rows[1].Properties[yagomodel.URLMetaColDescription] = "x|invalid"
+	results, err := peerAuthorResults(t.Context(), rows, newRemoteQueryBudget())
+	if err == nil || len(results) != 0 {
+		t.Fatalf("results = %#v, err = %v", results, err)
 	}
 }
 
