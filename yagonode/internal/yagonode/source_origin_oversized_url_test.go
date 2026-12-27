@@ -63,6 +63,28 @@ func TestRemoteCacheSkipsOversizedURLWithoutBlockingOtherRows(t *testing.T) {
 	assertCachedOriginCount(t, index, 2)
 }
 
+func TestRemoteCacheSkipsPaddedOversizedURL(t *testing.T) {
+	cache, index, directory := newRoundTripCache(t)
+	prefix := "https://example.test/"
+	atLimit := prefix + strings.Repeat("a", yagomodel.MaximumURLIdentityBytes-len(prefix))
+	padded := atLimit + " "
+	rows := []searchcore.Result{
+		{URL: padded, Title: "Oversized", Snippet: "amber", Source: searchcore.SourceRemote},
+		{URL: prefix + "valid", Title: "Valid", Snippet: "amber", Source: searchcore.SourceRemote},
+	}
+	cache.store(t.Context(), rows)
+	assertCachedOriginURLs(t, directory, rows[:1], false)
+	assertCachedOriginURLs(t, directory, rows[1:], true)
+	assertCachedOriginCount(t, index, 1)
+
+	control := searchcore.Result{
+		URL: atLimit, Title: "At limit", Snippet: "amber", Source: searchcore.SourceRemote,
+	}
+	cache.store(t.Context(), []searchcore.Result{control})
+	assertCachedOriginURLs(t, directory, []searchcore.Result{control}, true)
+	assertCachedOriginCount(t, index, 2)
+}
+
 func TestRemoteCacheKeepsLegacyOversizedRecordAndStoresValidRow(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "documents.db")
 	storage, err := boltvault.Open(path, 0)

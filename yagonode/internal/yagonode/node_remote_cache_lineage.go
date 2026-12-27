@@ -19,7 +19,7 @@ func remoteResultOrigin(result searchcore.Result) string {
 func reservableRemoteResults(results []searchcore.Result) []searchcore.Result {
 	filtered := make([]searchcore.Result, 0, len(results))
 	for _, result := range results {
-		if len(strings.TrimSpace(result.URL)) <= yagomodel.MaximumURLIdentityBytes {
+		if len(result.URL) <= yagomodel.MaximumURLIdentityBytes {
 			filtered = append(filtered, result)
 		}
 	}
