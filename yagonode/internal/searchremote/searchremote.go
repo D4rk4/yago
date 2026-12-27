@@ -728,6 +728,7 @@ func (s searcher) responseWithinBudget(
 	peerResults := make(map[string][]searchcore.Result, len(results))
 	peerSeeds := make(map[string]yagomodel.Seed, len(results))
 	orderedResults := orderedPeerSearchResults(results)
+	var authors []peerAuthorGroup
 	var answers peerAnswerAvailability
 	for _, result := range orderedResults {
 		if result.err != nil {
@@ -748,6 +749,7 @@ func (s searcher) responseWithinBudget(
 				evidenceBinding: result.evidenceBinding,
 				scorer:          scorer,
 				budget:          budget,
+				deferAuthors:    true,
 			},
 		)
 		if err != nil {
@@ -759,7 +761,7 @@ func (s searcher) responseWithinBudget(
 			s.report.observe(result)
 			continue
 		}
-		invalid := peerAnswerInvalid(req, result, len(normalized))
+		invalid := peerAnswerInvalid(req, result, len(languageFiltered(req, normalized)))
 		reputation.record(result.peer, observationOutcome(nil, invalid))
 		answers.observeAnswer(result, invalid)
 		if result.resourcesTruncated {
@@ -769,12 +771,17 @@ func (s searcher) responseWithinBudget(
 			continue
 		}
 		identity := peerRankingIdentity(result.peer)
-		if _, found := peerResults[identity]; !found {
+		if _, found := peerSeeds[identity]; !found {
 			peerOrder = append(peerOrder, identity)
 			peerSeeds[identity] = result.peer
 		}
-		peerResults[identity] = append(peerResults[identity], normalized...)
+		authors = append(authors, peerAuthorGroup{
+			identity: identity,
+			rows:     result.response.Resources,
+			results:  normalized,
+		})
 	}
+	peerResultsWithAuthors(ctx, req, authors, budget, peerResults)
 	answers.markAnsweredFailures(resp.PartialFailures)
 	fused, reputationErr := fusedPeerResponseResults(
 		reputation,
@@ -919,6 +926,7 @@ type negotiatedSearchResults struct {
 	evidenceBinding queryMatchEvidenceBinding
 	scorer          remoteScorer
 	budget          *remoteQueryBudget
+	deferAuthors    bool
 }
 
 func searchResultsWithNegotiatedEvidenceWithinBudget(
@@ -928,7 +936,7 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 	rows := cappedPeerRows(input.rows, input.request.Offset+input.request.Limit)
 	results := make([]searchcore.Result, 0, len(rows))
 	for i, row := range rows {
-		result, err := searchResultWithinBudget(ctx, input.request, row, input.budget)
+		result, err := searchResultWithoutAuthorWithinBudget(ctx, input.request, row, input.budget)
 		if err != nil {
 			return nil, err
 		}
@@ -954,8 +962,15 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 		)
 		results = append(results, result)
 	}
+	if !input.deferAuthors {
+		retainPeerAuthors(ctx, []peerAuthorGroup{{rows: rows, results: results}}, input.budget)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return rankRemoteResults(languageFiltered(input.request, results)), nil
+	}
 
-	return rankRemoteResults(languageFiltered(input.request, results)), nil
+	return results, nil
 }
 
 func searchResult(
@@ -966,6 +981,24 @@ func searchResult(
 }
 
 func searchResultWithinBudget(
+	ctx context.Context,
+	req searchcore.Request,
+	row yagomodel.URIMetadataRow,
+	budget *remoteQueryBudget,
+) (searchcore.Result, error) {
+	result, err := searchResultWithoutAuthorWithinBudget(ctx, req, row, budget)
+	if err != nil {
+		return searchcore.Result{}, err
+	}
+	result.Author = decodedPeerAuthorWithinBudget(ctx, row, budget)
+	if err := ctx.Err(); err != nil {
+		return searchcore.Result{}, err
+	}
+
+	return result, nil
+}
+
+func searchResultWithoutAuthorWithinBudget(
 	ctx context.Context,
 	req searchcore.Request,
 	row yagomodel.URIMetadataRow,
@@ -986,21 +1019,7 @@ func searchResultWithinBudget(
 		return searchcore.Result{}, err
 	}
 	title, err := decodedMetadataPropertyWithinBudget(
-		ctx,
-		row,
-		yagomodel.URLMetaColDescription,
-		remoteMetadataTitleByteLimit,
-		budget,
-	)
-	if err != nil {
-		return searchcore.Result{}, err
-	}
-	author, err := decodedMetadataPropertyWithinBudget(
-		ctx,
-		row,
-		yagomodel.URLMetaAuthor,
-		remoteMetadataAuthorByteLimit,
-		budget,
+		ctx, row, yagomodel.URLMetaColDescription, remoteMetadataTitleByteLimit, budget,
 	)
 	if err != nil {
 		return searchcore.Result{}, err
@@ -1017,7 +1036,6 @@ func searchResultWithinBudget(
 
 	return searchcore.Result{
 		Title:         title,
-		Author:        author,
 		URL:           rawURL,
 		DisplayURL:    displayURL(host, pathValue),
 		Snippet:       title,
