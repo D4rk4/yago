@@ -15,6 +15,7 @@ func TestQuotedQueryConditionsDistinguishSingleWords(t *testing.T) {
 	}{
 		{"single quoted word is ordinary", "rock 'n' roll", []string{"rock", "n", "roll"}, nil, nil},
 		{"single quoted phrase is required", "rock 'amber lantern'", []string{"rock", "amber", "lantern"}, []string{"amber lantern"}, nil},
+		{"single quoted joined words are required", "rock 'amber-lantern'", []string{"rock", "amber", "lantern"}, []string{"amber-lantern"}, nil},
 		{"double quoted word is required", `rock "amber"`, []string{"rock", "amber"}, []string{"amber"}, nil},
 		{"negative single quoted word is excluded", "rock -'amber'", []string{"rock"}, nil, []string{"amber"}},
 	} {
