@@ -23,10 +23,11 @@ func TestVariantPeerEvidenceCountsDistinctSuppliers(t *testing.T) {
 	}{
 		{"same", []string{a}, []string{a}, 1, 1, 1, 1, 1, 1},
 		{"independent", []string{a}, []string{b}, 1, 1, 1, 1, 2, 2},
-		{"partial overlap", []string{a, b}, []string{b, c}, 2, 2, 2, 2, 3, 3},
+		{"partial overlap", []string{a, b}, []string{a, c}, 2, 2, 2, 2, 3, 3},
 		{"unequal weights", []string{a}, []string{b}, 1, 1, 0.25, 0.75, 2, 1.5},
 		{"larger source count wins", []string{a, b}, []string{c}, 2, 1, 0.8, 1, 3, 1.2},
-		{"equal evidence uses fewer identified suppliers", []string{a}, []string{b, c}, 2, 2, 1, 1, 4, 2},
+		{"unknown supplier may match known supplier", []string{a}, []string{a, b}, 2, 2, 2, 2, 2, 2},
+		{"equal evidence uses more identified suppliers", []string{a}, []string{b, c}, 2, 2, 1, 1, 3, 1.5},
 		{"unknown identities add no votes", nil, nil, 2, 1, 1.5, 0.8, 2, 1.5},
 		{"known identity beyond anonymous pass", nil, []string{a}, 2, 1, 1.5, 0.8, 3, 2.25},
 	} {

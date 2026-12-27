@@ -100,7 +100,7 @@ func strongerVariantPeerEvidence(candidate, retained searchcore.Result) bool {
 	if candidateSupport != retainedSupport {
 		return candidateSupport > retainedSupport
 	}
-	return len(mergePeerIdentities(nil, candidate.PeerIdentities)) <
+	return len(mergePeerIdentities(nil, candidate.PeerIdentities)) >
 		len(mergePeerIdentities(nil, retained.PeerIdentities))
 }
 
