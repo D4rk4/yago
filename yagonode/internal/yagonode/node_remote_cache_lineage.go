@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/D4rk4/yago/yagomodel"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
@@ -13,6 +14,16 @@ func remoteResultOrigin(result searchcore.Result) string {
 		return documentstore.ContentOriginPeer
 	}
 	return ""
+}
+
+func reservableRemoteResults(results []searchcore.Result) []searchcore.Result {
+	filtered := make([]searchcore.Result, 0, len(results))
+	for _, result := range results {
+		if len(strings.TrimSpace(result.URL)) <= yagomodel.MaximumURLIdentityBytes {
+			filtered = append(filtered, result)
+		}
+	}
+	return filtered
 }
 
 func (c remoteIndexCache) reserveRemoteLineages(

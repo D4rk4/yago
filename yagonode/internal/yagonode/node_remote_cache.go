@@ -49,6 +49,7 @@ func newRemoteIndexCache(
 }
 
 func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result) {
+	results = reservableRemoteResults(results)
 	reservation, ok := c.reserveRemoteLineages(ctx, results)
 	if !ok {
 		return
