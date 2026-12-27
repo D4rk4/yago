@@ -126,8 +126,8 @@ func TestCorpusSignalRefreshPublishesAllSignalsFromOneScan(t *testing.T) {
 	if !slices.Contains(variants, "черногории") || !slices.Contains(variants, "черногорию") {
 		t.Fatalf("word forms = %v", variants)
 	}
-	if !refresh.citationsReady || len(refresh.citations) != 2 {
-		t.Fatalf("retained citations = %t, %d", refresh.citationsReady, len(refresh.citations))
+	if !refresh.citationsReady || len(refresh.domainGraph.Edges) != 2 {
+		t.Fatalf("retained graph = %t, %d", refresh.citationsReady, len(refresh.domainGraph.Edges))
 	}
 	graph := hostLinkSnapshot.IncomingHostLinks(t.Context())
 	if graph.RowDefinition != hostlinks.HostReferenceRowDefinition ||

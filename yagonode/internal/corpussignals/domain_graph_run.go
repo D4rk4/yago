@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	maximumGraphDomains  = 1_000_000
+	maximumGraphDomains  = 2_000_000
 	maximumGraphEdges    = 8_000_000
 	maximumGraphVotes    = 32_000_000
+	maximumPageTargets   = 16_384
 	graphRunEntries      = 16_384
 	graphRunBucket       = vault.Name("corpus_domain_graph_runs")
 	graphEdgeBucket      = vault.Name("corpus_domain_graph_edges")
@@ -57,7 +58,7 @@ func (b *DomainGraphBuilder) AddPage(ctx context.Context, sourceURL string, cita
 	if source == "" || len(source) > maximumCheckpointDomainBytes || len(sourceURL) > maximumCheckpointURLBytes {
 		return nil
 	}
-	targets := make(map[string]float64, len(citations))
+	targets := make(map[string]float64, min(len(citations), maximumPageTargets))
 	for _, citation := range citations {
 		if len(citation.TargetURL) > maximumCheckpointURLBytes || citation.Confidence <= 0 ||
 			math.IsNaN(citation.Confidence) || math.IsInf(citation.Confidence, 0) {
@@ -66,6 +67,9 @@ func (b *DomainGraphBuilder) AddPage(ctx context.Context, sourceURL string, cita
 		target := hostrank.RegistrableDomain(citation.TargetURL)
 		if target == "" || target == source || len(target) > maximumCheckpointDomainBytes {
 			continue
+		}
+		if _, exists := targets[target]; !exists && len(targets) == maximumPageTargets {
+			return fmt.Errorf("domain graph page exceeds %d targets", maximumPageTargets)
 		}
 		targets[target] = max(targets[target], citation.Confidence)
 	}

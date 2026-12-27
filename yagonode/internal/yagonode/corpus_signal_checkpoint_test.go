@@ -95,7 +95,7 @@ func copyCorpusSignalCheckpoint(checkpoint corpussignals.Checkpoint) corpussigna
 	domains := append([]string(nil), checkpoint.TrustDomains...)
 
 	return corpussignals.Checkpoint{
-		Authority: authority, Citations: citations, Spelling: spelling, WordForms: forms,
+		Authority: authority, Citations: citations, Graph: hostrank.DomainGraph{Domains: slices.Clone(checkpoint.Graph.Domains), Edges: slices.Clone(checkpoint.Graph.Edges)}, Spelling: spelling, WordForms: forms,
 		WordFormsReady: checkpoint.WordFormsReady,
 		HostLinks:      hostlinks.CloneGraph(checkpoint.HostLinks),
 		HostLinksReady: checkpoint.HostLinksReady, TrustDomains: domains,
@@ -400,7 +400,7 @@ func TestCorpusSignalRefreshPersistsOnlySuccessfulCompleteScan(t *testing.T) {
 	refresh.scanAndPublish(t.Context())
 	stored, attempts, replacements := repository.snapshot()
 	if attempts != 1 || replacements != 1 || stored.CompletedAtUnixMilli != now.UnixMilli() ||
-		len(stored.Citations) != 2 || !stored.WordFormsReady || stored.Spelling["golang"] != 4 ||
+		len(stored.Graph.Edges) != 2 || !stored.WordFormsReady || stored.Spelling["golang"] != 4 ||
 		!stored.HostLinksReady || stored.HostLinks.RowDefinition != hostlinks.HostReferenceRowDefinition {
 		t.Fatalf("successful checkpoint = %#v, %d, %d", stored, attempts, replacements)
 	}
@@ -490,9 +490,9 @@ func TestCorpusSignalCheckpointKeepsAuthorityAndTrustPolicyConsistent(t *testing
 		stored.TrustBlend != trust.first.Blend {
 		t.Fatalf("stored trust policy = %#v", stored)
 	}
-	wantAuthority, err := hostrank.ComputeDomainAuthority(
+	wantAuthority, err := hostrank.ComputeGraphAuthority(
 		t.Context(),
-		stored.Citations,
+		stored.Graph,
 		hostrank.DomainOptions{
 			TrustedDomains: trust.first.Domains,
 			TrustBlend:     trust.first.Blend,

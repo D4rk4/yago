@@ -3,6 +3,7 @@ package corpussignals
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -72,6 +73,36 @@ func TestDomainGraphRunsAggregateAndRecover(t *testing.T) {
 	loaded, found, err := repository.Load(t.Context())
 	if err != nil || !found || !reflect.DeepEqual(loaded.Graph, graph) {
 		t.Fatalf("reopened graph = %#v, %t, %v", loaded.Graph, found, err)
+	}
+}
+
+func TestDomainGraphRunsMergeAcrossFlushes(t *testing.T) {
+	storage, err := boltvault.Open(filepath.Join(t.TempDir(), "graph.db"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = storage.Close() })
+	repository, err := Open(storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	builder, err := repository.BeginDomainGraph(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range graphRunEntries + 100 {
+		if err := builder.AddPage(t.Context(), fmt.Sprintf("https://s-%d.example/", index), []hostrank.Citation{{TargetURL: "https://target.test/", Confidence: 1}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	graph, err := builder.Finish(t.Context())
+	if err != nil || len(graph.Edges) != graphRunEntries+100 {
+		t.Fatalf("merged graph edges = %d, %v", len(graph.Edges), err)
+	}
+	for index := 1; index < len(graph.Edges); index++ {
+		if !edgeBefore(graph.Edges[index-1], graph.Edges[index]) {
+			t.Fatalf("graph edges out of order at %d", index)
+		}
 	}
 }
 

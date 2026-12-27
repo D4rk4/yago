@@ -70,7 +70,7 @@ func TestCorpusSignalRefreshFailedPassRecordsNoGeneration(t *testing.T) {
 	stopped.scanAndPublish(cancelled)
 	stopped.scanAndPublish(t.Context())
 	stopped.scanAndPublish(t.Context())
-	if got := corpus.scans.Load(); got != 2 {
-		t.Fatalf("scans after a cancelled pass = %d, want 2", got)
+	if got := corpus.scans.Load(); got != 1 {
+		t.Fatalf("scans after a cancelled pass = %d, want 1", got)
 	}
 }

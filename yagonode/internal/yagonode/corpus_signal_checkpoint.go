@@ -85,7 +85,13 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 	trustPolicy := r.currentTrustPolicy()
 	if !slices.Equal(checkpoint.TrustDomains, trustPolicy.Domains) ||
 		checkpoint.TrustBlend != trustPolicy.Blend {
-		authority, computeErr := r.computeAuthority(ctx, checkpoint.Citations, trustPolicy)
+		var authority hostrank.AuthorityTable
+		var computeErr error
+		if checkpoint.Graph.Domains != nil {
+			authority, computeErr = r.computeGraphAuthority(ctx, checkpoint.Graph, trustPolicy)
+		} else {
+			authority, computeErr = r.computeAuthority(ctx, checkpoint.Citations, trustPolicy)
+		}
 		if computeErr != nil {
 			slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", computeErr))
 
@@ -112,6 +118,7 @@ func (r *corpusSignalRefresh) restoreCheckpoint(ctx context.Context) time.Durati
 
 func (r *corpusSignalRefresh) acceptCheckpoint(checkpoint corpussignals.Checkpoint) {
 	r.citations = checkpoint.Citations
+	r.domainGraph = checkpoint.Graph
 	r.citationsReady = true
 	r.spellingVocabulary = checkpoint.Spelling
 	r.wordFormsVocabulary = checkpoint.WordForms
