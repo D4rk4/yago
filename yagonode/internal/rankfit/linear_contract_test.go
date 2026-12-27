@@ -454,6 +454,8 @@ func TestLinearModelFormatsPreserveMissingEvidenceSemantics(t *testing.T) {
 	}
 	assertMissingLinearContribution(t, legacy, group, true)
 	assertMissingLinearContribution(t, neutral, group, false)
+	assertMissingLinearContribution(t, legacy.WithNeutralMissingEvidence(), group, false)
+	assertMissingLinearContribution(t, neutral.WithNeutralMissingEvidence(), group, false)
 	encodedLegacy, err := json.Marshal(legacy)
 	if err != nil || !strings.Contains(string(encodedLegacy), linearLambdaRankLegacyFormat) {
 		t.Fatalf("legacy encoding = %s, %v", encodedLegacy, err)
