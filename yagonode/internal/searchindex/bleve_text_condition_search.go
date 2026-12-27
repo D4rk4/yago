@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/blevesearch/bleve/v2"
 )
@@ -29,7 +30,7 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 	maximumHits int,
 ) (SearchResultSet, []string, error) {
 	searchContext, cancel := context.WithTimeoutCause(
-		ctx, completeDiskSearchMaximumDuration, ErrCompleteSearchBudgetExceeded,
+		ctx, textConditionScanBudget(ctx, time.Now()), ErrCompleteSearchBudgetExceeded,
 	)
 	defer cancel()
 	scan := textConditionScan{
@@ -98,6 +99,15 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 		Total:   scan.total,
 		Facets:  scan.facets.groups(),
 	}, scan.orphans, nil
+}
+
+func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
+	deadline, hasDeadline := ctx.Deadline()
+	if !hasDeadline {
+		return completeDiskSearchMaximumDuration
+	}
+	remaining := deadline.Sub(now)
+	return min(completeDiskSearchMaximumDuration, remaining-remaining/4)
 }
 
 type textConditionScan struct {
