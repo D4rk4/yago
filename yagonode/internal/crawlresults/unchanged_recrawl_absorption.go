@@ -29,10 +29,11 @@ func (c *IngestConsumer) absorbComparedDocument(
 	if !comparable || !hasDocument(delivery.Batch.Document) {
 		return false
 	}
+	document := c.prepareDocument(&delivery, delivery.Batch.Document)
 	changed, documents := c.absorbUnchangedRecrawls(
 		ctx,
 		[]IngestDelivery{delivery},
-		[]documentstore.Document{documentFromIngestWithSafety(delivery.Batch.Document, c.safety)},
+		[]documentstore.Document{document},
 		reservation,
 	)
 	if len(changed) == 1 && c.storeReservedDocumentGroup(ctx, changed, documents, reservation) {

@@ -39,6 +39,9 @@ func coalesceIngestDeliveries(deliveries []IngestDelivery) []IngestDelivery {
 		coalesced[position].Nak = func(ctx context.Context) error {
 			return settleIngestDeliveries(ctx, group, false)
 		}
+		coalesced[position].Reject = func(ctx context.Context, rule string) error {
+			return rejectIngestDeliveries(ctx, group, rule)
+		}
 	}
 
 	return coalesced
@@ -72,5 +75,15 @@ func settleIngestDeliveries(ctx context.Context, deliveries []IngestDelivery, ac
 		}
 	}
 
+	return first
+}
+
+func rejectIngestDeliveries(ctx context.Context, deliveries []IngestDelivery, rule string) error {
+	var first error
+	for _, delivery := range deliveries {
+		if err := rejectIngestDelivery(ctx, delivery, rule); err != nil && first == nil {
+			first = err
+		}
+	}
 	return first
 }

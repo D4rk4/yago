@@ -16,11 +16,52 @@ import (
 // document-at-a-time ingest the crawl bottleneck (PERF-05).
 const ingestMicroBatch = 64
 
-// absorbGroup absorbs the deliveries as one unit: admission gates run per
-// delivery, the surviving documents are stored and indexed together, and the
-// per-delivery tail (metadata, postings, ack) runs for everything that made it
-// through. A single delivery takes the plain absorb path unchanged.
+// absorbGroup absorbs regular deliveries before metadata-only empty renders.
+// Each group uses the same admission, storage, and settlement path.
 func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery) {
+	if len(group) == 0 {
+		return
+	}
+	regular, empty := c.partitionEmptyRenders(group)
+	if len(regular) == 0 {
+		c.absorbIntakeGroup(ctx, empty, true)
+		return
+	}
+	if len(empty) == 0 {
+		c.absorbIntakeGroup(ctx, regular, false)
+		return
+	}
+	retried := false
+	for index := range regular {
+		delivery := &regular[index]
+		nak := delivery.Nak
+		if nak != nil {
+			delivery.Nak = func(ctx context.Context) error {
+				retried = true
+				return nak(ctx)
+			}
+		}
+		leaseLost := delivery.LeaseLost
+		if leaseLost != nil {
+			delivery.LeaseLost = func(ctx context.Context) error {
+				retried = true
+				return leaseLost(ctx)
+			}
+		}
+	}
+	c.absorbIntakeGroup(ctx, regular, false)
+	if retried {
+		c.redeliverGroup(ctx, empty, "prior intake group deferred", nil)
+		return
+	}
+	c.absorbIntakeGroup(ctx, empty, true)
+}
+
+func (c *IngestConsumer) absorbIntakeGroup(
+	ctx context.Context,
+	group []IngestDelivery,
+	emptyRenders bool,
+) {
 	if len(group) == 1 {
 		c.absorb(ctx, group[0])
 
@@ -29,35 +70,19 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 	group, releases := authorizeIngestGroup(ctx, group)
 	defer releaseIngestGroup(releases)
 
-	admitted := make([]IngestDelivery, 0, len(group))
-	for _, delivery := range group {
-		if c.passesGates(ctx, delivery) && c.admitRedirectSource(ctx, delivery) {
-			admitted = append(admitted, delivery)
-		}
-	}
-	admitted = c.prepareIngestEvidence(ctx, admitted)
-	admitted = c.absorbNotModifiedDeliveries(ctx, admitted)
+	admitted := c.admitIntakeGroup(ctx, group)
 	if containsRedirectObservation(admitted) {
 		c.absorbRedirectGroup(ctx, admitted)
 		return
 	}
+	if emptyRenders {
+		admitted = c.beginObservations(ctx, admitted)
+	}
 	admitted = coalesceIngestDeliveries(admitted)
-	regular := make([]IngestDelivery, 0, len(admitted))
-	removals := make([]IngestDelivery, 0, len(admitted))
-	for _, delivery := range admitted {
-		if delivery.Batch.Removed {
-			removals = append(removals, delivery)
-			continue
-		}
-		regular = append(regular, delivery)
-	}
-	for _, delivery := range c.beginObservations(ctx, removals) {
-		c.purgeRemoval(ctx, delivery)
-	}
-	if !c.admitStorageGrowth(ctx, regular) {
+	regular, ready := c.prepareIntakeObservations(ctx, admitted)
+	if !ready {
 		return
 	}
-	regular = c.beginObservations(ctx, regular)
 	reservation, err := c.reserveIngestDocumentLineages(ctx, regular)
 	if err != nil {
 		c.redeliverGroup(ctx, regular, "document lineage reservation", err)
@@ -65,7 +90,15 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 		return
 	}
 	defer c.releaseIngestDocumentLineages(reservation)
+	regular = c.preserveTextOnEmptyPage(ctx, regular)
+	c.absorbReservedIntakeGroup(ctx, regular, reservation)
+}
 
+func (c *IngestConsumer) absorbReservedIntakeGroup(
+	ctx context.Context,
+	regular []IngestDelivery,
+	reservation documentstore.DocumentLineageReservation,
+) {
 	withDocs := make([]IngestDelivery, 0, len(regular))
 	docs := make([]documentstore.Document, 0, len(regular))
 	tail := make([]IngestDelivery, 0, len(regular))
@@ -76,7 +109,7 @@ func (c *IngestConsumer) absorbGroup(ctx context.Context, group []IngestDelivery
 
 			continue
 		}
-		doc := documentFromIngestWithSafety(batch.Document, c.safety)
+		doc := c.prepareDocument(&delivery, batch.Document)
 		withDocs = append(withDocs, delivery)
 		docs = append(docs, doc)
 	}
@@ -147,6 +180,7 @@ func (c *IngestConsumer) absorbReservedTailGroup(
 // its group's stores committed.
 func (c *IngestConsumer) finishAbsorbed(ctx context.Context, delivery IngestDelivery) {
 	batch := delivery.Batch
+	c.observeQualityDemotion(delivery)
 	if c.observer != nil {
 		c.observer.ObserveAbsorbed(
 			len(batch.Document.ExtractedText),
@@ -319,6 +353,7 @@ func (c *IngestConsumer) storeReservedDocumentGroup(
 
 		return false
 	}
+	clearGroupRefusedQualityEvidence(deliveries, receipt)
 	docs = c.committedDocuments(receipt, docs)
 	if projection.replay {
 		docs = projection.documents

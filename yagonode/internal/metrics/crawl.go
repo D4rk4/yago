@@ -13,6 +13,7 @@ type CrawlMetrics struct {
 	postings           prometheus.Counter
 	conditionalRecrawl conditionalRecrawlOutcomes
 	unchangedRecrawls  prometheus.Counter
+	qualityOutcomes    qualityOutcomes
 }
 
 func NewCrawlMetrics(registry prometheus.Registerer) *CrawlMetrics {
@@ -66,6 +67,7 @@ func NewCrawlMetrics(registry prometheus.Registerer) *CrawlMetrics {
 		postings:           postings,
 		conditionalRecrawl: newConditionalRecrawlOutcomes(registry),
 		unchangedRecrawls:  newUnchangedRecrawls(registry),
+		qualityOutcomes:    newQualityOutcomes(registry),
 	}
 }
 

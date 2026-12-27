@@ -70,6 +70,38 @@ func TestAnalyzeMeasuresSymbolsNumbersAndNormalizedTokens(t *testing.T) {
 	}
 }
 
+func TestAnalyzeCountsRepeatedPhraseAtTextBoundaries(t *testing.T) {
+	phrase := "the copper valve is open"
+	middle := "at night engineers inspect pressure gauges before maintenance begins on the western plant"
+	for _, tc := range []struct {
+		name string
+		text string
+		want float64
+	}{
+		{"distinct final phrase", phrase + " " + middle + " " + "the copper valve is closed", 0},
+		{"repeated final phrase", phrase + " " + middle + " " + phrase, 20.0 / 117},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Analyze(tc.text).RepetitionFraction; got != tc.want {
+				t.Fatalf("repetition fraction = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAnalyzeSymbolOnlyTextHasNoRepetition(t *testing.T) {
+	symbols := Analyze(strings.Repeat("... ", minScoredWords))
+	if !symbols.Known || symbols.RepetitionFraction != 0 || symbols.Score != -1 {
+		t.Fatalf("Analyze(symbols) = %#v", symbols)
+	}
+	prose := Analyze(
+		"the cat and dog are in the house and sun bright alpha beta gamma delta epsilon zeta eta theta iota",
+	)
+	if !prose.Known || prose.RepetitionFraction != 0 || prose.Score != 1 {
+		t.Fatalf("Analyze(prose) = %#v", prose)
+	}
+}
+
 func TestNormalizedWord(t *testing.T) {
 	for input, want := range map[string]string{
 		"«HELLO!»": "hello",

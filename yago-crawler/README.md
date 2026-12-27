@@ -171,6 +171,11 @@ Observation times do not guarantee global ordering across crawler clocks or a re
 Document ingest includes the fetched URL and any resolved
 `rel=canonical` URL found in the page, plus page-provided description
 metadata and bounded image URL/alt metadata when available.
+The node can refuse a web page at its intake quality gate.
+The crawler records the page as fetched, not indexed, and records the refusal rule.
+A title, heading, or image can admit a page without extracted words.
+While the node quality gate is enabled, an empty render cannot replace stored text.
+A refusal does not replace an earlier stored version.
 When a request redirects, ingest also includes the requested URL.
 The node schedules that requested URL.
 A redirect removes the stored validators of the requested URL, so its next recrawl is unconditional.

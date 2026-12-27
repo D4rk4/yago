@@ -73,6 +73,18 @@ The registry publishes:
   results from the crawl fleet (`crawl_ingest_batches_total`,
   `crawl_ingest_deferrals_total`, `crawl_ingest_content_bytes_total`,
   `crawl_ingest_urls_total`, `crawl_ingest_postings_total`).
+- **Crawl quality** — refusals use `crawl_ingest_low_quality_total` and
+  `crawl_ingest_quality_refusals_total{rule}`. Rules are `empty`, `lorem-ipsum`,
+  `repeated-ngram`, and `other`. `crawl_ingest_quality_demotions_total{cause}`
+  counts absorbed documents with a quality-score reduction. Causes are
+  `function-words`, `symbols`, `alphabetic`, `repetition`, and `other`.
+  Causes can overlap and do not represent separate ranking penalties.
+  A zero quality weight disables the ranking effect, not the evidence counter.
+  Reduction counts are per completed delivery before acknowledgment. Unchanged
+  recrawls can count. A retry after an acknowledgment failure can count again.
+  Refusal counts are recorded when the node refuses a delivery. When one
+  microbatch combines deliveries of one source URL, they count as one refusal.
+  These series have no URL labels.
 - **Conditional recrawl** — due recrawl orders published with a conditional
   fetch, and not-modified observations the node recorded or refused
   (`crawl_recrawl_conditional_fetches_total`,

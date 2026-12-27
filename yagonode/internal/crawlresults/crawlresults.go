@@ -10,6 +10,7 @@ import (
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
 	"github.com/D4rk4/yago/yagomodel"
+	"github.com/D4rk4/yago/yagonode/internal/contentprior"
 	"github.com/D4rk4/yago/yagonode/internal/contentsafety"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/rwi"
@@ -39,6 +40,8 @@ type IngestDelivery struct {
 	absorbedRevision       *yagocrawlcontract.DocumentRevision
 	observationEvidence    *observationCandidate
 	coalescedEvidence      []observationCandidate
+	qualityEvidence        *contentprior.Evidence
+	emptyPage              bool
 }
 
 type IngestStream interface {
