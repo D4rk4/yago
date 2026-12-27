@@ -214,7 +214,8 @@ func TestBleveFilterUpgradeChecksOrphanPresence(t *testing.T) {
 	delete(directory.documents, id)
 	failure := errors.New("presence failure")
 	directory.presenceErr = failure
-	if _, _, err := index.upgradeBleveFilterBatch(
+	if _, _, err := testUpgradeBleveFilterBatch(
+		index,
 		t.Context(),
 		[]string{id},
 	); !errors.Is(
@@ -227,7 +228,8 @@ func TestBleveFilterUpgradeChecksOrphanPresence(t *testing.T) {
 		t.Fatalf("entry after presence error = %v, %v", held, err)
 	}
 	directory.presenceErr = nil
-	if written, skipped, err := index.upgradeBleveFilterBatch(
+	if written, skipped, err := testUpgradeBleveFilterBatch(
+		index,
 		t.Context(),
 		[]string{id},
 	); err != nil || written != 1 ||
@@ -245,7 +247,8 @@ func TestBleveFilterUpgradeRetainsUnverifiedAbsence(t *testing.T) {
 	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
 	delete(index.documents.(*fakeDocumentDirectory).documents, id)
 	index.documentPresence = nil
-	if written, skipped, err := index.upgradeBleveFilterBatch(
+	if written, skipped, err := testUpgradeBleveFilterBatch(
+		index,
 		t.Context(),
 		[]string{id},
 	); err != nil || written != 0 ||
@@ -265,7 +268,8 @@ func TestBleveFilterUpgradeStopsAfterPresenceCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	index.documentPresence = filterUpgradePresenceCancellation{cancel: cancel}
-	if _, _, err := index.upgradeBleveFilterBatch(
+	if _, _, err := testUpgradeBleveFilterBatch(
+		index,
 		ctx,
 		[]string{id},
 	); !errors.Is(
