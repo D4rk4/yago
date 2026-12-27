@@ -358,6 +358,23 @@ func queryMeaningIndex(
 	return index
 }
 
+func queryMeaningURLs(t *testing.T, index searchindex.SearchIndex, query string) []string {
+	t.Helper()
+	request, err := searchcore.ParsePublicRequest(searchcore.Request{Query: query, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := NewSearcher(index).Search(t.Context(), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	urls := make([]string, 0, len(response.Results))
+	for _, result := range response.Results {
+		urls = append(urls, result.URL)
+	}
+	return urls
+}
+
 func testQueryMeaningCases(t *testing.T, index searchindex.SearchIndex) {
 	t.Helper()
 	for _, tc := range queryMeaningCases {
