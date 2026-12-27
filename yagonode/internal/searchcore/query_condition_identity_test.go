@@ -71,7 +71,7 @@ func TestLiteralShapesRejectIncompleteAndNonWordTokens(t *testing.T) {
 		value string
 		want  bool
 	}{
-		{"a/b", true}, {"alpha/beta", false}, {"a/!", false}, {"a/b/c", false},
+		{"a/b", true}, {"alpha/beta", false}, {"a/!", false}, {"!/a", false}, {"a/b/c", false},
 	} {
 		if got := adjacentLiteralShape(tc.value); got != tc.want {
 			t.Errorf("adjacentLiteralShape(%q) = %t, want %t", tc.value, got, tc.want)

@@ -85,16 +85,7 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 	negative := strings.HasPrefix(token, "-")
 	value := strings.TrimPrefix(strings.TrimPrefix(token, "-"), "+")
 	if quotedQueryCondition(value) {
-		phrase := strings.ToLower(strings.TrimSpace(value[1 : len(value)-1]))
-		if negative {
-			appendNonempty(&p.ExcludePhrases, phrase)
-			return true
-		}
-		if value[0] == '\'' && len(querymatch.SurfaceWords(phrase)) < 2 {
-			return false
-		}
-		appendNonempty(&p.RequiredPhrases, phrase)
-		return false
+		return p.addQuotedQueryCondition(value, negative)
 	}
 	if negative && hasJoinedToken(value) {
 		appendNonempty(&p.ExcludedLiterals, value)
@@ -109,6 +100,18 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 	return false
 }
 
+func (p *ParsedQuery) addQuotedQueryCondition(value string, negative bool) bool {
+	phrase := strings.ToLower(strings.TrimSpace(value[1 : len(value)-1]))
+	if negative {
+		appendNonempty(&p.ExcludePhrases, phrase)
+		return true
+	}
+	if value[0] != '\'' || len(querymatch.SurfaceWords(phrase)) >= 2 {
+		appendNonempty(&p.RequiredPhrases, phrase)
+	}
+	return false
+}
+
 func quotedQueryCondition(value string) bool {
 	return len(value) > 1 && (value[0] == '"' || value[0] == '\'') &&
 		value[len(value)-1] == value[0]
@@ -118,7 +121,8 @@ func adjacentLiteralShape(value string) bool {
 	parts := strings.FieldsFunc(value, func(character rune) bool {
 		return strings.ContainsRune("-/&", character)
 	})
-	if len(parts) != 2 || !querymatch.WordRunesOnly(parts[0]) || !querymatch.WordRunesOnly(parts[1]) {
+	if len(parts) != 2 || !querymatch.WordRunesOnly(parts[0]) ||
+		!querymatch.WordRunesOnly(parts[1]) {
 		return false
 	}
 

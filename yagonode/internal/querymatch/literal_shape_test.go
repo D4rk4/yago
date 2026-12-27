@@ -20,9 +20,15 @@ func TestExcludedLiteralUsesItsShape(t *testing.T) {
 		{"real-time", "real distant time", false},
 		{"node.js", "node js guide", true},
 		{"node.js", "node distant js", false},
+		{"amber", "amber's guide", true},
+		{"amber", "ambergris guide", false},
+		{"amber", "amber guide", true},
 		{"", "text", false},
 	} {
-		if got := AnyFieldMatchesExcludedLiteral([]string{test.text}, test.literal); got != test.want {
+		if got := AnyFieldMatchesExcludedLiteral(
+			[]string{test.text},
+			test.literal,
+		); got != test.want {
 			t.Errorf("literal %q in %q = %t, want %t", test.literal, test.text, got, test.want)
 		}
 	}
@@ -33,9 +39,19 @@ func TestExactLiteralShape(t *testing.T) {
 		value string
 		want  bool
 	}{
-		{".net", true}, {".9", false}, {".n9", false},
-		{"c#", true}, {"c++", true}, {"-#", false}, {"#", false},
-		{"2.4", true}, {"2..4", false}, {"2.a", false}, {"2", false},
+		{".net", true},
+		{".", false},
+		{"", false},
+		{".9", false},
+		{".n9", false},
+		{"c#", true},
+		{"c++", true},
+		{"-#", false},
+		{"#", false},
+		{"2.4", true},
+		{"2..4", false},
+		{"2.a", false},
+		{"2", false},
 	} {
 		if got := ExactLiteralShape(test.value); got != test.want {
 			t.Errorf("shape %q = %t, want %t", test.value, got, test.want)

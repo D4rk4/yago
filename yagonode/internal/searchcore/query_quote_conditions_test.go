@@ -24,7 +24,12 @@ func TestQuotedQueryConditionsDistinguishSingleWords(t *testing.T) {
 			if !slices.Equal(parsed.Terms, test.terms) ||
 				!slices.Equal(parsed.RequiredPhrases, test.required) ||
 				!slices.Equal(parsed.ExcludePhrases, test.excluded) {
-				t.Fatalf("terms = %q, required = %q, excluded = %q", parsed.Terms, parsed.RequiredPhrases, parsed.ExcludePhrases)
+				t.Fatalf(
+					"terms = %q, required = %q, excluded = %q",
+					parsed.Terms,
+					parsed.RequiredPhrases,
+					parsed.ExcludePhrases,
+				)
 			}
 		})
 	}

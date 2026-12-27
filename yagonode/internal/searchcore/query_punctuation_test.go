@@ -13,6 +13,21 @@ func TestNormalizeTextQuerySeparatesCompoundDashes(t *testing.T) {
 	}
 }
 
+func TestNormalizeTextQueryKeepsOnlyNegativeJoinedTokens(t *testing.T) {
+	for _, test := range []struct {
+		query string
+		want  string
+	}{
+		{"amber -real-time", "amber -real-time"},
+		{"amber real-time", "amber real time"},
+		{`amber -"real-time"`, `amber -"real time"`},
+	} {
+		if got := NormalizeTextQuery(test.query); got != test.want {
+			t.Errorf("normalized query = %q, want %q", got, test.want)
+		}
+	}
+}
+
 func TestParseTextQuerySeparatesUnicodeDashes(t *testing.T) {
 	parsed := ParseTextQuery(`гном-гномыч альфа—бета -legacy–system`)
 	if want := []string{"гном", "гномыч", "альфа", "бета"}; !slices.Equal(parsed.Terms, want) {
