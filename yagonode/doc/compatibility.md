@@ -79,10 +79,43 @@ allowlists before the capability flag or work endpoints become active.
 
 ## Search Surfaces
 
-All three result surfaces apply `site:` to the exact normalized host and the
-equivalent host with one leading `www.` label. Other subdomains are excluded. A
-modifier-only request remains keyword-seeded and returns the existing add-word
-hint rather than scanning the corpus.
+All search surfaces apply a positive `site:` to the exact normalized host and
+its equivalent host with one leading `www.` label. Other subdomains are
+excluded. A negative `-site:` excludes the named host and its subdomains.
+Exclusions treat the bare and `www.` forms as equivalent. Tavily
+`exclude_domains` uses the same exclusion rule and merges with `-site:`.
+An exclusion wins when it overlaps an inclusion.
+
+A closed quoted phrase requires its words in order in one field. Punctuation
+between adjacent words is allowed. A negative quoted phrase excludes the whole
+phrase, not each word. A phrase cannot cross field boundaries. An unclosed
+positive quote does not create a required phrase. An unclosed negative quote
+excludes the remaining ordinary words. A negative joined token excludes its
+whole joined form, not its individual words.
+
+Negative `inurl:`, `tld:`, `filetype:`, `language:`, and `author:` modifiers
+exclude matching values. Unknown language does not match a language exclusion.
+`-near` excludes the ordinary word `near`. `-/date` is ignored. A modifier-only
+request remains keyword-seeded and returns the existing add-word hint.
+
+A sole one-character word is searched. Significant uppercase short words,
+numbers, and joined token forms also retain their conditions. A lowercase
+one-character word inside a longer query can remain optional. It does not
+currently change ranking. A bare word does not match only its `#` or `+` form.
+
+For peer rows, a required phrase must appear in the title or snippet when page
+checks are disabled. When page checks are enabled, fetched page text can also
+confirm it. A snippet can show another part of a confirmed page. Web rows use
+their visible title and snippet. A visible negative phrase or joined token
+rejects a row. A kept row does not prove that the condition is absent from an
+unchecked page body.
+
+A normal bounded lookahead can report a lower-bound total without a failure.
+The portal labels that count as at least the reported value. YaCy JSON, RSS,
+and HTML use the `X-Yago-Total-Relation: lower-bound` header for this case.
+A stop-word-only phrase can scan the full local index. A search budget end
+marks the confirmed results as partial. Existing indexes remain usable without
+a rebuild for these conditions.
 
 | Surface | Path | Methods | Status | Behavior |
 | --- | --- | --- | --- | --- |
@@ -122,9 +155,12 @@ never runs Solr/Lucene (ADR-0012). Interop is verified from both directions:
   drives `/yacy/search.html` with a multi-word query and parses the raw body with
   the same `yagoproto.ParseSearchResponse` reader used for outbound peer replies.
 
-The swarm searcher sends content words, or all words if none remain. Word
-hashes and negotiated evidence requirements use the same words. Evidence
-ordinals refer to the original word positions. Multiword primary calls request
+The swarm searcher sends content words. When a longer word exists, it omits
+one-character words from peer requests. If no content word remains, it sends
+the eligible longer words, or all words when none are longer. Word hashes and
+negotiated evidence requirements use the same words. These peer words do not
+replace the user conditions. The source checks above apply after peer retrieval.
+Evidence ordinals refer to the original word positions. Multiword primary calls request
 `abstracts=auto` and reuse those abstracts without exact-term probes. A second
 round runs only below 10 unique first-round rows. It excludes returned URLs and
 sends at most one stock-compatible request per peer. The join budget is 65,536

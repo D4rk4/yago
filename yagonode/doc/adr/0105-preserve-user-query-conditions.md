@@ -1,0 +1,90 @@
+# 0105. Preserve user query conditions
+
+Date: 2026-12-27
+
+## Status
+
+Accepted
+
+## Context
+
+The public query parser removed one-character words when longer words existed.
+It also treated a negative site modifier as a positive constraint. A quoted
+phrase supplied a ranking preference but did not require the phrase. A negative
+phrase excluded each word instead of the complete phrase.
+
+Existing Bleve indexes do not store term-vector positions for search fields.
+The document store retains the text needed to check a phrase. Rebuilding the
+index would require an independent mapping and migration decision. YaCy peers
+use word hashes and do not index one-character words with longer query words.
+
+## Decision
+
+Keep user conditions separate from the peer word selection. Require a closed
+positive quoted phrase in one field value. Exclude a closed negative phrase as a
+whole. Match ordered adjacent words with Unicode normalization and case folding.
+Allow punctuation between those words. Do not join text across field values.
+An unclosed positive quote is not a phrase. An unclosed negative quote excludes
+the remaining ordinary words.
+
+Preserve significant one-character words, numbers, and joined token forms.
+A sole one-character word remains searchable. A bare word does not match only
+its `#` or `+` form. Some lowercase one-character words inside longer queries
+remain optional and do not change ranking. An experiment that added those words
+to the existing optional expansion path did not improve recall on 600 queries.
+It reduced English NDCG@10 for one query. Do not use that variant.
+
+Apply negative `site:`, `inurl:`, `tld:`, `filetype:`, `language:`, and
+`author:` constraints to matching results. Unknown language remains eligible.
+A negative site excludes the host family and treats bare and `www.` forms as
+equivalent. Positive `site:` admits only the exact host and its `www.` form.
+`-near` excludes the word `near`. `-/date` is ignored.
+
+Use the existing index to retrieve candidates. Verify required and excluded
+conditions against stored text before admission. Preserve the conditions in
+relaxed and fuzzy retrieval. Keep expansion terms optional. Without facets,
+stop after the requested rows and one confirmed lookahead row. Mark the total
+as a lower bound. This stop is not a failure. A budget end returns confirmed
+rows with partial coverage and a lower-bound total.
+
+Send peer-compatible words and apply user conditions after peer retrieval.
+A peer row must show a required phrase in its title or snippet when page checks
+are disabled. Eligible fetched page text can also confirm it. A snippet can
+show a different passage. Web rows use their visible title and snippet. Reject
+a visible negative condition. A kept row does not prove that the condition is
+absent from an unchecked body. Use the same text matcher for each source.
+
+Include the new conditions in cache and continuation identities. Label
+lower-bound totals on human search pages and in the YaCy response header. Keep
+the YaCy JSON and RSS body shapes unchanged.
+
+## Alternatives considered
+
+- Add phrase positions to the index. Existing indexes would need a rebuild.
+- Trust an all-word match as phrase proof. It can admit a different word order or
+  words from separate fields.
+- Require negative phrases to be absent from every remote page. Some sources
+  expose only a title and snippet. This would reject all such rows.
+- Scan every matching document to count phrase results. A frequent phrase can
+  make the count dominate response time. Confirmed lookahead bounds this work.
+
+## Consequences
+
+Existing indexes remain usable without a schema change. Phrase checks can read
+full stored documents. A stop-word-only phrase can scan the complete index.
+The search budget can therefore end before the scan completes.
+
+On 20,000 synthetic disk documents, a frequent phrase returned ten rows after
+11 document loads. Its p50 was 11.336 ms and its p95 was 30.470 ms. The
+ordinary query loaded ten documents, with p50 10.716 ms and p95 56.526 ms.
+Each case used nine samples, so p95 was the maximum. A stop-word-only phrase
+with ten sparse matches loaded all 20,000 documents. Its p50 was 486.605 ms
+and its p95 was 547.634 ms. These measurements do not predict production time.
+
+## Research
+
+- [YaCy QueryGoal](https://github.com/yacy/yacy_search_server/blob/master/source/net/yacy/search/query/QueryGoal.java)
+- [YaCy Tokenizer](https://github.com/yacy/yacy_search_server/blob/master/source/net/yacy/document/Tokenizer.java)
+- [YaCy Word](https://github.com/yacy/yacy_search_server/blob/master/source/net/yacy/kelondro/data/word/Word.java)
+- [Bleve query documentation](https://blevesearch.com/docs/Query/)
+- [Using Additional Indexes for Fast Full-Text Search of Phrases That Contain Frequently Used Words](https://arxiv.org/abs/1801.09079)
