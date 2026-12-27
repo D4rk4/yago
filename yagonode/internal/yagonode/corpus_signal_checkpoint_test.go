@@ -95,11 +95,20 @@ func copyCorpusSignalCheckpoint(checkpoint corpussignals.Checkpoint) corpussigna
 	domains := append([]string(nil), checkpoint.TrustDomains...)
 
 	return corpussignals.Checkpoint{
-		Authority: authority, Citations: citations, Graph: hostrank.DomainGraph{Domains: slices.Clone(checkpoint.Graph.Domains), Edges: slices.Clone(checkpoint.Graph.Edges)}, Spelling: spelling, WordForms: forms,
-		WordFormsReady: checkpoint.WordFormsReady,
-		HostLinks:      hostlinks.CloneGraph(checkpoint.HostLinks),
-		HostLinksReady: checkpoint.HostLinksReady, TrustDomains: domains,
-		TrustBlend: checkpoint.TrustBlend, CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
+		Authority: authority,
+		Citations: citations,
+		Graph: hostrank.DomainGraph{
+			Domains: slices.Clone(checkpoint.Graph.Domains),
+			Edges:   slices.Clone(checkpoint.Graph.Edges),
+		},
+		Spelling:             spelling,
+		WordForms:            forms,
+		WordFormsReady:       checkpoint.WordFormsReady,
+		HostLinks:            hostlinks.CloneGraph(checkpoint.HostLinks),
+		HostLinksReady:       checkpoint.HostLinksReady,
+		TrustDomains:         domains,
+		TrustBlend:           checkpoint.TrustBlend,
+		CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
 	}
 }
 

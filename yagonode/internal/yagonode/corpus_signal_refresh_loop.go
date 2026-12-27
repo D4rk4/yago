@@ -19,6 +19,7 @@ const (
 	maximumDocumentAuthorityLinks      = 65_536
 	defaultCorpusSignalRefreshInterval = 10 * time.Minute
 	corpusSignalRefreshFailedMessage   = "corpus signal refresh scan failed"
+	corpusSignalGraphLimitedMessage    = "domain graph evidence exceeded limits"
 	hostAuthorityRefreshFailedMessage  = "host authority refresh failed"
 	spellMinTermFrequency              = 2
 	spellVocabularyTerms               = 8_192
@@ -115,7 +116,7 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) time.Duration 
 	}
 
 	pacing := newCorpusSignalScanPacing(r.currentTime)
-	if r.publishCorpusScan(ctx, pacing, generation, known) {
+	if r.publishCorpusScan(ctx, pacing) {
 		r.scannedInput = corpusSignalScannedInput{generation: generation, recorded: true}
 	}
 
@@ -125,8 +126,6 @@ func (r *corpusSignalRefresh) scanAndPublish(ctx context.Context) time.Duration 
 func (r *corpusSignalRefresh) publishCorpusScan(
 	ctx context.Context,
 	pacing *corpusSignalScanPacing,
-	generation uint64,
-	generationKnown bool,
 ) bool {
 	graphRepository, closeGraphRepository, err := r.graphRepository()
 	if err != nil {
@@ -145,23 +144,15 @@ func (r *corpusSignalRefresh) publishCorpusScan(
 		wordFormsFrequency = spellcheck.NewFrequencySynopsis(wordFormsVocabularyTerms)
 	}
 	hostLinkAccumulator := hostLinkAccumulator{incoming: map[string]map[string]hostLinkReference{}}
+	droppedLinks := 0
 	err = scanCorpusSignalDocuments(
 		ctx,
 		r.documents,
 		pacing,
 		func(doc documentstore.Document) (bool, error) {
-			if len(doc.Outlinks) > maximumDocumentAuthorityLinks || len(doc.OutboundAnchors) > maximumDocumentAuthorityLinks {
-				return false, fmt.Errorf("domain graph page exceeds %d links", maximumDocumentAuthorityLinks)
-			}
-			var pageCitations []hostrank.Citation
-			visitDocumentAuthorityCitations(doc, func(citation hostrank.Citation) {
-				pageCitations = append(pageCitations, citation)
-			})
-			sourceURL := doc.NormalizedURL
-			if sourceURL == "" {
-				sourceURL = doc.CanonicalURL
-			}
-			if err := builder.AddPage(ctx, sourceURL, pageCitations); err != nil {
+			dropped, err := addCorpusGraphPage(ctx, builder, doc)
+			droppedLinks += dropped
+			if err != nil {
 				return false, err
 			}
 			collectDocumentHostLinks(&hostLinkAccumulator, doc)
@@ -173,12 +164,6 @@ func (r *corpusSignalRefresh) publishCorpusScan(
 	)
 	if err != nil {
 		slog.WarnContext(ctx, corpusSignalRefreshFailedMessage, slog.Any("error", err))
-
-		return false
-	}
-
-	if current, known := corpusSignalInputGeneration(r.documents); generationKnown && known && current != generation {
-		slog.WarnContext(ctx, corpusSignalRefreshFailedMessage, slog.String("error", "corpus changed during scan"))
 		return false
 	}
 	graph, err := builder.Finish(ctx)
@@ -186,6 +171,7 @@ func (r *corpusSignalRefresh) publishCorpusScan(
 		slog.WarnContext(ctx, corpusSignalRefreshFailedMessage, slog.Any("error", err))
 		return false
 	}
+	logCorpusGraphDrops(ctx, droppedLinks, builder.Drops())
 	trustPolicy := r.currentTrustPolicy()
 	authority, err := r.computeGraphAuthority(ctx, graph, trustPolicy)
 	if err != nil {
@@ -194,54 +180,120 @@ func (r *corpusSignalRefresh) publishCorpusScan(
 		return false
 	}
 	spellingVocabulary := prunedVocabulary(spellFrequency.Frequencies())
-	wordFormsVocabulary := map[string]int{}
-	wordFormsReady := wordFormsFrequency != nil
-	if wordFormsReady {
-		wordFormsVocabulary = wordFormsFrequency.Frequencies()
-	}
+	wordFormsVocabulary, wordFormsReady := corpusWordForms(wordFormsFrequency)
 	hostLinkGraph := hostlinks.Graph{
 		RowDefinition: hostlinks.HostReferenceRowDefinition,
 		LinkedHosts:   hostLinkGraphHosts(hostLinkAccumulator.incoming),
 	}
 	checkpoint := r.checkpointWithTrustPolicy(corpussignals.Checkpoint{
-		Authority: authority, Citations: []hostrank.Citation{}, Graph: graph, Spelling: spellingVocabulary,
-		WordForms: wordFormsVocabulary, WordFormsReady: wordFormsReady,
-		HostLinks: hostLinkGraph, HostLinksReady: true,
+		Authority:            authority,
+		Citations:            []hostrank.Citation{},
+		Graph:                graph,
+		Spelling:             spellingVocabulary,
+		WordForms:            wordFormsVocabulary,
+		WordFormsReady:       wordFormsReady,
+		HostLinks:            hostLinkGraph,
+		HostLinksReady:       true,
 		CompletedAtUnixMilli: r.currentTime().UnixMilli(),
 	}, trustPolicy)
 	if ctx.Err() != nil {
 		return false
 	}
-	r.persistCheckpoint(ctx, checkpoint)
-	r.acceptCheckpoint(checkpoint)
+	persisted := r.persistCheckpoint(ctx, checkpoint)
+	r.acceptCheckpoint(checkpoint, persisted)
 
-	return true
+	return persisted || r.checkpoints == nil
+}
+
+func addCorpusGraphPage(
+	ctx context.Context,
+	builder *corpussignals.DomainGraphBuilder,
+	doc documentstore.Document,
+) (int, error) {
+	citations, dropped := boundedDocumentAuthorityCitations(doc)
+	sourceURL := doc.NormalizedURL
+	if sourceURL == "" {
+		sourceURL = doc.CanonicalURL
+	}
+	if err := builder.AddPage(ctx, sourceURL, citations); err != nil {
+		return dropped, fmt.Errorf("add page to domain graph: %w", err)
+	}
+	return dropped, nil
+}
+
+func corpusWordForms(frequency *spellcheck.FrequencySynopsis) (map[string]int, bool) {
+	if frequency == nil {
+		return map[string]int{}, false
+	}
+	return frequency.Frequencies(), true
+}
+
+func logCorpusGraphDrops(
+	ctx context.Context,
+	droppedLinks int,
+	drops corpussignals.DomainGraphDrops,
+) {
+	if droppedLinks+drops.PageTargets+drops.Domains+drops.Votes+drops.Edges == 0 {
+		return
+	}
+	slog.WarnContext(ctx, corpusSignalGraphLimitedMessage,
+		slog.Int("documentLinks", droppedLinks),
+		slog.Int("pageTargets", drops.PageTargets),
+		slog.Int("domainVotes", drops.Domains),
+		slog.Int("votes", drops.Votes),
+		slog.Int("edges", drops.Edges))
 }
 
 func (r *corpusSignalRefresh) publishAuthority(ctx context.Context) {
 	if r.hostRank == nil || !r.citationsReady {
 		return
 	}
-	trustPolicy := r.currentTrustPolicy()
-	var table hostrank.AuthorityTable
-	var err error
-	if r.domainGraph.Domains != nil {
-		table, err = r.computeGraphAuthority(ctx, r.domainGraph, trustPolicy)
-	} else {
-		table, err = r.computeAuthority(ctx, r.citations, trustPolicy)
-	}
-	if err != nil {
-		slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", err))
-
-		return
-	}
-	checkpoint := r.checkpointWithTrustPolicy(corpussignals.Checkpoint{
-		Authority: table, Citations: r.citations, Graph: r.domainGraph, Spelling: r.spellingVocabulary,
+	checkpoint := corpussignals.Checkpoint{
+		Citations: r.citations, Graph: r.domainGraph, Spelling: r.spellingVocabulary,
 		WordForms: r.wordFormsVocabulary, WordFormsReady: r.wordFormsReady,
 		HostLinks: r.hostLinkGraph, HostLinksReady: r.hostLinksReady,
 		CompletedAtUnixMilli: r.completedAtUnixMilli,
-	}, trustPolicy)
-	r.persistCheckpoint(ctx, checkpoint)
+	}
+	if r.domainGraph.Domains == nil {
+		if repository, ok := r.checkpoints.(*corpussignals.CheckpointRepository); ok {
+			loaded, found, err := repository.Load(ctx)
+			if err != nil || !found {
+				slog.WarnContext(
+					ctx,
+					corpusSignalCheckpointLoadFailedMessage,
+					slog.Any("error", err),
+				)
+				r.scannedInput.recorded = false
+				return
+			}
+			checkpoint = loaded
+		}
+	}
+	trustPolicy := r.currentTrustPolicy()
+	var table hostrank.AuthorityTable
+	var err error
+	if checkpoint.Graph.Domains != nil {
+		table, err = r.computeGraphAuthority(ctx, checkpoint.Graph, trustPolicy)
+	} else {
+		table, err = r.computeAuthority(ctx, checkpoint.Citations, trustPolicy)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, hostAuthorityRefreshFailedMessage, slog.Any("error", err))
+		return
+	}
+	checkpoint.Authority = table
+	checkpoint = r.checkpointWithTrustPolicy(checkpoint, trustPolicy)
+	persisted := r.persistAuthorityCheckpoint(ctx, checkpoint)
+	if _, ok := r.checkpoints.(*corpussignals.CheckpointRepository); ok {
+		if persisted {
+			r.domainGraph = hostrank.DomainGraph{}
+		} else {
+			r.domainGraph = checkpoint.Graph
+		}
+	}
+	if !persisted && r.checkpoints != nil {
+		r.scannedInput.recorded = false
+	}
 	r.hostRank.Store(table)
 }
 
@@ -261,7 +313,11 @@ func (r *corpusSignalRefresh) computeAuthority(
 	return table, nil
 }
 
-func (r *corpusSignalRefresh) computeGraphAuthority(ctx context.Context, graph hostrank.DomainGraph, policy hosttrust.Policy) (hostrank.AuthorityTable, error) {
+func (r *corpusSignalRefresh) computeGraphAuthority(
+	ctx context.Context,
+	graph hostrank.DomainGraph,
+	policy hosttrust.Policy,
+) (hostrank.AuthorityTable, error) {
 	table, err := hostrank.ComputeGraphAuthority(ctx, graph, hostrank.DomainOptions{
 		TrustedDomains: policy.Domains, TrustBlend: policy.Blend,
 	})

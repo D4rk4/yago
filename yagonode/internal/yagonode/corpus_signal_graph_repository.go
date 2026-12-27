@@ -1,6 +1,8 @@
 package yagonode
 
 import (
+	"fmt"
+
 	"github.com/D4rk4/yago/yagonode/internal/corpussignals"
 	"github.com/D4rk4/yago/yagonode/internal/memvault"
 )
@@ -11,12 +13,12 @@ func (r *corpusSignalRefresh) graphRepository() (*corpussignals.CheckpointReposi
 	}
 	storage, err := memvault.Open(0)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("open temporary graph vault: %w", err)
 	}
 	repository, err := corpussignals.Open(storage)
 	if err != nil {
 		_ = storage.Close()
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("open temporary graph repository: %w", err)
 	}
 	return repository, func() { _ = storage.Close() }, nil
 }

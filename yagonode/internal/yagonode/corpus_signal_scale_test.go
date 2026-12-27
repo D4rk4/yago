@@ -18,7 +18,10 @@ func TestCorpusSignalRefreshIncludesAllIndependentDomainEdges(t *testing.T) {
 		}
 	}
 	holder := hostrank.NewHolder()
-	refresh := &corpusSignalRefresh{documents: &countedCorpus{documents: documents}, hostRank: holder}
+	refresh := &corpusSignalRefresh{
+		documents: &countedCorpus{documents: documents},
+		hostRank:  holder,
+	}
 	refresh.scanAndPublish(t.Context())
 	table := holder.Current()
 	if len(table) != edges*2 {
