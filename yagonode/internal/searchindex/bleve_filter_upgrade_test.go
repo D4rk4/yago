@@ -222,6 +222,70 @@ func (directory *synchronizedFilterDirectory) replace(document documentstore.Doc
 	directory.document, directory.found = document, found
 }
 
+func TestBleveFilterUpgradePreparesDocumentsBeforeMutationLock(t *testing.T) {
+	document := filterParityDocuments()[0]
+	document.Headings = []string{"original heading"}
+	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
+	want, err := newBleveFilterDocument(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	index.mutationMu.Lock()
+	stored, skip, err := index.readBleveFilterUpgradeDocument(t.Context(), documentID(document))
+	if err == nil && !skip {
+		document.Headings[0] = "replacement heading"
+	}
+	index.mutationMu.Unlock()
+	if err != nil || skip {
+		t.Fatalf("read upgrade document: skipped %t, error %v", skip, err)
+	}
+	written, err := index.commitBleveFilterUpgrade(
+		t.Context(),
+		[]bleveFilterUpgradeDocument{stored},
+	)
+	if err != nil || written != 1 {
+		t.Fatalf("commit upgrade document: written %d, error %v", written, err)
+	}
+	held, err := diskShard(index.shards, documentID(document)).Document(documentID(document))
+	if err != nil || held == nil || filterUpgradeCandidate(held) != want.Candidate {
+		t.Fatalf("prepared candidate changed after the read: document %v, error %v", held, err)
+	}
+}
+
+func TestBleveFilterUpgradeDefersPreparationErrorsUntilRecheck(t *testing.T) {
+	for _, current := range []bool{false, true} {
+		t.Run(fmt.Sprintf("current=%t", current), func(t *testing.T) {
+			document := filterParityDocuments()[0]
+			index := newFilterUpgradeFixture(t, []documentstore.Document{document})
+			invalid := document
+			invalid.FirstSeenAt = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
+			index.documents.(*fakeDocumentDirectory).documents[documentID(document)] = invalid
+			stored, skip, err := index.readBleveFilterUpgradeDocument(
+				t.Context(),
+				documentID(document),
+			)
+			if err != nil || skip {
+				t.Fatalf("read upgrade document: skipped %t, error %v", skip, err)
+			}
+			if current {
+				if err := index.Index(t.Context(), document); err != nil {
+					t.Fatal(err)
+				}
+			}
+			written, err := index.commitBleveFilterUpgrade(
+				t.Context(),
+				[]bleveFilterUpgradeDocument{stored},
+			)
+			if current && (err != nil || written != 0) {
+				t.Fatalf("current document: written %d, error %v", written, err)
+			}
+			if !current && (err == nil || written != 0) {
+				t.Fatalf("invalid document: written %d, error %v", written, err)
+			}
+		})
+	}
+}
+
 func TestBleveFilterUpgradeSerializesIndexMutations(t *testing.T) {
 	for _, action := range []string{"update", "delete"} {
 		t.Run(action, func(t *testing.T) {

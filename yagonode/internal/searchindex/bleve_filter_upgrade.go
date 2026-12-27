@@ -252,9 +252,11 @@ func waitBleveFilterUpgrade(ctx context.Context, pause time.Duration) error {
 }
 
 type bleveFilterUpgradeDocument struct {
-	id       string
-	document documentstore.Document
-	found    bool
+	id             string
+	document       documentstore.Document
+	indexed        bleveDocument
+	preparationErr error
+	found          bool
 }
 
 func (b *BleveDiskIndex) readBleveFilterUpgradeDocument(
@@ -292,7 +294,11 @@ func (b *BleveDiskIndex) readBleveFilterUpgradeDocument(
 			return bleveFilterUpgradeDocument{}, true, nil
 		}
 	}
-	return bleveFilterUpgradeDocument{id: id, document: doc, found: found}, false, nil
+	stored := bleveFilterUpgradeDocument{id: id, document: doc, found: found}
+	if found {
+		stored.indexed, stored.preparationErr = newBleveFilterDocument(doc)
+	}
+	return stored, false, nil
 }
 
 func (b *BleveDiskIndex) commitBleveFilterUpgrade(
@@ -332,15 +338,14 @@ func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 			written++
 			continue
 		}
-		indexed, err := newBleveFilterDocument(stored.document)
-		if err != nil {
-			return 0, fmt.Errorf("prepare filter upgrade document: %w", err)
+		if stored.preparationErr != nil {
+			return 0, fmt.Errorf("prepare filter upgrade document: %w", stored.preparationErr)
 		}
 		if err := stageBleveFilterDocument(
 			batch,
 			shard,
 			stored.id,
-			indexed,
+			stored.indexed,
 			stored.document,
 		); err != nil {
 			return 0, fmt.Errorf("stage filter upgrade document: %w", err)
