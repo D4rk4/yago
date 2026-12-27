@@ -35,4 +35,15 @@ before duplicate consolidation. Normal lookahead is not a search failure. A full
 page with a lower-bound total offers the next page within the 500-result window.
 An empty conditional window that remains open does not prove that no matches
 exist. A stop-word-only phrase can scan the whole index and reach the search
-budget. Existing indexes do not need a rebuild for these conditions.
+budget. Existing indexes do not need a blocking rebuild for these conditions.
+
+The node adds filter postings to older disk indexes in the background. Search
+remains available during this upgrade. A restart continues the upgrade. The node
+keeps an unreadable document as an unversioned candidate and logs its count.
+Filtered searches can use more reads until the upgrade completes.
+
+The disk search scan has a 100,000-hit limit and a five-second maximum budget.
+A completed row window remains available when the count stops at a limit. The
+response then gives a lower-bound total without facet groups. A full later count
+page at the hit limit also gives a lower bound. A facet dimension with more than
+16,384 distinct labels is omitted. Other completed dimensions remain exact.
