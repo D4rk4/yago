@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
@@ -90,6 +91,9 @@ func TestJSONEndpointReturnsYaCySearchShape(t *testing.T) {
 	}
 	if item := channel.Items[1]; item.PubDate != "" {
 		t.Fatalf("unknown publication item = %#v", item)
+	}
+	if count := strings.Count(rec.Body.String(), `"pubDate":`); count != 1 {
+		t.Fatalf("pubDate members = %d, want 1 for the dated item only", count)
 	}
 	if search.got.SiteHost != "example.org" ||
 		search.got.Limit != publicSearchLimitCap ||

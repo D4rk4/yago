@@ -38,7 +38,7 @@ type jsonItem struct {
 	Link        string `json:"link"`
 	Code        string `json:"code"`
 	Description string `json:"description"`
-	PubDate     string `json:"pubDate"`
+	PubDate     string `json:"pubDate,omitempty"`
 	Size        string `json:"size"`
 	SizeName    string `json:"sizename"`
 	GUID        string `json:"guid"`
