@@ -46,6 +46,8 @@ type Checkpoint struct {
 	GraphSlot            int                     `json:"graph_slot,omitempty"`
 	GraphDomains         int                     `json:"graph_domains,omitempty"`
 	GraphEdges           int                     `json:"graph_edges,omitempty"`
+	AuthoritySlot        int                     `json:"authority_slot,omitempty"`
+	Generation           uint64                  `json:"generation,omitempty"`
 }
 
 type checkpointRecord struct {
@@ -143,6 +145,18 @@ func (r *CheckpointRepository) Replace(ctx context.Context, checkpoint Checkpoin
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if checkpoint.Graph.Domains != nil {
+		header := checkpoint
+		header.Authority = hostrank.AuthorityTable{}
+		header.Citations = []hostrank.Citation{}
+		header.GraphSlot = 1
+		header.AuthoritySlot = 1
+		header.GraphDomains = len(checkpoint.Graph.Domains)
+		header.GraphEdges = len(checkpoint.Graph.Edges)
+		if err := validateCheckpointRecord(
+			checkpointRecord{Format: graphCheckpointFormat, Checkpoint: header},
+		); err != nil {
+			return err
+		}
 		if err := r.writeDomainGraph(ctx, &checkpoint); err != nil {
 			return err
 		}
@@ -166,6 +180,9 @@ func (r *CheckpointRepository) Replace(ctx context.Context, checkpoint Checkpoin
 		return fmt.Errorf("persist corpus signal checkpoint: %w", err)
 	}
 
+	if checkpoint.GraphSlot != 0 {
+		r.cleanPublishedGraphChunks(ctx, checkpoint)
+	}
 	return nil
 }
 
@@ -174,8 +191,7 @@ func validateCheckpointRecord(record checkpointRecord) error {
 		return fmt.Errorf("unsupported corpus signal checkpoint format %q", record.Format)
 	}
 	checkpoint := record.Checkpoint
-	if record.Format == checkpointFormat && (checkpoint.GraphSlot != 0 || checkpoint.GraphDomains != 0 || checkpoint.GraphEdges != 0) ||
-		record.Format == graphCheckpointFormat && (checkpoint.GraphSlot < 1 || checkpoint.GraphSlot > 2 || checkpoint.GraphDomains < 0 || checkpoint.GraphDomains > maximumGraphDomains || checkpoint.GraphEdges < 0 || checkpoint.GraphEdges > maximumGraphEdges) {
+	if !validGraphCheckpointHeader(record) {
 		return fmt.Errorf("invalid domain graph checkpoint")
 	}
 	if err := validateCheckpointCollections(checkpoint); err != nil {
@@ -281,11 +297,25 @@ func cloneCheckpoint(checkpoint Checkpoint) Checkpoint {
 	}
 
 	return Checkpoint{
-		Authority: authority, Citations: citations, Spelling: spelling, WordForms: wordForms,
-		WordFormsReady: checkpoint.WordFormsReady, HostLinks: hostLinks,
-		HostLinksReady: checkpoint.HostLinksReady, TrustDomains: trustDomains,
-		TrustBlend: checkpoint.TrustBlend, CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
-		Graph: hostrank.DomainGraph{Domains: slices.Clone(checkpoint.Graph.Domains), Edges: slices.Clone(checkpoint.Graph.Edges)}, GraphSlot: checkpoint.GraphSlot, GraphDomains: checkpoint.GraphDomains, GraphEdges: checkpoint.GraphEdges,
+		Authority:            authority,
+		Citations:            citations,
+		Spelling:             spelling,
+		WordForms:            wordForms,
+		WordFormsReady:       checkpoint.WordFormsReady,
+		HostLinks:            hostLinks,
+		HostLinksReady:       checkpoint.HostLinksReady,
+		TrustDomains:         trustDomains,
+		TrustBlend:           checkpoint.TrustBlend,
+		CompletedAtUnixMilli: checkpoint.CompletedAtUnixMilli,
+		Graph: hostrank.DomainGraph{
+			Domains: slices.Clone(checkpoint.Graph.Domains),
+			Edges:   slices.Clone(checkpoint.Graph.Edges),
+		},
+		GraphSlot:     checkpoint.GraphSlot,
+		GraphDomains:  checkpoint.GraphDomains,
+		GraphEdges:    checkpoint.GraphEdges,
+		AuthoritySlot: checkpoint.AuthoritySlot,
+		Generation:    checkpoint.Generation,
 	}
 }
 

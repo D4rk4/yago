@@ -21,54 +21,67 @@ func BenchmarkDomainGraphScale(b *testing.B) {
 			}
 			b.ResetTimer()
 			for range b.N {
-				path := filepath.Join(b.TempDir(), "graph.db")
-				storage, err := boltvault.Open(path, 0)
-				if err != nil {
-					b.Fatal(err)
-				}
-				repository, err := Open(storage)
-				if err != nil {
-					b.Fatal(err)
-				}
-				builder, err := repository.BeginDomainGraph(b.Context())
-				if err != nil {
-					b.Fatal(err)
-				}
-				for index, source := range sources {
-					if err := builder.AddPage(b.Context(), source, []hostrank.Citation{{TargetURL: targets[index], Confidence: 1}}); err != nil {
-						b.Fatal(err)
-					}
-				}
-				graph, err := builder.Finish(b.Context())
-				if err != nil {
-					b.Fatal(err)
-				}
-				authority, err := hostrank.ComputeGraphAuthority(b.Context(), graph, hostrank.DomainOptions{})
-				if err != nil {
-					b.Fatal(err)
-				}
-				checkpoint := validCheckpoint()
-				checkpoint.Graph = graph
-				checkpoint.Authority = authority
-				if err := repository.Replace(b.Context(), checkpoint); err != nil {
-					b.Fatal(err)
-				}
-				used, err := storage.UsedBytes(b.Context())
-				if err != nil {
-					b.Fatal(err)
-				}
-				if err := storage.Close(); err != nil {
-					b.Fatal(err)
-				}
-				file, err := os.Stat(path)
-				if err != nil {
-					b.Fatal(err)
-				}
-				b.ReportMetric(float64(len(graph.Edges)), "retained-edges")
-				b.ReportMetric(float64(len(authority)), "domains")
-				b.ReportMetric(float64(used), "vault-live-bytes")
-				b.ReportMetric(float64(file.Size()), "vault-file-bytes")
+				benchmarkDomainGraphBuild(b, sources, targets)
 			}
 		})
 	}
+}
+
+func benchmarkDomainGraphBuild(b *testing.B, sources, targets []string) {
+	b.Helper()
+	path := filepath.Join(b.TempDir(), "graph.db")
+	storage, err := boltvault.Open(path, 0)
+	if err != nil {
+		b.Fatal(err)
+	}
+	repository, err := Open(storage)
+	if err != nil {
+		b.Fatal(err)
+	}
+	builder, err := repository.BeginDomainGraph(b.Context())
+	if err != nil {
+		b.Fatal(err)
+	}
+	for index, source := range sources {
+		if err := builder.AddPage(
+			b.Context(),
+			source,
+			[]hostrank.Citation{{TargetURL: targets[index], Confidence: 1}},
+		); err != nil {
+			b.Fatal(err)
+		}
+	}
+	graph, err := builder.Finish(b.Context())
+	if err != nil {
+		b.Fatal(err)
+	}
+	authority, err := hostrank.ComputeGraphAuthority(
+		b.Context(),
+		graph,
+		hostrank.DomainOptions{},
+	)
+	if err != nil {
+		b.Fatal(err)
+	}
+	checkpoint := validCheckpoint()
+	checkpoint.Graph = graph
+	checkpoint.Authority = authority
+	if err := repository.Replace(b.Context(), checkpoint); err != nil {
+		b.Fatal(err)
+	}
+	used, err := storage.UsedBytes(b.Context())
+	if err != nil {
+		b.Fatal(err)
+	}
+	if err := storage.Close(); err != nil {
+		b.Fatal(err)
+	}
+	file, err := os.Stat(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportMetric(float64(len(graph.Edges)), "retained-edges")
+	b.ReportMetric(float64(len(authority)), "domains")
+	b.ReportMetric(float64(used), "vault-live-bytes")
+	b.ReportMetric(float64(file.Size()), "vault-file-bytes")
 }
