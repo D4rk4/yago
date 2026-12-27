@@ -116,6 +116,22 @@ func TestResultSatisfiesBracketedIPv6DomainConstraint(t *testing.T) {
 	}
 }
 
+func TestDomainConstraintRejectsMalformedURLAndAcceptsIPv6URL(t *testing.T) {
+	result := Result{URL: "https://[2001:db8::1]/reference"}
+	if ResultSatisfiesDomainConstraints(
+		Request{IncludeDomains: []string{"https://[broken"}},
+		result,
+	) {
+		t.Fatal("malformed domain constraint matched")
+	}
+	if !ResultSatisfiesDomainConstraints(
+		Request{IncludeDomains: []string{"https://[2001:DB8::1]/path"}},
+		result,
+	) {
+		t.Fatal("IPv6 URL constraint did not match")
+	}
+}
+
 func TestResultSatisfiesEquivalentExcludedDomains(t *testing.T) {
 	for _, constraint := range []string{"example.org", "WWW.EXAMPLE.ORG", ".example.org", "https://WWW.Example.org:8443/path"} {
 		for _, tc := range []struct {
@@ -245,6 +261,76 @@ func TestDomainFilterStartsRelationForExcludedModifier(t *testing.T) {
 			if response.TotalResults != 1 || response.Availability.TotalLowerBound != tc.want ||
 				response.Availability.Exhausted != tc.input.Availability.Exhausted {
 				t.Fatalf("response = %#v", response)
+			}
+		})
+	}
+}
+
+func TestDomainFilterStartsRelationForEachExcludedMetadataField(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		request Request
+		blocked Result
+	}{
+		{"url", Request{ExcludedInURL: []string{"forum"}}, Result{URL: "https://example.test/forum"}},
+		{"tld", Request{ExcludedTLD: []string{"test"}}, Result{URL: "https://blocked.test/"}},
+		{"file type", Request{ExcludedFileTypes: []string{"pdf"}}, Result{URL: "https://example.test/file.pdf"}},
+		{"language", Request{ExcludedLanguages: []string{"fr"}}, Result{URL: "https://example.test/", Language: "fr"}},
+		{"author", Request{ExcludedAuthors: []string{"writer"}}, Result{URL: "https://example.test/", Author: "writer"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allowed := Result{URL: "https://allowed.example/"}
+			input := Response{Results: []Result{tc.blocked, allowed}, TotalResults: 4}
+			filtered := responseSatisfyingDomainConstraints(tc.request, input)
+			if len(filtered.Results) != 1 || filtered.Results[0].URL != allowed.URL ||
+				filtered.TotalResults != 1 || !filtered.Availability.TotalLowerBound {
+				t.Fatalf("filtered = %+v", filtered)
+			}
+			input.Results = []Result{allowed}
+			unchanged := responseSatisfyingDomainConstraints(tc.request, input)
+			if unchanged.TotalResults != input.TotalResults ||
+				unchanged.Availability.TotalLowerBound ||
+				len(unchanged.Results) != 1 ||
+				unchanged.Results[0].URL != allowed.URL {
+				t.Fatalf("unchanged = %+v", unchanged)
+			}
+		})
+	}
+}
+
+func TestDomainFilterDistinguishesNegativeSiteFromDomainExclusion(t *testing.T) {
+	blocked := Result{URL: "https://blocked.example/"}
+	allowed := Result{URL: "https://allowed.example/"}
+	for _, tc := range []struct {
+		name      string
+		request   Request
+		results   []Result
+		total     int
+		wantTotal int
+		wantLower bool
+	}{
+		{"negative site with unseen rows", Request{Query: "amber -site:blocked.example"}, []Result{blocked, allowed}, 4, 1, true},
+		{"negative site complete", Request{Query: "amber -site:blocked.example"}, []Result{blocked, allowed}, 2, 1, false},
+		{"negative site accepts row", Request{Query: "amber -site:blocked.example"}, []Result{allowed}, 4, 4, false},
+		{"ordinary domain exclusion", Request{Query: "amber", ExcludeDomains: []string{"blocked.example"}}, []Result{blocked, allowed}, 4, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request := RequestWithParsedQuery(tc.request)
+			response := responseSatisfyingDomainConstraints(request, Response{
+				Results: tc.results, TotalResults: tc.total,
+				Availability: ResultAvailability{Exhausted: true},
+			})
+			if response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.wantLower ||
+				!response.Availability.Exhausted ||
+				response.UnprovenZero() {
+				t.Fatalf(
+					"total=%d lower=%t exhausted=%t unproven zero=%t",
+					response.TotalResults,
+					response.Availability.TotalLowerBound,
+					response.Availability.Exhausted,
+					response.UnprovenZero(),
+				)
 			}
 		})
 	}

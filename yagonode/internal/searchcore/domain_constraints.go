@@ -44,6 +44,10 @@ func resultSatisfiesExcludedMetadata(req Request, result Result, host string) bo
 			return false
 		}
 	}
+	return resultSatisfiesExcludedAttributes(req, result)
+}
+
+func resultSatisfiesExcludedAttributes(req Request, result Result) bool {
 	for _, value := range req.ExcludedFileTypes {
 		if value != "" && filetypeclass.Matches(result.URL, result.ContentType, value) {
 			return false
@@ -54,12 +58,15 @@ func resultSatisfiesExcludedMetadata(req Request, result Result, host string) bo
 			return false
 		}
 	}
-	for _, value := range req.ExcludedAuthors {
-		if value != "" && strings.Contains(strings.ToLower(result.Author), strings.ToLower(value)) {
+	return resultSatisfiesExcludedAuthors(req.ExcludedAuthors, result.Author)
+}
+
+func resultSatisfiesExcludedAuthors(authors []string, author string) bool {
+	for _, value := range authors {
+		if value != "" && strings.Contains(strings.ToLower(author), strings.ToLower(value)) {
 			return false
 		}
 	}
-
 	return true
 }
 
@@ -67,6 +74,11 @@ func hasExcludedMetadataModifier(req Request) bool {
 	return len(req.ExcludedInURL) > 0 || len(req.ExcludedTLD) > 0 ||
 		len(req.ExcludedFileTypes) > 0 || len(req.ExcludedLanguages) > 0 ||
 		len(req.ExcludedAuthors) > 0
+}
+
+func hasExcludedQueryModifier(req Request) bool {
+	return hasExcludedMetadataModifier(req) ||
+		len(ParseTextQuery(req.SubmittedText()).ExcludedDomains) > 0
 }
 
 func responseSatisfyingDomainConstraints(req Request, response Response) Response {
@@ -83,7 +95,7 @@ func responseSatisfyingDomainConstraints(req Request, response Response) Respons
 	if len(results) == len(response.Results) {
 		return response
 	}
-	if hasExcludedMetadataModifier(req) && response.TotalResults > len(response.Results) {
+	if response.TotalResults > len(response.Results) && hasExcludedQueryModifier(req) {
 		response.Availability.TotalLowerBound = true
 	}
 	response.Results = results
