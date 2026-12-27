@@ -124,35 +124,55 @@ refresh a page's rank.
 Inbound anchors are replaced atomically when a source page is recrawled. A
 target page picks up new anchor text through a background refresh that runs
 every ten seconds and re-indexes the page once for all sources that changed in
-the meantime. Links
-marked `nofollow`, `ugc`, or `sponsored` do not contribute ranking anchor text or
-authority. Domain authority uses a bounded in-process link graph with PageRank
-and TrustRank-style teleport evidence, distinct-source limits, and confidence.
-Graph refresh rejects invalid and same-domain links, then retains at most eight
-deterministic distinct source-page votes for each source-target domain edge.
-The resulting hash-priority sample stays within 16 MiB and holds at most 3,276
-cross-domain page votes, so high-volume sites and large document collections
-cannot create an unbounded or internal-link-dominated citation slice.
+the meantime. Links marked `nofollow`, `ugc`, or `sponsored` do not contribute ranking anchor
+text or authority. Internal links do not contribute authority. Each page supplies
+at most one vote for each target registrable domain. Each source domain supplies
+at most eight page votes to a target domain. Full-confidence votes have priority
+over weak votes at this limit. Earlier versions selected the eight pages by hash,
+so mixed-confidence edges can have different weights after an upgrade. Edge
+weight is the base-two logarithm of one plus the confidence sum.
 
-Authority, spelling, and optional swarm-morphology signals are collected in one
-completion-relative background pass. Its full-document view does not claim the
-interactive-read preference that briefly defers ingest writes. The next pass
-starts ten minutes after the previous pass finishes, so slow scans cannot form a
-continuous backlog. A trust-policy change recomputes authority from the retained
-citation sample and does not rescan the corpus. A due pass does not scan when
-no document write has completed since the last successful pass started. The
-first pass after a node start always scans. A failed or cancelled pass does not
-count as a successful pass.
+Authority, spelling, optional swarm morphology, and YaCy host links share one
+paced background pass. The pass reads documents in order, not at one point in
+time. Writes can occur between pages. A write during the pass causes another
+pass at the next interval. A due pass skips an unchanged corpus. The first due
+pass after node start always scans. A failed or canceled pass does not count as a
+successful pass. Trust changes read the saved graph and do not normally rescan documents.
+If the graph cannot be read, the next due pass scans the corpus again.
+Search requests read the published authority table without graph calculation.
 
-The last successfully completed pass is stored as one atomic vault checkpoint.
-It contains the bounded authority table, citation sample, spelling vocabulary,
-optional morphology vocabulary, trust policy, and completion time. The node
-loads and publishes it before search listeners open. A checkpoint younger than
-ten minutes postpones the first scan only until that pass would normally be due;
-an older or future-dated checkpoint is still published immediately but starts a
-replacement scan in the background. Enabling morphology when the checkpoint has
-no morphology vocabulary also starts an immediate scan. Failed or cancelled
-passes never replace the durable checkpoint.
+The graph admits at most 65,536 link occurrences per document after link-attribute
+filtering. It selects the lowest URLs in lexical order before it rejects internal
+or invalid targets. Repeated URLs and rejected targets can displace other links.
+The graph also admits at most 16,384 registrable targets per page, 2,000,000
+domains, 32,000,000 page votes, and 8,000,000 edges. It selects target domains
+in lexical order. It admits domains and votes in corpus scan order. It retains
+edges in ascending assigned source and target identifier order. Each identifier
+follows first admission in scan order. These rules are deterministic for the
+same scan order. The graph discards domains that have no retained edge. A limit
+does not stop the other signals. One warning reports `documentLinks`,
+`pageTargets`, `domainVotes`, `votes`, and `edges`. Document links and page
+targets count rejected or displaced occurrences. Domain votes and votes count
+rejected page votes. Edges count rejected distinct domain edges. Repeated
+discarded targets can increase the page-target count more than once.
+
+Sorted graph runs use bounded chunks in the vault. The authority table and graph
+use separate chunks and an atomic checkpoint pointer. A trust change writes a
+new authority generation and reuses graph chunks. Old chunks are removed after
+publication. A cleanup failure logs a warning. A later publication retries cleanup.
+The YaCy host-link snapshot is separate. It retains at most 4,096
+target hosts, 64 sources per target, and 32,768 references.
+
+The node loads the latest valid checkpoint before search listeners open. A
+checkpoint less than ten minutes old delays the first scan until its due time.
+An older or future-dated checkpoint starts a replacement scan immediately.
+Missing morphology or host links also starts an immediate scan. Version 1
+checkpoints load without migration. The next complete pass writes version 2.
+Version 0.0.101 refuses version 2 and rebuilds its older sampled checkpoint from
+the corpus. The first rollback scan can take time. If checkpoint persistence
+fails, the node logs a warning and keeps the new signals in memory. The next
+due pass retries persistence even when the corpus has not changed. A restart
+loads the previous durable checkpoint or rebuilds it.
 
 TrustRank teleport seeds are an operator policy stored in the node vault. The
 default policy is empty; operators can select a blend in `[0,1]` and at most 256

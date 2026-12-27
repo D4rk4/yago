@@ -122,3 +122,4 @@ version from `PATH`.
 | [0101](0101-prove-peer-rows-with-the-page-text-at-every-search-depth.md) | Prove peer rows with the page text at every search depth | Accepted |
 | [0102](0102-request-pages-from-stored-links.md) | Request pages from stored links | Accepted |
 | [0103](0103-combine-the-transactions-of-one-ingested-page.md) | Combine the transactions of one ingested page | Accepted |
+| [0109](0109-scale-domain-authority-graph.md) | Scale the domain authority graph | Accepted |

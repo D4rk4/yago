@@ -105,10 +105,11 @@ together, so upgrade a node and its crawlers to the same release.
   fuzzy-recovery deadline still allows HTTP 200 empty. Individual peer failures
   also allow it when the remote stage remains within its deadline and each
   requested query variant received at least one valid completed peer answer.
-- **Bounded search memory**: authority, spelling, and morphology statistics
-  refresh in a background corpus pass that uses at most a tenth of wall time
-  and survives restarts. A missing or outdated full-text index is rebuilt from
-  the document store at startup.
+- **Bounded search memory**: a paced corpus pass refreshes authority, spelling,
+  morphology, and host links. The authority graph uses compact vault chunks.
+  A limit logs the omitted evidence without stopping the other signals. The
+  saved snapshot survives restarts. A missing or outdated full-text index is
+  rebuilt from the document store at startup.
 - Search diagnostics record failure stages without query text, URLs,
   credentials, or peer identifiers.
 
