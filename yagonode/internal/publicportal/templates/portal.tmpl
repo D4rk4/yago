@@ -108,7 +108,7 @@ nav.pager { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0 0.5r
     <details class="ophelp">
       <summary>Search operators</summary>
       <ul>
-<li><code>"quoted phrase"</code> — prefer results where the words appear adjacently</li>
+<li><code>"quoted phrase"</code> — require the words in this order</li>
 <li><code>-word</code> — exclude a word</li>
 <li><code>site:example.org</code> — one host only</li>
 <li><code>inurl:blog</code> — URL must contain text</li>
@@ -133,7 +133,7 @@ nav.pager { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0 0.5r
   <p class="meta" role="status">No results matched. Did you mean <a href="{{.DidYouMeanURL}}">{{.DidYouMean}}</a>?</p>
   {{end}}
   {{if .Incomplete}}<p class="meta" role="status">Some enabled search sources were unavailable; {{if .Results}}this result window may be incomplete.{{else}}no complete result set is available. Please try again.{{end}}{{if .FederationUnavailable}} Peer federation was unavailable for part of this search.{{end}}{{if .PeersFailed}} {{.PeersFailed}} identified peer response(s) failed.{{end}}</p>{{end}}
-  <p class="meta" role="status">{{if .TotalResults}}Up to {{.TotalResults}} result(s) available in this search window{{else if .Incomplete}}No results are currently available{{else}}0 result(s){{end}} for “{{.Query}}”{{if $.Elapsed}} ({{$.Elapsed}}){{end}}.{{if .Results}} Showing {{$.ShownFrom}}–{{$.ShownTo}} on this page: {{.LocalCount}} from this node · {{.PeerCount}} from peers · {{.WebCount}} from the web.{{end}}</p>
+  <p class="meta" role="status">{{if .TotalResults}}{{if .Availability.TotalLowerBound}}At least{{else}}Up to{{end}} {{.TotalResults}} result(s) available in this search window{{else if .Incomplete}}No results are currently available{{else if .Availability.TotalLowerBound}}No confirmed results are available{{else}}0 result(s){{end}} for “{{.Query}}”{{if $.Elapsed}} ({{$.Elapsed}}){{end}}.{{if .Results}} Showing {{$.ShownFrom}}–{{$.ShownTo}} on this page: {{.LocalCount}} from this node · {{.PeerCount}} from peers · {{.WebCount}} from the web.{{end}}</p>
   {{if .UnconfirmedPage}}<p class="meta" role="status">This page is beyond the confirmed result window. Retry the search or return to a previous page.</p>{{end}}
   {{if .Hint}}<p class="meta" role="status">{{.Hint}}</p>{{end}}
   {{if .Facets}}<div class="serp-grid"><aside class="facets" aria-label="Filter results">
@@ -175,7 +175,7 @@ nav.pager { display: flex; align-items: center; gap: 1rem; margin: 1.5rem 0 0.5r
     {{if .Reasons}}<details><summary>Why this result?</summary><ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
   </li>
   {{else}}
-  {{if not (or $.Results.UnconfirmedPage $.Results.Incomplete)}}<p class="meta" role="status">Nothing found.</p>{{end}}
+  {{if not (or $.Results.UnconfirmedPage $.Results.Incomplete $.Results.Availability.TotalLowerBound)}}<p class="meta" role="status">Nothing found.</p>{{end}}
   {{end}}
   {{if .Results}}</ul>{{end}}
   {{end}}

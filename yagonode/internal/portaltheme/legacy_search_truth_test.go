@@ -25,6 +25,36 @@ func TestLegacyDefaultResultsGainIncompleteAndFacetScopeState(t *testing.T) {
 	}
 }
 
+func TestSavedThemeGetsLowerBoundAndPhraseWording(t *testing.T) {
+	body := `<li><code>"quoted phrase"</code> — prefer results where the words appear adjacently</li>` +
+		`{{#if results.totalResults}}Up to {{formatNumber results.totalResults}} ` +
+		`{{pluralize results.totalResults "result" "results"}} available in this search window`
+	repaired := repairLegacyPortalDocument(PageResults, body)
+	if !strings.Contains(repaired, "results.totalLowerBound") ||
+		!strings.Contains(repaired, "require the words in this order") {
+		t.Fatalf("repaired = %s", repaired)
+	}
+	if again := repairLegacyPortalDocument(PageResults, repaired); again != repaired {
+		t.Fatalf("repair is not idempotent: %s", again)
+	}
+}
+
+func TestSavedDefaultThemeRepairsLowerBoundZero(t *testing.T) {
+	body := `{{#if results.totalResults}}Up to {{formatNumber results.totalResults}} ` +
+		`{{pluralize results.totalResults "result" "results"}} available in this search window` +
+		`{{else}}{{#if results.incomplete}}No results are currently available{{else}}0 results{{/if}}{{/if}}` +
+		`{{#if results.unconfirmedPage}}{{else}}{{#if results.incomplete}}{{else}}` +
+		`<p class="meta" role="status">Nothing found.</p>{{/if}}{{/if}}`
+	repaired := repairLegacyPortalDocument(PageResults, body)
+	if !strings.Contains(repaired, "No confirmed results are available") ||
+		strings.Count(repaired, "results.totalLowerBound") != 3 {
+		t.Fatalf("repaired = %s", repaired)
+	}
+	if again := repairLegacyPortalDocument(PageResults, repaired); again != repaired {
+		t.Fatalf("repair is not idempotent: %s", again)
+	}
+}
+
 func TestSearchTruthRepairLeavesCustomThemeUntouched(t *testing.T) {
 	body := `<p>{{results.totalResults}}</p>`
 	if repaired := repairLegacySearchTruth(body); repaired != body {

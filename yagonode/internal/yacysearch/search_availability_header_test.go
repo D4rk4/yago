@@ -53,6 +53,49 @@ func TestUnprovenZeroIsLabelledWithoutChangingTheBody(t *testing.T) {
 // A search whose sources all answered and found nothing is a truthful zero. It
 // must carry no availability header at all, or every empty query would read as
 // a node malfunction.
+func TestLowerBoundTotalsAreMarkedWithoutFailure(t *testing.T) {
+	for _, format := range []string{"json", "rss", "html"} {
+		t.Run(format, func(t *testing.T) {
+			search := &fakeSearch{response: searchcore.Response{
+				Request: searchcore.Request{Query: "amber", Limit: 10}, TotalResults: 11,
+				Availability: searchcore.ResultAvailability{TotalLowerBound: true},
+				Results:      []searchcore.Result{{Title: "Amber", URL: "https://example.test/one"}},
+			}}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/yacysearch."+format+"?query=amber", nil)
+			switch format {
+			case "json":
+				jsonEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
+			case "rss":
+				rssEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
+			default:
+				htmlEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
+			}
+			if rec.Code != http.StatusOK || rec.Header().Get("X-Yago-Total-Relation") != "lower-bound" ||
+				rec.Header().Get(searchAvailabilityHeader) != "" || rec.Header().Get("Retry-After") != "" {
+				t.Fatalf("status=%d headers=%v", rec.Code, rec.Header())
+			}
+			if format == "html" && !strings.Contains(rec.Body.String(), "At least 11 results") {
+				t.Fatalf("html = %s", rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestLowerBoundZeroIsNotAnEmptyResultClaim(t *testing.T) {
+	search := &fakeSearch{response: searchcore.Response{
+		Availability: searchcore.ResultAvailability{TotalLowerBound: true, Exhausted: false},
+	}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/yacysearch.html?query=amber", nil)
+	htmlEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("X-Yago-Total-Relation") != "lower-bound" ||
+		!strings.Contains(rec.Body.String(), "No confirmed results are available") ||
+		strings.Contains(rec.Body.String(), "At least 0 results") {
+		t.Fatalf("status=%d headers=%v body=%s", rec.Code, rec.Header(), rec.Body.String())
+	}
+}
+
 func TestTruthfulZeroCarriesNoAvailabilityHeader(t *testing.T) {
 	search := &fakeSearch{response: searchcore.Response{
 		Availability: searchcore.ResultAvailability{Exhausted: true},

@@ -32,6 +32,7 @@ type htmlSearchPage struct {
 	JSONURL            string
 	OpenSearchURL      string
 	TotalResults       string
+	TotalLowerBound    bool
 	Elapsed            string
 	Recovered          bool
 	DidYouMean         string
@@ -116,7 +117,7 @@ var htmlSearchTemplate = template.Must(template.New("yacysearch").Parse(`<!docty
 <details>
 <summary>Search operators</summary>
 <ul>
-<li><code>"quoted phrase"</code> — prefer results where the words appear adjacently</li>
+<li><code>"quoted phrase"</code> — require the words in this order</li>
 <li><code>-word</code> — exclude a word</li>
 <li><code>site:example.org</code> — one host only</li>
 <li><code>inurl:blog</code> — URL must contain text</li>
@@ -132,7 +133,7 @@ var htmlSearchTemplate = template.Must(template.New("yacysearch").Parse(`<!docty
 <section id="results" tabindex="-1">
 <h1>Search for {{.Query}}</h1>
 {{if .Recovered}}<p role="status">No exact matches — showing close matches instead.{{if .DidYouMean}} Did you mean <a href="{{.DidYouMeanURL}}">{{.DidYouMean}}</a>?{{end}}</p>{{else if .DidYouMean}}<p role="status">No results matched. Did you mean <a href="{{.DidYouMeanURL}}">{{.DidYouMean}}</a>?</p>{{end}}
-<p role="status">{{.TotalResults}} results{{if .Elapsed}} ({{.Elapsed}}){{end}}</p>
+<p role="status">{{if .TotalLowerBound}}{{if eq .TotalResults "0"}}No confirmed results are available{{else}}At least {{.TotalResults}} results{{end}}{{else}}{{.TotalResults}} results{{end}}{{if .Elapsed}} ({{.Elapsed}}){{end}}</p>
 {{if .NavGroups}}
 <nav aria-label="Refine results">
 {{range .NavGroups}}<details>
@@ -289,16 +290,17 @@ func responseHTML(r *http.Request, resp searchcore.Response) htmlSearchPage {
 	query := resp.Request.SubmittedText()
 
 	page := htmlSearchPage{
-		Query:         query,
-		Resource:      string(resp.Request.Source),
-		ContentDomain: string(resp.Request.ContentDomain),
-		SearchURL:     searchBaseURL(r),
-		RSSURL:        requestBaseURL(r) + "/yacysearch.rss" + rawSearchURL[len(base):],
-		JSONURL:       requestBaseURL(r) + "/yacysearch.json" + rawSearchURL[len(base):],
-		OpenSearchURL: requestBaseURL(r) + "/opensearchdescription.xml",
-		TotalResults:  strconv.Itoa(resp.TotalResults),
-		Recovered:     resp.Recovered != "",
-		DidYouMean:    resp.DidYouMean,
+		Query:           query,
+		Resource:        string(resp.Request.Source),
+		ContentDomain:   string(resp.Request.ContentDomain),
+		SearchURL:       searchBaseURL(r),
+		RSSURL:          requestBaseURL(r) + "/yacysearch.rss" + rawSearchURL[len(base):],
+		JSONURL:         requestBaseURL(r) + "/yacysearch.json" + rawSearchURL[len(base):],
+		OpenSearchURL:   requestBaseURL(r) + "/opensearchdescription.xml",
+		TotalResults:    strconv.Itoa(resp.TotalResults),
+		TotalLowerBound: resp.Availability.TotalLowerBound,
+		Recovered:       resp.Recovered != "",
+		DidYouMean:      resp.DidYouMean,
 		Items: responseHTMLItems(
 			resp.Results,
 			resp.Request.Terms,
