@@ -41,11 +41,13 @@ func (probe filterUpgradeIndexProbe) Batch(batch *bleve.Batch) error {
 }
 
 type synchronizedFilterDirectory struct {
-	mu       sync.Mutex
-	document documentstore.Document
-	found    bool
-	read     chan struct{}
-	resume   chan struct{}
+	mu             sync.Mutex
+	document       documentstore.Document
+	found          bool
+	read           chan struct{}
+	resume         chan struct{}
+	presenceRead   chan struct{}
+	presenceResume chan struct{}
 }
 
 func (directory *synchronizedFilterDirectory) Document(
@@ -68,6 +70,24 @@ func (directory *synchronizedFilterDirectory) Count(context.Context) (int, error
 	return 1, nil
 }
 
+func (directory *synchronizedFilterDirectory) DocumentExists(
+	ctx context.Context,
+	_ string,
+) (bool, error) {
+	directory.mu.Lock()
+	found := directory.found
+	directory.mu.Unlock()
+	if directory.presenceRead != nil {
+		close(directory.presenceRead)
+		select {
+		case <-directory.presenceResume:
+		case <-ctx.Done():
+			return false, ctx.Err()
+		}
+	}
+	return found, nil
+}
+
 func (directory *synchronizedFilterDirectory) replace(document documentstore.Document, found bool) {
 	directory.mu.Lock()
 	defer directory.mu.Unlock()
@@ -88,7 +108,10 @@ func TestBleveFilterUpgradeSerializesIndexMutations(t *testing.T) {
 			index.documents = directory
 			upgradeDone := make(chan error, 1)
 			go func() {
-				_, err := index.upgradeBleveFilterBatch(t.Context(), []string{documentID(original)})
+				_, _, err := index.upgradeBleveFilterBatch(
+					t.Context(),
+					[]string{documentID(original)},
+				)
 				upgradeDone <- err
 			}()
 			<-directory.read
@@ -142,30 +165,54 @@ func TestBleveFilterUpgradeSerializesIndexMutations(t *testing.T) {
 }
 
 func TestBleveFilterUpgradeKeepsStoredDocumentAfterOrphanRead(t *testing.T) {
-	document := filterParityDocuments()[0]
-	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
-	directory := &synchronizedFilterDirectory{
-		read:   make(chan struct{}),
-		resume: make(chan struct{}),
-	}
-	index.documents = directory
-	upgradeDone := make(chan error, 1)
-	go func() {
-		_, err := index.upgradeBleveFilterBatch(t.Context(), []string{documentID(document)})
-		upgradeDone <- err
-	}()
-	<-directory.read
-	directory.replace(document, true)
-	close(directory.resume)
-	if err := <-upgradeDone; err != nil {
-		t.Fatal(err)
-	}
-	if err := index.Index(t.Context(), document); err != nil {
-		t.Fatal(err)
-	}
-	held, err := diskShard(index.shards, documentID(document)).Document(documentID(document))
-	if err != nil || held == nil {
-		t.Fatalf("document after pending first index write = %v, %v", held, err)
+	for _, writeFirst := range []bool{false, true} {
+		t.Run(fmt.Sprintf("index_before_recheck_%t", writeFirst), func(t *testing.T) {
+			document := filterParityDocuments()[0]
+			index := newFilterUpgradeFixture(t, []documentstore.Document{document})
+			directory := &synchronizedFilterDirectory{
+				read:           make(chan struct{}),
+				resume:         make(chan struct{}),
+				presenceRead:   make(chan struct{}),
+				presenceResume: make(chan struct{}),
+			}
+			index.documents = directory
+			index.documentPresence = directory
+			upgradeDone := make(chan error, 1)
+			go func() {
+				_, _, err := index.upgradeBleveFilterBatch(
+					t.Context(),
+					[]string{documentID(document)},
+				)
+				upgradeDone <- err
+			}()
+			<-directory.read
+			close(directory.resume)
+			<-directory.presenceRead
+			directory.replace(document, true)
+			if writeFirst {
+				if err := index.Index(t.Context(), document); err != nil {
+					t.Fatal(err)
+				}
+			}
+			close(directory.presenceResume)
+			if err := <-upgradeDone; err != nil {
+				t.Fatal(err)
+			}
+			if !writeFirst {
+				if err := index.Index(t.Context(), document); err != nil {
+					t.Fatal(err)
+				}
+			}
+			held, err := diskShard(
+				index.shards,
+				documentID(document),
+			).Document(documentID(document))
+			current, currentErr := newBleveFilterDocument(document)
+			if err != nil || currentErr != nil || held == nil ||
+				filterUpgradeCandidate(held) != current.Candidate {
+				t.Fatalf("document after first index write = %v, %v, %v", held, err, currentErr)
+			}
+		})
 	}
 }
 
@@ -240,7 +287,7 @@ func TestBleveFilterUpgradeRestartReadsOnlyMissingEntries(t *testing.T) {
 	if err != nil || len(ids) != len(documents) {
 		t.Fatalf("upgrade page = %d, %v", len(ids), err)
 	}
-	if _, err := index.upgradeBleveFilterBatch(t.Context(), ids[:16]); err != nil {
+	if _, _, err := index.upgradeBleveFilterBatch(t.Context(), ids[:16]); err != nil {
 		t.Fatal(err)
 	}
 	if err := index.Close(); err != nil {
@@ -291,7 +338,7 @@ func TestBleveFilterUpgradePagesAllMissingEntries(t *testing.T) {
 	ids := append(first, last...)
 	for start := 0; start < len(ids); start += bleveRebuildBatchDocuments {
 		end := min(start+bleveRebuildBatchDocuments, len(ids))
-		if _, err := index.upgradeBleveFilterBatch(t.Context(), ids[start:end]); err != nil {
+		if _, _, err := index.upgradeBleveFilterBatch(t.Context(), ids[start:end]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -311,7 +358,7 @@ func TestBleveFilterUpgradePropagatesFailures(t *testing.T) {
 	failure := errors.New("upgrade failure")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := index.upgradeBleveFilterBatch(
+	if _, _, err := index.upgradeBleveFilterBatch(
 		ctx,
 		[]string{documentID(document)},
 	); !errors.Is(
@@ -322,7 +369,7 @@ func TestBleveFilterUpgradePropagatesFailures(t *testing.T) {
 	}
 	directory := index.documents.(*fakeDocumentDirectory)
 	directory.err = failure
-	if _, err := index.upgradeBleveFilterBatch(
+	if _, _, err := index.upgradeBleveFilterBatch(
 		t.Context(),
 		[]string{documentID(document)},
 	); !errors.Is(
@@ -335,7 +382,7 @@ func TestBleveFilterUpgradePropagatesFailures(t *testing.T) {
 	number := diskShardNumber(index.shards, documentID(document))
 	original := index.shards[number]
 	index.shards[number] = filterUpgradeIndexProbe{bleveIndexContract: original, batchErr: failure}
-	if _, err := index.upgradeBleveFilterBatch(
+	if _, _, err := index.upgradeBleveFilterBatch(
 		t.Context(),
 		[]string{documentID(document)},
 	); !errors.Is(
@@ -345,7 +392,7 @@ func TestBleveFilterUpgradePropagatesFailures(t *testing.T) {
 		t.Fatalf("index write error = %v", err)
 	}
 	index.shards[number] = original
-	if upgraded, err := index.upgradeBleveFilterBatch(
+	if upgraded, _, err := index.upgradeBleveFilterBatch(
 		t.Context(),
 		[]string{documentID(document)},
 	); err != nil ||

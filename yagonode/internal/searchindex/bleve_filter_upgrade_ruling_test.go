@@ -198,7 +198,7 @@ func TestBleveFilterUpgradeCompletesDuringInboundAnchorRefresh(t *testing.T) {
 	<-refreshEntered
 	upgradeDone := make(chan error, 1)
 	go func() {
-		_, err := index.upgradeBleveFilterBatch(ctx, []string{document.NormalizedURL})
+		_, _, err := index.upgradeBleveFilterBatch(ctx, []string{document.NormalizedURL})
 		upgradeDone <- err
 	}()
 	<-observed.read
