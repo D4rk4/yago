@@ -91,6 +91,9 @@ func requiredTermsAnalyzerBranch(
 ) (blevequery.Query, bool) {
 	terms := requirableTermsForAnalyzer(queryTermWords(req), analyzer)
 	if len(terms) == 0 {
+		if hasRequiredTextConditions(req) {
+			return scope, true
+		}
 		return nil, false
 	}
 	required := make([]blevequery.Query, 0, len(terms)+1)

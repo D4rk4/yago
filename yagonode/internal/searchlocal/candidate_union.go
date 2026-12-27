@@ -35,6 +35,11 @@ func (s localSearcher) searchCandidates(
 	if err != nil {
 		return searchindex.SearchResultSet{}, fmt.Errorf("strict candidates: %w", err)
 	}
+	if strict.Partial {
+		strict.Results = limitCandidateResults(strict.Results, originalLimit)
+		retained, evidenceErr := finishCandidateEvidence(ctx, evidence, deferredEvidence, strictRequest, strict)
+		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, evidenceErr)
+	}
 	if minimum == 0 || strictCandidateWindowFilled(strict, originalLimit, req.WithFacets) {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
 
@@ -54,6 +59,14 @@ func (s localSearcher) searchCandidates(
 		return retained, errors.Join(fmt.Errorf("relaxed candidates: %w", err), evidenceErr)
 	}
 
+	if relaxed.Partial {
+		set := fuseCandidateSets(strict, relaxed, originalLimit)
+		set.Total = len(set.Results)
+		set.TotalLowerBound = true
+		set.Partial = true
+		retained, evidenceErr := finishCandidateEvidence(ctx, evidence, deferredEvidence, relaxedRequest, set)
+		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, evidenceErr)
+	}
 	set := fuseCandidateSets(strict, relaxed, originalLimit)
 	req.MinimumTermMatches = minimum
 	req.Relaxed = true
@@ -162,9 +175,10 @@ func fuseCandidateSets(
 	}
 
 	return searchindex.SearchResultSet{
-		Results: results,
-		Total:   max(relaxed.Total, len(results)),
-		Facets:  relaxed.Facets,
+		Results:         results,
+		Total:           max(relaxed.Total, len(results)),
+		TotalLowerBound: strict.TotalLowerBound || relaxed.TotalLowerBound,
+		Facets:          relaxed.Facets,
 	}
 }
 

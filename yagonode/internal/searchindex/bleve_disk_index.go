@@ -284,6 +284,9 @@ func (b *BleveDiskIndex) searchHits(
 		return SearchResultSet{}, nil, nil
 	}
 	indexedDocuments := bleveDocumentCount(count)
+	if hasRequiredTextConditions(req) {
+		return b.searchTextConditionHits(ctx, req, indexedDocuments)
+	}
 	if req.WithFacets || hasPostFilters(req) {
 		return b.searchCompleteHits(ctx, req, indexedDocuments)
 	}
@@ -337,6 +340,8 @@ func (b *BleveDiskIndex) collectHits(
 // page for honest totals.
 func hasPostFilters(req SearchRequest) bool {
 	return req.SafeSearch || req.HyphenatedIdentifier.First != "" ||
+		hasRequiredTextConditions(req) ||
+		hasExcludedMetadata(req) ||
 		req.Language != "" ||
 		req.SiteHost != "" ||
 		len(req.IncludeDomain) > 0 ||

@@ -1,6 +1,10 @@
 package searchcore
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 const (
 	operatorLanguageColon = "language:"
@@ -53,6 +57,19 @@ func ParseTextQuery(raw string) ParsedQuery {
 	return parsed
 }
 
+func PositiveQueryTokens(raw string) []string {
+	var tokens []string
+	for _, token := range queryTokens(raw) {
+		var modifier ParsedQuery
+		if strings.HasPrefix(token, "-") || modifier.addModifier(token) {
+			continue
+		}
+		tokens = append(tokens, token)
+	}
+
+	return tokens
+}
+
 func RequestWithParsedQuery(req Request) Request {
 	if req.SubmittedQuery == "" && req.Query != "" {
 		req.SubmittedQuery = req.Query
@@ -89,13 +106,14 @@ func RequestWithParsedQuery(req Request) Request {
 	if len(req.ExcludedLiterals) == 0 {
 		req.ExcludedLiterals = parsed.ExcludedLiterals
 	}
-	req.ExcludedInURL = append(req.ExcludedInURL, parsed.ExcludedInURL...)
-	req.ExcludedTLD = append(req.ExcludedTLD, parsed.ExcludedTLD...)
-	req.ExcludedFileTypes = append(req.ExcludedFileTypes, parsed.ExcludedFileTypes...)
-	req.ExcludedLanguages = append(req.ExcludedLanguages, parsed.ExcludedLanguages...)
-	req.ExcludedAuthors = append(req.ExcludedAuthors, parsed.ExcludedAuthors...)
-	for _, domain := range parsed.ExcludedDomains {
-		appendUniquePhrase(&req.ExcludeDomains, domain)
+	req.ExcludedInURL = mergeQueryConditions(req.ExcludedInURL, parsed.ExcludedInURL)
+	req.ExcludedTLD = mergeQueryConditions(req.ExcludedTLD, parsed.ExcludedTLD)
+	req.ExcludedFileTypes = mergeQueryConditions(req.ExcludedFileTypes, parsed.ExcludedFileTypes)
+	req.ExcludedLanguages = mergeQueryConditions(req.ExcludedLanguages, parsed.ExcludedLanguages)
+	req.ExcludedAuthors = mergeQueryConditions(req.ExcludedAuthors, parsed.ExcludedAuthors)
+	req.ExcludeDomains = mergeQueryConditions(req.ExcludeDomains, parsed.ExcludedDomains)
+	for index, domain := range req.ExcludeDomains {
+		req.ExcludeDomains[index] = excludedDomainConstraint(domain)
 	}
 	req.Query = strings.Join(req.Terms, " ")
 	if req.Language == "" {
@@ -173,12 +191,12 @@ func queryTokens(raw string) []string {
 		switch {
 		case quote != 0:
 			token.WriteRune(r)
-			if r == quote {
+			if r == quote && queryQuoteCloses(raw, index) {
 				quote = 0
 			}
 		case (r == '"' || r == '\'') &&
 			(token.Len() == 0 || token.String() == "-" || token.String() == "+") &&
-			strings.ContainsRune(raw[index+1:], r):
+			queryHasClosingQuote(raw, index, r):
 			quote = r
 			token.WriteRune(r)
 		case (r == '"' || r == '\'') && token.String() == "-":
@@ -198,6 +216,35 @@ func queryTokens(raw string) []string {
 	}
 
 	return appendToken(tokens, &token)
+}
+
+func queryHasClosingQuote(raw string, opening int, quote rune) bool {
+	_, width := utf8.DecodeRuneInString(raw[opening:])
+	for offset, character := range raw[opening+width:] {
+		if character != quote {
+			continue
+		}
+		position := opening + width + offset
+		if queryQuoteCloses(raw, position) {
+			return true
+		}
+		if quote == '\'' {
+			return false
+		}
+	}
+
+	return false
+}
+
+func queryQuoteCloses(raw string, position int) bool {
+	_, width := utf8.DecodeRuneInString(raw[position:])
+	remaining := raw[position+width:]
+	if remaining == "" {
+		return true
+	}
+	next, _ := utf8.DecodeRuneInString(remaining)
+
+	return unicode.IsSpace(next) || unicode.IsPunct(next)
 }
 
 func appendToken(tokens []string, token *strings.Builder) []string {

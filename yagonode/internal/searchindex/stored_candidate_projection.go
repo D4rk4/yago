@@ -198,20 +198,21 @@ func decodeStoredCandidateProjection(
 }
 
 func (p storedCandidateProjection) supports(req SearchRequest) bool {
-	if req.Near || req.HyphenatedIdentifier.First != "" || !p.RepresentativeComplete {
+	if req.Near || req.HyphenatedIdentifier.First != "" ||
+		hasRequiredTextConditions(req) || !p.RepresentativeComplete {
 		return false
 	}
-	if req.Author != "" && !p.AuthorComplete {
+	if (req.Author != "" || len(req.ExcludedAuthors) > 0) && !p.AuthorComplete {
 		return false
 	}
 	if firstSeenBounded(req) && !p.FirstSeenComplete {
 		return false
 	}
-	if req.Language != "" && !p.LanguageComplete {
+	if (req.Language != "" || len(req.ExcludedLanguages) > 0) && !p.LanguageComplete {
 		return false
 	}
 	contentDomain := strings.ToLower(req.ContentDomain)
-	usesContentType := req.FileType != "" || contentDomain == "audio" ||
+	usesContentType := req.FileType != "" || len(req.ExcludedFileTypes) > 0 || contentDomain == "audio" ||
 		contentDomain == "video" || contentDomain == "app"
 
 	return !usesContentType || p.ContentTypeComplete

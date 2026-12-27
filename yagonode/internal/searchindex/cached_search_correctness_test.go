@@ -303,6 +303,42 @@ func cacheRequestRetrievalFieldVariants(base SearchRequest) map[string]SearchReq
 	addCacheVariant(variants, "Phrases", base, func(req *SearchRequest) {
 		req.Phrases = []string{"beta alpha"}
 	})
+	addCacheVariant(variants, "RequiredPhrases", base, func(req *SearchRequest) {
+		req.RequiredPhrases = []string{"alpha beta"}
+	})
+	addCacheVariant(variants, "ExcludedPhrases", base, func(req *SearchRequest) {
+		req.ExcludedPhrases = []string{"alpha beta"}
+	})
+	addCacheVariant(variants, "RequiredLiterals", base, func(req *SearchRequest) {
+		req.RequiredLiterals = []string{"c#"}
+	})
+	addCacheVariant(variants, "RequiredAdjacent", base, func(req *SearchRequest) {
+		req.RequiredAdjacent = []string{"usb-c"}
+	})
+	addCacheVariant(variants, "ExcludedLiterals", base, func(req *SearchRequest) {
+		req.ExcludedLiterals = []string{"node.js"}
+	})
+	addCacheVariant(variants, "ExcludedInURL", base, func(req *SearchRequest) {
+		req.ExcludedInURL = []string{"forum"}
+	})
+	addCacheVariant(variants, "ExcludedTLD", base, func(req *SearchRequest) {
+		req.ExcludedTLD = []string{"test"}
+	})
+	addCacheVariant(variants, "ExcludedFileTypes", base, func(req *SearchRequest) {
+		req.ExcludedFileTypes = []string{"pdf"}
+	})
+	addCacheVariant(variants, "ExcludedLanguages", base, func(req *SearchRequest) {
+		req.ExcludedLanguages = []string{"ru"}
+	})
+	addCacheVariant(variants, "ExcludedAuthors", base, func(req *SearchRequest) {
+		req.ExcludedAuthors = []string{"writer"}
+	})
+	addCacheVariant(variants, "JoinedAlternatives", base, func(req *SearchRequest) {
+		req.JoinedAlternatives = []string{"node.js"}
+	})
+	addCacheVariant(variants, "RequiredShortTerms", base, func(req *SearchRequest) {
+		req.RequiredShortTerms = []string{"c"}
+	})
 	addCacheVariant(variants, "MaxResults", base, func(req *SearchRequest) {
 		req.MaxResults++
 	})

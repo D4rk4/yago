@@ -9,7 +9,7 @@ import (
 func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	switch {
 	case strings.HasPrefix(lower, operatorSite):
-		appendNonempty(&p.ExcludedDomains, normalizeDomainConstraint(token[len(operatorSite):]))
+		appendNonempty(&p.ExcludedDomains, excludedDomainConstraint(token[len(operatorSite):]))
 	case strings.HasPrefix(lower, operatorLanguageColon):
 		appendNonempty(&p.ExcludedLanguages, strings.ToLower(token[len(operatorLanguageColon):]))
 	case strings.HasPrefix(lower, operatorLanguageSlash):
@@ -29,6 +29,15 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	}
 
 	return true
+}
+
+func mergeQueryConditions(existing, added []string) []string {
+	merged := append([]string(nil), existing...)
+	for _, value := range added {
+		appendUniquePhrase(&merged, value)
+	}
+
+	return merged
 }
 
 func appendNonempty(values *[]string, value string) {

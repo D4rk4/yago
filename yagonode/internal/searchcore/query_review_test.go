@@ -1,7 +1,9 @@
 package searchcore
 
 import (
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -68,6 +70,63 @@ func TestQueryReviewUnclosedQuotesAreOrdinary(t *testing.T) {
 			!slices.Equal(parsed.Terms, tc.terms) || !slices.Equal(parsed.ExcludedTerms, tc.excluded) {
 			t.Errorf("%q: parsed = %#v", tc.query, parsed)
 		}
+	}
+}
+
+func TestQueryReviewRequestParsingIsIdempotentAndDoesNotMutateInput(t *testing.T) {
+	input := Request{
+		Query:             `widget -inurl:forum -tld:test -filetype:pdf -language:ru -author:smith`,
+		ExcludedInURL:     append(make([]string, 0, 4), "existing-url"),
+		ExcludedTLD:       append(make([]string, 0, 4), "existing-tld"),
+		ExcludedFileTypes: append(make([]string, 0, 4), "existing-type"),
+		ExcludedLanguages: append(make([]string, 0, 4), "existing-language"),
+		ExcludedAuthors:   append(make([]string, 0, 4), "existing-author"),
+	}
+	first := RequestWithParsedQuery(input)
+	second := RequestWithParsedQuery(first)
+	if !reflect.DeepEqual(first, second) {
+		t.Fatalf("repeated parsing differs: first = %#v, second = %#v", first, second)
+	}
+	for _, group := range [][]string{input.ExcludedInURL, input.ExcludedTLD, input.ExcludedFileTypes, input.ExcludedLanguages, input.ExcludedAuthors} {
+		if len(group) != 1 || group[:cap(group)][1] != "" {
+			t.Fatalf("input slice changed: %q", group[:cap(group)])
+		}
+	}
+}
+
+func TestQueryReviewExistingConditionsDoNotAlias(t *testing.T) {
+	input := Request{
+		Query:             "widget",
+		ExcludeDomains:    []string{"existing.example"},
+		ExcludedInURL:     []string{"existing-url"},
+		ExcludedTLD:       []string{"existing-tld"},
+		ExcludedFileTypes: []string{"existing-type"},
+		ExcludedLanguages: []string{"existing-language"},
+		ExcludedAuthors:   []string{"existing-author"},
+	}
+	parsed := RequestWithParsedQuery(input)
+	for _, group := range [][]string{parsed.ExcludeDomains, parsed.ExcludedInURL, parsed.ExcludedTLD, parsed.ExcludedFileTypes, parsed.ExcludedLanguages, parsed.ExcludedAuthors} {
+		group[0] = "changed"
+	}
+	for _, group := range [][]string{input.ExcludeDomains, input.ExcludedInURL, input.ExcludedTLD, input.ExcludedFileTypes, input.ExcludedLanguages, input.ExcludedAuthors} {
+		if group[0] == "changed" {
+			t.Fatal("parsing shared a caller slice")
+		}
+	}
+}
+
+func TestQueryReviewApostrophesDoNotCloseInsideWords(t *testing.T) {
+	for _, query := range []string{`'tis what it isn't`, `'90s rock 'n' roll`} {
+		parsed := ParseTextQuery(query)
+		for _, phrase := range parsed.RequiredPhrases {
+			if strings.Contains(phrase, " ") {
+				t.Errorf("query %q produced mandatory phrase %q", query, phrase)
+			}
+		}
+	}
+	parsed := ParseTextQuery(`"amber lantern" tail`)
+	if !slices.Equal(parsed.RequiredPhrases, []string{"amber lantern"}) {
+		t.Fatalf("closed phrase = %q", parsed.RequiredPhrases)
 	}
 }
 

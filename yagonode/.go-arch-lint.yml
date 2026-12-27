@@ -670,6 +670,7 @@ deps:
       - readpriority
   searchindex:
     mayDependOn:
+      - querymatch
       - operationerror
       - searchindex
       - sitehost

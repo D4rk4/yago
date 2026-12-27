@@ -116,6 +116,59 @@ func TestResultSatisfiesBracketedIPv6DomainConstraint(t *testing.T) {
 	}
 }
 
+func TestResultSatisfiesEquivalentExcludedDomains(t *testing.T) {
+	for _, constraint := range []string{"example.org", "WWW.EXAMPLE.ORG", ".example.org", "https://WWW.Example.org:8443/path"} {
+		for _, tc := range []struct {
+			url  string
+			want bool
+		}{
+			{"https://example.org/", false},
+			{"https://www.example.org/", false},
+			{"https://docs.example.org/", false},
+			{"https://example.org.evil/", true},
+			{"https://unrelated.invalid/", true},
+		} {
+			got := ResultSatisfiesDomainConstraints(Request{ExcludeDomains: []string{constraint}}, Result{URL: tc.url})
+			if got != tc.want {
+				t.Errorf("constraint %q URL %q = %t, want %t", constraint, tc.url, got, tc.want)
+			}
+		}
+	}
+	if ResultSatisfiesDomainConstraints(Request{ExcludeDomains: []string{"BÜCHER.example"}}, Result{URL: "https://xn--bcher-kva.example/"}) {
+		t.Fatal("IDNA excluded host was retained")
+	}
+}
+
+func TestResultSatisfiesExcludedMetadata(t *testing.T) {
+	result := Result{URL: "https://docs.example.test/forum/report.pdf", ContentType: "application/pdf", Language: "ru", Author: "Jane Writer"}
+	for _, tc := range []struct {
+		name string
+		req  Request
+		want bool
+	}{
+		{"url match", Request{ExcludedInURL: []string{"FORUM"}}, false},
+		{"url absent", Request{ExcludedInURL: []string{"archive"}}, true},
+		{"tld match", Request{ExcludedTLD: []string{".TEST"}}, false},
+		{"tld absent", Request{ExcludedTLD: []string{"invalid"}}, true},
+		{"type match", Request{ExcludedFileTypes: []string{"pdf"}}, false},
+		{"type absent", Request{ExcludedFileTypes: []string{"html"}}, true},
+		{"language match", Request{ExcludedLanguages: []string{"RU"}}, false},
+		{"language absent", Request{ExcludedLanguages: []string{"en"}}, true},
+		{"author match", Request{ExcludedAuthors: []string{"WRITER"}}, false},
+		{"author absent", Request{ExcludedAuthors: []string{"editor"}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := ResultSatisfiesDomainConstraints(tc.req, result); got != tc.want {
+				t.Fatalf("matched = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	result.Language = ""
+	if !ResultSatisfiesDomainConstraints(Request{ExcludedLanguages: []string{"ru"}}, result) {
+		t.Fatal("unknown language was excluded")
+	}
+}
+
 func TestResponseSatisfyingDomainConstraintsKeepsHonestMaterializedTotal(t *testing.T) {
 	response := responseSatisfyingDomainConstraints(
 		Request{IncludeDomains: []string{"allowed.example"}},

@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const queryGoalSeparators = ":;#*`!$%()=?^<>/&_"
+const queryGoalSeparators = ":;#*`!$%()=?^<>/&_."
 
 // Phrases returns the multi-word include phrases the caller quoted, so a searcher
 // can boost documents where those words appear adjacently. Single-word entries

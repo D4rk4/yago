@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -250,6 +251,26 @@ func bleveSearchQuery(
 		// matching YaCy's all-words RWI join; expansion terms only reorder.
 		main = requiredTermsQuery(req, analyzers, weights, analyzerScope)
 	}
+	for _, literal := range append(append([]string(nil), req.JoinedAlternatives...), req.RequiredLiterals...) {
+		if !strings.Contains(literal, ".") {
+			continue
+		}
+		alternative := dottedCandidateRequest(req, literal)
+		main = bleve.NewDisjunctionQuery(main, requiredTermsQuery(alternative, analyzers, weights, analyzerScope))
+	}
+	if len(req.RequiredPhrases) > 0 && (req.Fuzzy || req.Relaxed || req.MinimumTermMatches > 0) {
+		phrases := req
+		phrases.Terms = nil
+		phrases.Query = strings.Join(req.RequiredPhrases, " ")
+		phrases.ExpansionTerms = nil
+		phraseQuery := requiredTermsQuery(phrases, analyzers, weights, analyzerScope)
+		phraseWords := strings.Fields(phrases.Query)
+		if slices.Equal(req.Terms, uniqueQueryWords(phraseWords)) {
+			main = bleve.NewDisjunctionQuery(main, phraseQuery)
+		} else {
+			main = bleve.NewConjunctionQuery(main, phraseQuery)
+		}
+	}
 	if len(req.ExcludeTerms) > 0 {
 		query := bleve.NewBooleanQuery()
 		query.AddMust(main)
@@ -416,6 +437,12 @@ func allowsDocument(doc documentstore.Document, req SearchRequest) bool {
 		return false
 	}
 	if !allowsDocumentAttributes(doc, req) {
+		return false
+	}
+	if hasRequiredTextConditions(req) && !documentSatisfiesTextConditions(doc, req) {
+		return false
+	}
+	if !documentSatisfiesExcludedMetadata(doc, req, host) {
 		return false
 	}
 
