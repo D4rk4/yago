@@ -39,49 +39,79 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 		facets:         newFacetCollector(req.WithFacets),
 		maximumResults: req.MaxResults,
 	}
+	if err := b.scanTextConditionPages(
+		searchContext,
+		req,
+		indexedDocuments,
+		maximumHits,
+		&scan,
+	); err != nil {
+		return SearchResultSet{}, nil, err
+	}
+	if scan.separateCount && !scan.partial {
+		scan.rowScanComplete = true
+		if err := b.countTextConditionMatches(searchContext, req, maximumHits, &scan); err != nil {
+			return SearchResultSet{}, nil, err
+		}
+	}
+	rescoreStoredQuotedPhrasePrefix(scan.results, req)
+	rescoreStoredProximity(scan.results, req)
+	return scan.result(), scan.orphans, nil
+}
+
+func (b *BleveDiskIndex) scanTextConditionPages(
+	ctx context.Context,
+	req SearchRequest,
+	matched, maximumHits int,
+	scan *textConditionScan,
+) error {
 	var searchAfter []string
-	matched := indexedDocuments
 	for offset := 0; offset < matched; {
 		if offset >= maximumHits {
 			scan.partial = true
 			break
 		}
 		pageSize := min(completeDiskSearchPageHits, matched-offset, maximumHits-offset)
-		page, err := b.textConditionPage(searchContext, req, pageSize, searchAfter)
+		page, err := b.textConditionPage(ctx, req, pageSize, searchAfter)
 		if err != nil {
-			done, pageErr := scan.pageError(searchContext, err)
-			if done {
-				break
-			}
-			return SearchResultSet{}, nil, pageErr
+			_, pageErr := scan.pageError(ctx, err)
+			return pageErr
 		}
 		matched = bleveDocumentCount(page.Total)
-		scan.countUnfinishable = req.WithFacets && matched > maximumHits
+		if offset == 0 {
+			scan.configureFirstPage(req, matched, len(page.Hits), maximumHits)
+		}
 		if err := completeSearchPageProgress(
 			offset,
 			matched,
 			len(page.Hits),
 			pageSize,
 		); err != nil {
-			return SearchResultSet{}, nil, err
+			return err
 		}
 		if len(page.Hits) == 0 {
 			break
 		}
-		done, err := b.collectTextConditionPage(searchContext, req, page, &scan)
-		if err != nil {
-			return SearchResultSet{}, nil, err
-		}
-		if done {
-			break
+		done, err := b.collectTextConditionPage(ctx, req, page, scan)
+		if err != nil || done {
+			return err
 		}
 		offset += len(page.Hits)
 		last := page.Hits[len(page.Hits)-1]
 		searchAfter = []string{strconv.FormatFloat(last.Score, 'g', -1, 64), last.ID}
 	}
-	rescoreStoredQuotedPhrasePrefix(scan.results, req)
-	rescoreStoredProximity(scan.results, req)
-	return scan.result(), scan.orphans, nil
+	return nil
+}
+
+func (scan *textConditionScan) configureFirstPage(
+	req SearchRequest,
+	matched, pageHits, maximumHits int,
+) {
+	scan.countUnfinishable = matched > maximumHits
+	scan.separateCount = !scan.countUnfinishable && matched > pageHits &&
+		(req.WithFacets || !hasRequiredTextConditions(req))
+	scan.rowWindowOnly = scan.countUnfinishable || scan.separateCount
+	scan.uniqueRows = matched > pageHits
 }
 
 func (scan *textConditionScan) result() SearchResultSet {
@@ -90,7 +120,7 @@ func (scan *textConditionScan) result() SearchResultSet {
 			Results:         scan.results,
 			Total:           len(scan.results),
 			TotalLowerBound: true,
-			Partial:         len(scan.results) < scan.maximumResults,
+			Partial:         !scan.rowScanComplete && len(scan.results) < scan.maximumResults,
 		}
 	}
 	if scan.lookahead {
@@ -116,10 +146,15 @@ type textConditionScan struct {
 	results           []SearchResult
 	facets            *facetCollector
 	orphans           []string
+	seen              map[string]bool
 	total             int
 	partial           bool
 	lookahead         bool
 	countUnfinishable bool
+	separateCount     bool
+	rowWindowOnly     bool
+	rowScanComplete   bool
+	uniqueRows        bool
 	maximumResults    int
 }
 
@@ -131,7 +166,7 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 ) (bool, error) {
 	var projections []searchHitProjection
 	var present []bool
-	if req.WithFacets && !scan.countUnfinishable {
+	if req.WithFacets && !scan.rowWindowOnly {
 		var err error
 		projections, present, err = b.loadSearchHitProjections(ctx, page.Hits, req)
 		if err != nil {
@@ -142,6 +177,9 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 		if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
 			scan.partial = true
 			return true, nil
+		}
+		if scan.alreadySeen(hit.ID) {
+			continue
 		}
 		var projection searchHitProjection
 		var found bool
@@ -154,14 +192,7 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 				return scan.pageError(ctx, fmt.Errorf("load search document: %w", err))
 			}
 		}
-		if !found {
-			scan.orphans = append(scan.orphans, hit.ID)
-			continue
-		}
-		if !allowsDocument(projection.document, req) {
-			continue
-		}
-		done, err := scan.collectProjection(ctx, req, hit, projection)
+		done, err := scan.collectHit(ctx, req, hit, projection, found)
 		if done || err != nil {
 			return done, err
 		}
@@ -170,13 +201,46 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 	return false, nil
 }
 
+func (scan *textConditionScan) collectHit(
+	ctx context.Context,
+	req SearchRequest,
+	hit *search.DocumentMatch,
+	projection searchHitProjection,
+	found bool,
+) (bool, error) {
+	if !found {
+		scan.orphans = append(scan.orphans, hit.ID)
+		return false, nil
+	}
+	if !allowsDocument(projection.document, req) {
+		return false, nil
+	}
+	return scan.collectProjection(ctx, req, hit, projection)
+}
+
+func (scan *textConditionScan) alreadySeen(id string) bool {
+	if !scan.uniqueRows {
+		return false
+	}
+	if scan.seen[id] {
+		return true
+	}
+	if scan.seen == nil {
+		scan.seen = make(map[string]bool)
+	}
+	scan.seen[id] = true
+	return false
+}
+
 func (scan *textConditionScan) collectProjection(
 	ctx context.Context,
 	req SearchRequest,
 	hit *search.DocumentMatch,
 	projection searchHitProjection,
 ) (bool, error) {
-	scan.facets.observe(projection.document)
+	if !scan.rowWindowOnly {
+		scan.facets.observe(projection.document)
+	}
 	scan.total++
 	if scan.total > req.MaxResults && !req.WithFacets && hasRequiredTextConditions(req) {
 		scan.lookahead = true
@@ -190,8 +254,8 @@ func (scan *textConditionScan) collectProjection(
 		return scan.pageError(ctx, err)
 	}
 	scan.results = append(scan.results, mapped)
-	if scan.countUnfinishable && len(scan.results) == req.MaxResults {
-		scan.lookahead = true
+	if scan.rowWindowOnly && len(scan.results) == req.MaxResults {
+		scan.lookahead = scan.countUnfinishable
 		return true, nil
 	}
 	return false, nil

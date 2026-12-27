@@ -284,7 +284,7 @@ func TestDiskTextConditionStopsAfterConfirmedLookahead(t *testing.T) {
 	result, err = index.Search(t.Context(), req)
 	if err != nil || result.Partial || result.Total != len(docs) ||
 		len(result.Results) != req.MaxResults ||
-		directory.loads != len(docs) {
+		directory.loads != len(docs)+req.MaxResults {
 		t.Fatalf("faceted result=%#v loads=%d error=%v", result, directory.loads, err)
 	}
 }
