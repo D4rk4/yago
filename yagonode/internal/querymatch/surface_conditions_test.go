@@ -82,6 +82,12 @@ func TestAnyFieldMatchesLiteralBoundaries(t *testing.T) {
 		{[]string{"c#"}, "", false},
 		{[]string{"c#"}, "c++", false},
 		{[]string{"λc#", "c#λ"}, "c#", false},
+		{[]string{"C##"}, "C#", false},
+		{[]string{"C#+"}, "C#", false},
+		{[]string{"C+++"}, "C++", false},
+		{[]string{"C++#"}, "C++", false},
+		{[]string{"C#, C#/C++"}, "C#", true},
+		{[]string{"C#/C++"}, "C++", true},
 	} {
 		if got := AnyFieldMatchesLiteral(tc.fields, tc.literal); got != tc.want {
 			t.Errorf("fields %q literal %q = %t, want %t", tc.fields, tc.literal, got, tc.want)

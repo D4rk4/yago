@@ -111,7 +111,8 @@ func AnyFieldMatchesLiteral(fields []string, literal string) bool {
 			}
 			start := offset + found
 			end := start + len(literal)
-			if surfaceBoundary(field[:start], true) && surfaceBoundary(field[end:], false) {
+			if surfaceBoundary(field[:start], true) && surfaceBoundary(field[end:], false) &&
+				!continuedLiteralSymbol(literal, field[end:]) {
 				return true
 			}
 			offset = start + 1
@@ -119,6 +120,11 @@ func AnyFieldMatchesLiteral(fields []string, literal string) bool {
 	}
 
 	return false
+}
+
+func continuedLiteralSymbol(literal, following string) bool {
+	return len(following) > 0 && strings.ContainsRune("#+", rune(literal[len(literal)-1])) &&
+		strings.ContainsRune("#+", rune(following[0]))
 }
 
 func surfaceBoundary(text string, previous bool) bool {
