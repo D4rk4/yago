@@ -26,7 +26,9 @@ func (r *cacheReservationReceiver) ReserveDocumentLineages(
 	return nil, r.reservationError
 }
 
-func (r *cacheReservationReceiver) ReleaseDocumentLineages(documentstore.DocumentLineageReservation) {
+func (r *cacheReservationReceiver) ReleaseDocumentLineages(
+	documentstore.DocumentLineageReservation,
+) {
 	r.releases++
 }
 
@@ -50,8 +52,15 @@ func TestRemoteCacheRequiresLineageReservation(t *testing.T) {
 			if refused {
 				want = 0
 			}
-			if len(receiver.received) != want || len(index.indexed) != want || receiver.releases != want {
-				t.Fatalf("received/indexed/releases = %d/%d/%d, want %d", len(receiver.received), len(index.indexed), receiver.releases, want)
+			if len(receiver.received) != want || len(index.indexed) != want ||
+				receiver.releases != want {
+				t.Fatalf(
+					"received/indexed/releases = %d/%d/%d, want %d",
+					len(receiver.received),
+					len(index.indexed),
+					receiver.releases,
+					want,
+				)
 			}
 		})
 	}

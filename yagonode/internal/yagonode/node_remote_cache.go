@@ -54,6 +54,10 @@ func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result
 		return
 	}
 	defer c.receiver.ReleaseDocumentLineages(reservation)
+	c.storeReserved(ctx, results)
+}
+
+func (c remoteIndexCache) storeReserved(ctx context.Context, results []searchcore.Result) {
 	docs := c.uncachedRemoteDocuments(ctx, results)
 	if len(docs) == 0 {
 		return
@@ -75,12 +79,8 @@ func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result
 // result. The snippet stands in for the extracted text so the document is
 // findable by the words the peer already indexed; the store bounds the text.
 func remoteResultDocument(result searchcore.Result, now time.Time) documentstore.Document {
-	origin := ""
-	if len(result.PeerIdentities) > 0 {
-		origin = documentstore.ContentOriginPeer
-	}
 	return documentstore.Document{
-		Origin:         origin,
+		Origin:         remoteResultOrigin(result),
 		PeerIdentities: slices.Clone(result.PeerIdentities),
 		CanonicalURL:   result.URL,
 		NormalizedURL:  result.URL,

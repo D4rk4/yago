@@ -15,6 +15,19 @@ func peerIdentityStable(peer yagomodel.Seed) bool {
 	return ok
 }
 
+func rankingWithPeerIdentity(
+	ranking []searchcore.Result,
+	identity string,
+	peer yagomodel.Seed,
+) []searchcore.Result {
+	if identity == peerRankingIdentity(peer) && peerIdentityStable(peer) {
+		for index := range ranking {
+			ranking[index].PeerIdentities = []string{identity}
+		}
+	}
+	return ranking
+}
+
 func mergePeerIdentities(existing, incoming []string) []string {
 	merged := slices.Clone(existing)
 	for _, identity := range incoming {
@@ -25,7 +38,10 @@ func mergePeerIdentities(existing, incoming []string) []string {
 	return merged
 }
 
-func retainVariantPeerSupport(fused []searchcore.Result, rankings [][]searchcore.Result) []searchcore.Result {
+func retainVariantPeerSupport(
+	fused []searchcore.Result,
+	rankings [][]searchcore.Result,
+) []searchcore.Result {
 	support := make(map[string]float64, len(fused))
 	for _, ranking := range rankings {
 		for _, row := range ranking {
@@ -38,12 +54,18 @@ func retainVariantPeerSupport(fused []searchcore.Result, rankings [][]searchcore
 		}
 	}
 	for index := range fused {
-		fused[index].Evidence = fused[index].Evidence.With(searchcore.SignalPeerSupport, support[remoteResultIdentity(fused[index])])
+		fused[index].Evidence = fused[index].Evidence.With(
+			searchcore.SignalPeerSupport,
+			support[remoteResultIdentity(fused[index])],
+		)
 	}
 	return fused
 }
 
-func retainPeerIdentities(fused []searchcore.Result, rankings [][]searchcore.Result) []searchcore.Result {
+func retainPeerIdentities(
+	fused []searchcore.Result,
+	rankings [][]searchcore.Result,
+) []searchcore.Result {
 	identities := make(map[string][]string, len(fused))
 	for _, ranking := range rankings {
 		for _, row := range ranking {

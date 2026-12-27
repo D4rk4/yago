@@ -369,10 +369,7 @@ func normalizedDocument(doc Document) Document {
 	}
 	doc.ExtractedText = boundedText(doc.ExtractedText)
 	doc.ContentSafety = normalizedContentSafetyEvidence(doc.ContentSafety)
-	doc.PeerIdentities = boundedPeerIdentities(doc.PeerIdentities)
-	if doc.Origin == ContentOriginPeer && len(doc.PeerIdentities) == 0 {
-		doc.Origin = ""
-	}
+	doc = normalizedDocumentOrigin(doc)
 	doc.Headings = append([]string(nil), doc.Headings...)
 	doc.Outlinks = append([]string(nil), doc.Outlinks...)
 	doc.Inlinks = append([]AnchorText(nil), doc.Inlinks...)

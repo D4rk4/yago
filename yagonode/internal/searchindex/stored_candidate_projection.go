@@ -116,13 +116,8 @@ func newStoredCandidateProjection(doc documentstore.Document) storedCandidatePro
 		doc.ContentType,
 		maximumStoredCandidateContentTypeBytes,
 	)
-	origin := documentstore.DocumentOrigin(doc)
-	if origin == documentstore.ContentOriginPage && contentType != "" {
-		origin = ""
-	}
-
 	return storedCandidateProjection{
-		Origin:                 origin,
+		Origin:                 storedCandidateOrigin(doc, contentType),
 		PeerIdentities:         append([]string(nil), doc.PeerIdentities...),
 		Title:                  title,
 		Snippet:                lead,
@@ -147,6 +142,21 @@ func newStoredCandidateProjection(doc documentstore.Document) storedCandidatePro
 		HasImages:              len(doc.Images) > 0,
 		Images:                 boundedStoredCandidateImages(doc.Images),
 	}
+}
+
+func storedCandidateOrigin(document documentstore.Document, contentType string) string {
+	origin := documentstore.DocumentOrigin(document)
+	if origin == documentstore.ContentOriginPage && contentType != "" {
+		return ""
+	}
+	return origin
+}
+
+func (p storedCandidateProjection) documentOrigin() string {
+	if p.Origin == "" && p.ContentType != "" {
+		return documentstore.ContentOriginPage
+	}
+	return p.Origin
 }
 
 func boundedStoredCandidateString(value string, maximumBytes int) (string, bool) {
@@ -234,13 +244,8 @@ func (p storedCandidateProjection) document(hitID string) documentstore.Document
 		images = []documentstore.ImageMetadata{{}}
 	}
 
-	origin := p.Origin
-	if origin == "" && p.ContentType != "" {
-		origin = documentstore.ContentOriginPage
-	}
-
 	return documentstore.Document{
-		Origin:            origin,
+		Origin:            p.documentOrigin(),
 		PeerIdentities:    append([]string(nil), p.PeerIdentities...),
 		NormalizedURL:     hitID,
 		Title:             p.Title,

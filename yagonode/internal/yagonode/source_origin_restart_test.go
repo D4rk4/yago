@@ -2,6 +2,7 @@ package yagonode
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -21,9 +22,16 @@ type countedOriginReceiver struct {
 	writes int
 }
 
-func (r *countedOriginReceiver) Receive(ctx context.Context, docs []documentstore.Document) (documentstore.Receipt, error) {
+func (r *countedOriginReceiver) Receive(
+	ctx context.Context,
+	docs []documentstore.Document,
+) (documentstore.Receipt, error) {
 	r.writes++
-	return r.DocumentLineageReceiver.Receive(ctx, docs)
+	receipt, err := r.DocumentLineageReceiver.Receive(ctx, docs)
+	if err != nil {
+		return receipt, fmt.Errorf("receive counted documents: %w", err)
+	}
+	return receipt, nil
 }
 
 type countedOriginIndex struct {
@@ -33,7 +41,10 @@ type countedOriginIndex struct {
 
 func (i *countedOriginIndex) Index(ctx context.Context, doc documentstore.Document) error {
 	i.writes++
-	return i.SearchIndex.Index(ctx, doc)
+	if err := i.SearchIndex.Index(ctx, doc); err != nil {
+		return fmt.Errorf("index counted document: %w", err)
+	}
+	return nil
 }
 
 type originDiskNode struct {
@@ -55,13 +66,28 @@ func openOriginDiskNode(t *testing.T, root string) *originDiskNode {
 	if err != nil {
 		t.Fatal(err)
 	}
-	index, err := searchindex.NewBleveDiskIndex(t.Context(), filepath.Join(root, "index"), directory, directory.(documentstore.StoredDocuments))
+	index, err := searchindex.NewBleveDiskIndex(
+		t.Context(),
+		filepath.Join(root, "index"),
+		directory,
+		directory.(documentstore.StoredDocuments),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	node := &originDiskNode{vault: storage, directory: directory, receiver: &countedOriginReceiver{DocumentLineageReceiver: receiver}, index: index}
+	node := &originDiskNode{
+		vault:     storage,
+		directory: directory,
+		receiver:  &countedOriginReceiver{DocumentLineageReceiver: receiver},
+		index:     index,
+	}
 	node.counted = &countedOriginIndex{SearchIndex: index}
-	node.cache = remoteIndexCache{directory: directory, receiver: node.receiver, index: node.counted, now: func() time.Time { return time.Unix(1, 0) }}
+	node.cache = remoteIndexCache{
+		directory: directory,
+		receiver:  node.receiver,
+		index:     node.counted,
+		now:       func() time.Time { return time.Unix(1, 0) },
+	}
 	return node
 }
 
@@ -83,7 +109,14 @@ func TestRemoteOriginSurvivesRestartAndRepeatedSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := searchcore.Result{URL: url, URLHash: urlHash.String(), Title: "live title", Snippet: "amber live words", Source: searchcore.SourceRemote, PeerIdentities: []string{"hash:AAAAAAAAAAAA"}}
+	row := searchcore.Result{
+		URL:            url,
+		URLHash:        urlHash.String(),
+		Title:          "live title",
+		Snippet:        "amber live words",
+		Source:         searchcore.SourceRemote,
+		PeerIdentities: []string{"hash:AAAAAAAAAAAA"},
+	}
 	node.cache.store(t.Context(), []searchcore.Result{row})
 	if node.receiver.writes != 1 || node.counted.writes != 1 {
 		t.Fatalf("first document/index writes = %d/%d", node.receiver.writes, node.counted.writes)
@@ -97,7 +130,8 @@ func TestRemoteOriginSurvivesRestartAndRepeatedSearch(t *testing.T) {
 	node = openOriginDiskNode(t, root)
 	defer node.close(t)
 	document, found, err := node.directory.Document(t.Context(), url)
-	if err != nil || !found || document.Origin != documentstore.ContentOriginPeer || !reflect.DeepEqual(document.PeerIdentities, row.PeerIdentities) {
+	if err != nil || !found || document.Origin != documentstore.ContentOriginPeer ||
+		!reflect.DeepEqual(document.PeerIdentities, row.PeerIdentities) {
 		t.Fatalf("reopened document = %#v, found = %t, error = %v", document, found, err)
 	}
 	local := searchlocal.NewSearcher(node.index)
@@ -114,34 +148,86 @@ func TestRemoteOriginSurvivesRestartAndRepeatedSearch(t *testing.T) {
 			live.Title = "current live title"
 			live.PeerIdentities = tc.identities
 			remote := &fakeSearcher{resp: searchcore.Response{Results: []searchcore.Result{live}}}
-			response, err := searchcore.NewFederatedSearcher(local, remote).Search(t.Context(), searchcore.Request{Query: "amber", Source: searchcore.SourceGlobal, Limit: 10})
+			response, err := searchcore.NewFederatedSearcher(local, remote).
+				Search(t.Context(), searchcore.Request{Query: "amber", Source: searchcore.SourceGlobal, Limit: 10})
 			if err != nil || len(response.Results) != 1 {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 			result := response.Results[0]
 			sources, known := result.Evidence.Value(searchcore.SignalSourceCount)
 			wantScore := tc.wantSources * searchcore.ReciprocalRankContribution(1)
-			if !known || sources != tc.wantSources || result.Score != wantScore || result.Title != live.Title {
-				t.Fatalf("result = %#v, sources = %v/%t, want score %v", result, sources, known, wantScore)
+			if !known || sources != tc.wantSources || result.Score != wantScore ||
+				result.Title != live.Title {
+				t.Fatalf(
+					"result = %#v, sources = %v/%t, want score %v",
+					result,
+					sources,
+					known,
+					wantScore,
+				)
 			}
 			node.cache.store(t.Context(), []searchcore.Result{live})
 		})
 	}
 	if node.receiver.writes != 0 || node.counted.writes != 0 {
-		t.Fatalf("reopened repeat document/index writes = %d/%d", node.receiver.writes, node.counted.writes)
+		t.Fatalf(
+			"reopened repeat document/index writes = %d/%d",
+			node.receiver.writes,
+			node.counted.writes,
+		)
 	}
-	oldCopy := documentstore.Document{NormalizedURL: "https://example.test/old-copy", Title: "Old copy", ExtractedText: "old peer text"}
-	if _, err := node.receiver.DocumentLineageReceiver.Receive(t.Context(), []documentstore.Document{oldCopy}); err != nil {
+	assertOriginOldCopyUnchanged(t, node)
+	assertOriginCrawlSeedAdmission(t, node, url, document)
+}
+
+func assertOriginOldCopyUnchanged(t *testing.T, node *originDiskNode) {
+	t.Helper()
+	oldCopy := documentstore.Document{
+		NormalizedURL: "https://example.test/old-copy",
+		Title:         "Old copy",
+		ExtractedText: "old peer text",
+	}
+	if _, err := node.receiver.DocumentLineageReceiver.Receive(
+		t.Context(),
+		[]documentstore.Document{oldCopy},
+	); err != nil {
 		t.Fatal(err)
 	}
 	if err := node.index.Index(t.Context(), oldCopy); err != nil {
 		t.Fatal(err)
 	}
-	node.cache.store(t.Context(), []searchcore.Result{{URL: oldCopy.NormalizedURL, Title: "New live title", Snippet: "new peer text", Source: searchcore.SourceRemote}})
+	node.cache.store(
+		t.Context(),
+		[]searchcore.Result{
+			{
+				URL:     oldCopy.NormalizedURL,
+				Title:   "New live title",
+				Snippet: "new peer text",
+				Source:  searchcore.SourceRemote,
+			},
+		},
+	)
 	oldStored, oldFound, err := node.directory.Document(t.Context(), oldCopy.NormalizedURL)
-	if err != nil || !oldFound || oldStored.Title != oldCopy.Title || node.receiver.writes != 0 || node.counted.writes != 0 {
-		t.Fatalf("old copy = %#v, found = %t, writes = %d/%d, error = %v", oldStored, oldFound, node.receiver.writes, node.counted.writes, err)
+	if err != nil || !oldFound || oldStored.Title != oldCopy.Title || node.receiver.writes != 0 ||
+		node.counted.writes != 0 {
+		t.Fatalf(
+			"old copy = %#v, found = %t, writes = %d/%d, error = %v",
+			oldStored,
+			oldFound,
+			node.receiver.writes,
+			node.counted.writes,
+			err,
+		)
 	}
+}
+
+func assertOriginCrawlSeedAdmission(
+	t *testing.T,
+	node *originDiskNode,
+	url string,
+	document documentstore.Document,
+) {
+	t.Helper()
 	queue := &fakeCrawlQueue{}
 	seeder := newWebCrawlSeeder(queue, node.directory, yagomodel.Hash("node"), webCrawlSeedProfile{
 		fallback: webFallbackConfig{SeedMaxPages: 1},
@@ -154,7 +240,10 @@ func TestRemoteOriginSurvivesRestartAndRepeatedSearch(t *testing.T) {
 	document.Origin = documentstore.ContentOriginPage
 	document.PeerIdentities = nil
 	document.FetchedAt = time.Unix(2, 0)
-	if _, err := node.receiver.Receive(t.Context(), []documentstore.Document{document}); err != nil {
+	if _, err := node.receiver.Receive(
+		t.Context(),
+		[]documentstore.Document{document},
+	); err != nil {
 		t.Fatal(err)
 	}
 	seeder.Seed(t.Context(), []string{url})

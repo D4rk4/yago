@@ -50,7 +50,9 @@ func TestStoredSupplierIdentitiesAreStableBoundedAndDetached(t *testing.T) {
 	if got := boundedPeerIdentities(valid); !reflect.DeepEqual(got, valid) {
 		t.Fatalf("valid identities changed: %v", got)
 	}
-	unknown := normalizedDocument(Document{Origin: ContentOriginPeer, PeerIdentities: []string{"seed:anonymous"}})
+	unknown := normalizedDocument(
+		Document{Origin: ContentOriginPeer, PeerIdentities: []string{"seed:anonymous"}},
+	)
 	if unknown.Origin != "" || len(unknown.PeerIdentities) != 0 {
 		t.Fatalf("anonymous origin = %#v", unknown)
 	}

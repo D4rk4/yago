@@ -50,9 +50,7 @@ func TestStableWindowDetachesAndIsolatesCompletePayload(t *testing.T) {
 			Images:           []searchcore.ResultImage{{URL: "image", Alt: "alt"}},
 			QueryMatches:     []searchcore.QueryMatch{{Start: 1, End: 2}},
 			BodyQueryMatches: []searchcore.QueryMatch{{Start: 3, End: 4}},
-			FieldScores: map[string]float64{
-				"body": 1,
-			},
+			FieldScores:      map[string]float64{"body": 1},
 			FieldTermPositions: map[string]map[string][]int{
 				"body": {"term": {1, 2}},
 			},

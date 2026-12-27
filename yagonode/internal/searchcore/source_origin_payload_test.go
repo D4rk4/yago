@@ -9,7 +9,10 @@ import (
 func originPayloadResult(t *testing.T, origin, title string, source Source) Result {
 	t.Helper()
 	var row Result
-	if err := json.Unmarshal([]byte(`{"Origin":"`+origin+`","PeerIdentities":["hash:AAAAAAAAAAAA"]}`), &row); err != nil {
+	if err := json.Unmarshal(
+		[]byte(`{"Origin":"`+origin+`","PeerIdentities":["hash:AAAAAAAAAAAA"]}`),
+		&row,
+	); err != nil {
 		t.Fatal(err)
 	}
 	row.URL = "https://example.test/shared"
@@ -23,8 +26,29 @@ func originPayloadResult(t *testing.T, origin, title string, source Source) Resu
 	row.BodyQueryMatches = []QueryMatch{{Start: len(title) + 2, End: len(title) + 3}}
 	row.FieldScores = map[string]float64{"body": float64(len(title))}
 	row.FieldTermPositions = map[string]map[string][]int{"body": {title: {len(title)}}}
-	row.Evidence = NewRankingEvidence(RankingSignalValue{Signal: SignalTitleScore, Value: float64(len(title))})
+	row.Evidence = NewRankingEvidence(
+		RankingSignalValue{Signal: SignalTitleScore, Value: float64(len(title))},
+	)
 	return row
+}
+
+func assertOriginPayload(t *testing.T, got, want Result) {
+	t.Helper()
+	if got.Title != want.Title || got.Snippet != want.Snippet || got.Analyzer != want.Analyzer ||
+		got.EvidenceReady != want.EvidenceReady ||
+		!reflect.DeepEqual(got.EvidenceRequirementOrdinals, want.EvidenceRequirementOrdinals) ||
+		!reflect.DeepEqual(got.QueryMatches, want.QueryMatches) ||
+		!reflect.DeepEqual(got.BodyQueryMatches, want.BodyQueryMatches) ||
+		!reflect.DeepEqual(got.FieldScores, want.FieldScores) ||
+		!reflect.DeepEqual(got.FieldTermPositions, want.FieldTermPositions) {
+		t.Errorf("payload = %#v, want selected payload %#v", got, want)
+	}
+	if value, known := got.Evidence.Value(
+		SignalTitleScore,
+	); !known ||
+		value != float64(len(want.Title)) {
+		t.Errorf("title evidence = %v/%t, want %d", value, known, len(want.Title))
+	}
 }
 
 func TestFederatedOriginKeepsCompleteSelectedEvidence(t *testing.T) {
@@ -60,18 +84,7 @@ func TestFederatedOriginKeepsCompleteSelectedEvidence(t *testing.T) {
 				response.Results[0],
 				fuseFederatedOrigins([]Result{remote}, []Result{local})[0],
 			} {
-				if got.Title != want.Title || got.Snippet != want.Snippet || got.Analyzer != want.Analyzer ||
-					got.EvidenceReady != want.EvidenceReady ||
-					!reflect.DeepEqual(got.EvidenceRequirementOrdinals, want.EvidenceRequirementOrdinals) ||
-					!reflect.DeepEqual(got.QueryMatches, want.QueryMatches) ||
-					!reflect.DeepEqual(got.BodyQueryMatches, want.BodyQueryMatches) ||
-					!reflect.DeepEqual(got.FieldScores, want.FieldScores) ||
-					!reflect.DeepEqual(got.FieldTermPositions, want.FieldTermPositions) {
-					t.Errorf("payload = %#v, want selected payload %#v", got, want)
-				}
-				if value, known := got.Evidence.Value(SignalTitleScore); !known || value != float64(len(want.Title)) {
-					t.Errorf("title evidence = %v/%t, want %d", value, known, len(want.Title))
-				}
+				assertOriginPayload(t, got, want)
 			}
 		})
 	}

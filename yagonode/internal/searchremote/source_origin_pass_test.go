@@ -9,7 +9,12 @@ import (
 
 func TestVariantPassesRetainOnePeerSupport(t *testing.T) {
 	var row searchcore.Result
-	if err := json.Unmarshal([]byte(`{"URL":"https://example.test/a","Source":"remote","PeerIdentities":["hash:AAAAAAAAAAAA"]}`), &row); err != nil {
+	if err := json.Unmarshal(
+		[]byte(
+			`{"URL":"https://example.test/a","Source":"remote","PeerIdentities":["hash:AAAAAAAAAAAA"]}`,
+		),
+		&row,
+	); err != nil {
 		t.Fatal(err)
 	}
 	row.Evidence = searchcore.NewRankingEvidence(

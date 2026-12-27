@@ -5,6 +5,12 @@ Tavily-compatible API. Local search uses a document store and a full-text index.
 The YaCy reverse word index is the peer exchange layer. External web search is
 optional and is disabled by default.
 
+A cached peer copy and a live peer result have one federation vote when all
+stored suppliers returned the result. A copy with another supplier has an
+independent vote. A downloaded page and a live peer result have independent
+votes. The node uses live text for a peer copy and page text for a downloaded
+page. A copy with unknown origin keeps the local text.
+
 ## Search conditions
 
 Put a phrase in straight single or double quotes to require its words in order

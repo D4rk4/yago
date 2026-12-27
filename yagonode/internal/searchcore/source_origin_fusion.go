@@ -24,33 +24,41 @@ func fuseFederatedOrigins(first, second []Result) []Result {
 		if !localRow.result.StoredLocally() || !remoteRow.result.FromPeer() {
 			continue
 		}
-		origin := localRow.result.Origin
-		if origin == ContentOriginPeer && len(localRow.result.PeerIdentities) == 0 {
-			origin = ""
-		}
-		result := localRow.result
-		if origin == ContentOriginPeer {
-			result = remoteRow.result
-		}
-		result.Evidence = result.Evidence.Overlay(fused[index].Evidence)
-		for _, signal := range []RankingSignal{
-			SignalLocalRank, SignalRemoteRank, SignalPeerSupport,
-			SignalPeerReputation, SignalSourceCount,
-		} {
-			if value, known := fused[index].Evidence.Value(signal); known {
-				result.Evidence = result.Evidence.With(signal, value)
-			}
-		}
-		result.Score = fused[index].Score
-		if !independentOrigin(origin, localRow.result.PeerIdentities, remoteRow.result.PeerIdentities) {
-			result.OverlappingFederatedVotes = true
-			result.Score = max(ReciprocalRankContribution(localRow.rank), ReciprocalRankContribution(remoteRow.rank))
-			result.Evidence = result.Evidence.With(SignalSourceCount, 1)
-		}
-		fused[index] = result
+		fused[index] = federatedOriginResult(fused[index], localRow, remoteRow)
 	}
 	sortReciprocalResults(fused)
 	return fused
+}
+
+func federatedOriginResult(fused Result, localRow, remoteRow rankedOriginRow) Result {
+	origin := localRow.result.Origin
+	if origin == ContentOriginPeer && len(localRow.result.PeerIdentities) == 0 {
+		origin = ""
+	}
+	result := localRow.result
+	if origin == ContentOriginPeer {
+		result = remoteRow.result
+	} else {
+		result.Evidence = result.Evidence.Overlay(fused.Evidence)
+	}
+	for _, signal := range []RankingSignal{
+		SignalLocalRank, SignalRemoteRank, SignalPeerSupport,
+		SignalPeerReputation, SignalSourceCount,
+	} {
+		if value, known := fused.Evidence.Value(signal); known {
+			result.Evidence = result.Evidence.With(signal, value)
+		}
+	}
+	result.Score = fused.Score
+	if !independentOrigin(origin, localRow.result.PeerIdentities, remoteRow.result.PeerIdentities) {
+		result.OverlappingFederatedVotes = true
+		result.Score = max(
+			ReciprocalRankContribution(localRow.rank),
+			ReciprocalRankContribution(remoteRow.rank),
+		)
+		result.Evidence = result.Evidence.With(SignalSourceCount, 1)
+	}
+	return result
 }
 
 type rankedOriginRow struct {

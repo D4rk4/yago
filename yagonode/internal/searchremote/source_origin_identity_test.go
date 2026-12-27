@@ -14,7 +14,10 @@ type originSearchResult struct {
 	row searchcore.Result
 }
 
-func (s originSearchResult) Search(context.Context, searchcore.Request) (searchcore.Response, error) {
+func (s originSearchResult) Search(
+	context.Context,
+	searchcore.Request,
+) (searchcore.Response, error) {
 	return searchcore.Response{Results: []searchcore.Result{s.row}}, nil
 }
 
@@ -27,13 +30,17 @@ func TestPeerFusionRetainsEveryStableSupplier(t *testing.T) {
 		identity := peerRankingIdentity(peer)
 		order = append(order, identity)
 		peers[identity] = peer
-		rows[identity] = []searchcore.Result{{URL: "https://example.test/a", Source: searchcore.SourceRemote}}
+		rows[identity] = []searchcore.Result{
+			{URL: "https://example.test/a", Source: searchcore.SourceRemote},
+		}
 	}
 	anonymous := yagomodel.Seed{}
 	identity := peerRankingIdentity(anonymous)
 	order = append(order, identity)
 	peers[identity] = anonymous
-	rows[identity] = []searchcore.Result{{URL: "https://example.test/a", Source: searchcore.SourceRemote}}
+	rows[identity] = []searchcore.Result{
+		{URL: "https://example.test/a", Source: searchcore.SourceRemote},
+	}
 	fused, err := fusedPeerResponseResults(nil, order, rows, peers)
 	if err != nil || len(fused) != 1 {
 		t.Fatalf("fused = %#v, %v", fused, err)
@@ -56,12 +63,16 @@ func TestPeerFusionRetainsEveryStableSupplier(t *testing.T) {
 	federated := searchcore.NewFederatedSearcher(
 		originSearchResult{row: local}, originSearchResult{row: fused[0]},
 	)
-	response, err := federated.Search(t.Context(), searchcore.Request{Source: searchcore.SourceGlobal, Limit: 10})
+	response, err := federated.Search(
+		t.Context(),
+		searchcore.Request{Source: searchcore.SourceGlobal, Limit: 10},
+	)
 	if err != nil || len(response.Results) != 1 {
 		t.Fatalf("federated = %#v, %v", response, err)
 	}
 	sources, known := response.Results[0].Evidence.Value(searchcore.SignalSourceCount)
-	if !known || sources != 1 || response.Results[0].Score != searchcore.ReciprocalRankContribution(1) {
+	if !known || sources != 1 ||
+		response.Results[0].Score != searchcore.ReciprocalRankContribution(1) {
 		t.Fatalf("federated result = %#v, sources = %v/%t", response.Results[0], sources, known)
 	}
 }

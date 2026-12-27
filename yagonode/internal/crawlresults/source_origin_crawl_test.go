@@ -37,8 +37,17 @@ func TestCrawlReplacesPeerCopyButEmptyRenderDoesNot(t *testing.T) {
 	stored, found, err := directory.Document(t.Context(), url)
 	if err != nil || !found || emptyOutcome != "empty" || stored.Title != copy.Title ||
 		stored.ExtractedText != copy.ExtractedText || stored.Origin != copy.Origin ||
-		!reflect.DeepEqual(stored.PeerIdentities, copy.PeerIdentities) || !stored.FetchedAt.IsZero() {
-		t.Fatalf("empty outcome = %q, document = %#v, found = %t, error = %v", emptyOutcome, stored, found, err)
+		!reflect.DeepEqual(
+			stored.PeerIdentities,
+			copy.PeerIdentities,
+		) || !stored.FetchedAt.IsZero() {
+		t.Fatalf(
+			"empty outcome = %q, document = %#v, found = %t, error = %v",
+			emptyOutcome,
+			stored,
+			found,
+			err,
+		)
 	}
 	pageOutcome := ""
 	fetched := time.Unix(3, 0)
@@ -50,6 +59,12 @@ func TestCrawlReplacesPeerCopyButEmptyRenderDoesNot(t *testing.T) {
 	if err != nil || !found || pageOutcome != "ack" || stored.Title != "Downloaded page" ||
 		stored.ExtractedText != "Complete downloaded text" || stored.Origin != documentstore.ContentOriginPage ||
 		len(stored.PeerIdentities) != 0 || !stored.FetchedAt.Equal(fetched) {
-		t.Fatalf("page outcome = %q, document = %#v, found = %t, error = %v", pageOutcome, stored, found, err)
+		t.Fatalf(
+			"page outcome = %q, document = %#v, found = %t, error = %v",
+			pageOutcome,
+			stored,
+			found,
+			err,
+		)
 	}
 }

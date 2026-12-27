@@ -14,7 +14,10 @@ func FuseRankingPasses(lists ...[]Result) []Result {
 		}
 	}
 	for index := range fused {
-		fused[index].Evidence = fused[index].Evidence.With(SignalSourceCount, sources[resultIdentity(fused[index])])
+		fused[index].Evidence = fused[index].Evidence.With(
+			SignalSourceCount,
+			sources[resultIdentity(fused[index])],
+		)
 	}
 	return fused
 }

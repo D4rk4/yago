@@ -119,7 +119,10 @@ func retainedResultBytes(retained int, result searchcore.Result) int {
 		result.Publisher,
 		result.Explanation,
 	)
-	retained = retainedAdd(retained, retainedProduct(cap(result.PeerIdentities), retainedStringWidth))
+	retained = retainedAdd(
+		retained,
+		retainedProduct(cap(result.PeerIdentities), retainedStringWidth),
+	)
 	retained = retainedStrings(retained, result.PeerIdentities...)
 	retained = retainedAdd(
 		retained,

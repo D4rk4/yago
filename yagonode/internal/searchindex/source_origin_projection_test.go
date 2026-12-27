@@ -46,12 +46,19 @@ func TestOldProjectionUsesContentTypeAsPageEvidence(t *testing.T) {
 }
 
 func TestIndexedProjectionChangesWhenOriginChanges(t *testing.T) {
-	document := documentstore.Document{NormalizedURL: "https://example.test/a", Title: "Page", ExtractedText: "amber words"}
+	document := documentstore.Document{
+		NormalizedURL: "https://example.test/a",
+		Title:         "Page",
+		ExtractedText: "amber words",
+	}
 	first, err := bleveDocumentFromStore(document)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal([]byte(`{"Origin":"peer","PeerIdentities":["hash:AAAAAAAAAAAA"]}`), &document); err != nil {
+	if err := json.Unmarshal(
+		[]byte(`{"Origin":"peer","PeerIdentities":["hash:AAAAAAAAAAAA"]}`),
+		&document,
+	); err != nil {
 		t.Fatal(err)
 	}
 	second, err := bleveDocumentFromStore(document)

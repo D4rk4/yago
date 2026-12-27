@@ -8,6 +8,13 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
 
+func remoteResultOrigin(result searchcore.Result) string {
+	if len(result.PeerIdentities) > 0 {
+		return documentstore.ContentOriginPeer
+	}
+	return ""
+}
+
 func (c remoteIndexCache) reserveRemoteLineages(
 	ctx context.Context,
 	results []searchcore.Result,

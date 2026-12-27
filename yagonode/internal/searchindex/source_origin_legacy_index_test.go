@@ -11,7 +11,12 @@ func TestOldDownloadedCandidateNeedsNoIndexRewrite(t *testing.T) {
 	document := batchDoc("https://example.test/old-page", "old page")
 	document.ContentType = "text/html"
 	document.FetchedAt = time.Unix(1, 0)
-	index, err := NewBleveDiskIndex(t.Context(), t.TempDir(), newFakeDocumentDirectory(document), nil)
+	index, err := NewBleveDiskIndex(
+		t.Context(),
+		t.TempDir(),
+		newFakeDocumentDirectory(document),
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +42,19 @@ func TestOldDownloadedCandidateNeedsNoIndexRewrite(t *testing.T) {
 	if !shardHoldsIndexedForm(shard, document.NormalizedURL, indexed) {
 		t.Fatal("unchanged old page candidate was not held")
 	}
-	if err := index.IndexBatch(t.Context(), []documentstore.Document{document}); err != nil || shard.writes != 0 {
+	if err := index.IndexBatch(
+		t.Context(),
+		[]documentstore.Document{document},
+	); err != nil ||
+		shard.writes != 0 {
 		t.Fatalf("unchanged old page index writes = %d, error = %v", shard.writes, err)
 	}
 	document.Title = "new page"
-	if err := index.IndexBatch(t.Context(), []documentstore.Document{document}); err != nil || shard.writes != 1 {
+	if err := index.IndexBatch(
+		t.Context(),
+		[]documentstore.Document{document},
+	); err != nil ||
+		shard.writes != 1 {
 		t.Fatalf("changed page index writes = %d, error = %v", shard.writes, err)
 	}
 }

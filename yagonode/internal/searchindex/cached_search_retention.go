@@ -74,7 +74,10 @@ func retainedSearchResultBytes(retained int, result SearchResult) int {
 		result.Analyzer,
 		result.ContentType,
 	)
-	retained = retainedSearchAdd(retained, retainedSearchProduct(cap(result.PeerIdentities), retainedSearchStringWidth))
+	retained = retainedSearchAdd(
+		retained,
+		retainedSearchProduct(cap(result.PeerIdentities), retainedSearchStringWidth),
+	)
 	retained = retainedSearchStrings(retained, result.PeerIdentities...)
 	retained = retainedSearchAdd(
 		retained,

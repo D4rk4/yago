@@ -28,10 +28,24 @@ func DocumentOrigin(document Document) string {
 	return ""
 }
 
+func normalizedDocumentOrigin(document Document) Document {
+	document.PeerIdentities = boundedPeerIdentities(document.PeerIdentities)
+	if document.Origin == ContentOriginPeer && len(document.PeerIdentities) == 0 {
+		document.Origin = ""
+	}
+	return document
+}
+
+func sameDocumentOrigin(previous, incoming Document) bool {
+	return DocumentOrigin(previous) == DocumentOrigin(incoming) &&
+		slices.Equal(previous.PeerIdentities, incoming.PeerIdentities)
+}
+
 func boundedPeerIdentities(identities []string) []string {
 	var bounded []string
 	for _, identity := range identities {
-		if len(identity) > maximumPeerIdentityBytes || !stablePeerIdentity(identity) || slices.Contains(bounded, identity) {
+		if len(identity) > maximumPeerIdentityBytes || !stablePeerIdentity(identity) ||
+			slices.Contains(bounded, identity) {
 			continue
 		}
 		bounded = append(bounded, identity)

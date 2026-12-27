@@ -11,7 +11,12 @@ import (
 func TestRemoteCacheStoresPeerOriginAndSuppliers(t *testing.T) {
 	cache, index, directory := newRoundTripCache(t)
 	var row searchcore.Result
-	if err := json.Unmarshal([]byte(`{"URL":"https://example.test/a","Title":"Cached metadata","Snippet":"amber words","Source":"remote","PeerIdentities":["hash:AAAAAAAAAAAA","hash:BBBBBBBBBBBB"]}`), &row); err != nil {
+	if err := json.Unmarshal(
+		[]byte(
+			`{"URL":"https://example.test/a","Title":"Cached metadata","Snippet":"amber words","Source":"remote","PeerIdentities":["hash:AAAAAAAAAAAA","hash:BBBBBBBBBBBB"]}`,
+		),
+		&row,
+	); err != nil {
 		t.Fatal(err)
 	}
 	cache.store(t.Context(), []searchcore.Result{row})
@@ -31,7 +36,8 @@ func TestRemoteCacheStoresPeerOriginAndSuppliers(t *testing.T) {
 		t.Errorf("origin = %v, want peer", fields["Origin"])
 	}
 	peers, ok := fields["PeerIdentities"].([]any)
-	if !ok || len(peers) != 2 || peers[0] != "hash:AAAAAAAAAAAA" || peers[1] != "hash:BBBBBBBBBBBB" {
+	if !ok || len(peers) != 2 || peers[0] != "hash:AAAAAAAAAAAA" ||
+		peers[1] != "hash:BBBBBBBBBBBB" {
 		t.Errorf("peer identities = %v", fields["PeerIdentities"])
 	}
 	cache.store(t.Context(), []searchcore.Result{row})
