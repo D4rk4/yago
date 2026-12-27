@@ -64,7 +64,7 @@ func (s federatedSearcher) Search(ctx context.Context, req Request) (Response, e
 	localResp = responseSatisfyingDomainConstraints(req, localResp)
 	remoteResp = responseSatisfyingDomainConstraints(req, remoteResp)
 
-	merged := fuseFederatedOrigins(localResp.Results, remoteResp.Results)
+	merged := fuseFederatedOrigins(localResp.Results, remoteResp.Results, req.FirstSeenBounded())
 
 	total := federatedBranchTotal(
 		localResp,

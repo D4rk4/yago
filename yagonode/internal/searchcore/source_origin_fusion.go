@@ -7,7 +7,7 @@ const (
 	ContentOriginPeer = "peer"
 )
 
-func fuseFederatedOrigins(first, second []Result) []Result {
+func fuseFederatedOrigins(first, second []Result, firstSeenBounded bool) []Result {
 	fused := FuseByReciprocalRank(first, second)
 	firstRows := rankedOriginRows(first)
 	secondRows := rankedOriginRows(second)
@@ -24,23 +24,28 @@ func fuseFederatedOrigins(first, second []Result) []Result {
 		if !localRow.result.StoredLocally() || !remoteRow.result.FromPeer() {
 			continue
 		}
-		fused[index] = federatedOriginResult(fused[index], localRow, remoteRow)
+		fused[index] = federatedOriginResult(fused[index], localRow, remoteRow, firstSeenBounded)
 	}
 	sortReciprocalResults(fused)
 	return fused
 }
 
-func federatedOriginResult(fused Result, localRow, remoteRow rankedOriginRow) Result {
+func federatedOriginResult(
+	fused Result,
+	localRow, remoteRow rankedOriginRow,
+	firstSeenBounded bool,
+) Result {
 	origin := localRow.result.Origin
 	if origin == ContentOriginPeer && len(localRow.result.PeerIdentities) == 0 {
 		origin = ""
 	}
-	result := localRow.result
-	if origin == ContentOriginPeer {
-		result = remoteRow.result
-	} else {
-		result.Evidence = result.Evidence.Overlay(fused.Evidence)
-	}
+	result := selectedFederatedOrigin(
+		localRow.result,
+		remoteRow.result,
+		fused.Evidence,
+		origin,
+		firstSeenBounded,
+	)
 	for _, signal := range []RankingSignal{
 		SignalLocalRank, SignalRemoteRank, SignalPeerSupport,
 		SignalPeerReputation, SignalSourceCount,
@@ -59,6 +64,22 @@ func federatedOriginResult(fused Result, localRow, remoteRow rankedOriginRow) Re
 		result.Evidence = result.Evidence.With(SignalSourceCount, 1)
 	}
 	return result
+}
+
+func selectedFederatedOrigin(
+	local, remote Result,
+	fused RankingEvidence,
+	origin string,
+	firstSeenBounded bool,
+) Result {
+	if origin == ContentOriginPeer {
+		if !firstSeenBounded {
+			return remote
+		}
+		return local
+	}
+	local.Evidence = local.Evidence.Overlay(fused)
+	return local
 }
 
 type rankedOriginRow struct {

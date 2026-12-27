@@ -34,7 +34,7 @@ func TestFederatedPageListsMatchBaseFusion(t *testing.T) {
 			}
 		}
 		want := FuseByReciprocalRank(local, remote)
-		got := fuseFederatedOrigins(local, remote)
+		got := fuseFederatedOrigins(local, remote, false)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("trial %d differs from base fusion\ngot: %#v\nwant: %#v", trial, got, want)
 		}

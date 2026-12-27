@@ -82,7 +82,7 @@ func TestFederatedSourceOriginVotesAndPayload(t *testing.T) {
 			for _, lists := range [][][]Result{{localList, remoteList}, {remoteList, localList}} {
 				assertOriginFusionVotes(
 					t,
-					fuseFederatedOrigins(lists[0], lists[1]),
+					fuseFederatedOrigins(lists[0], lists[1], false),
 					local.URL,
 					tc.wantTitle,
 					tc.independent,

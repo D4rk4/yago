@@ -82,7 +82,7 @@ func TestFederatedOriginKeepsCompleteSelectedEvidence(t *testing.T) {
 			}
 			for _, got := range []Result{
 				response.Results[0],
-				fuseFederatedOrigins([]Result{remote}, []Result{local})[0],
+				fuseFederatedOrigins([]Result{remote}, []Result{local}, false)[0],
 			} {
 				assertOriginPayload(t, got, want)
 			}
