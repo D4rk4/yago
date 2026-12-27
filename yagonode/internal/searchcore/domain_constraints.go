@@ -63,11 +63,15 @@ func resultSatisfiesExcludedMetadata(req Request, result Result, host string) bo
 	return true
 }
 
+func hasExcludedMetadataModifier(req Request) bool {
+	return len(req.ExcludedInURL) > 0 || len(req.ExcludedTLD) > 0 ||
+		len(req.ExcludedFileTypes) > 0 || len(req.ExcludedLanguages) > 0 ||
+		len(req.ExcludedAuthors) > 0
+}
+
 func responseSatisfyingDomainConstraints(req Request, response Response) Response {
 	if len(req.IncludeDomains) == 0 && len(req.ExcludeDomains) == 0 &&
-		len(req.ExcludedInURL) == 0 && len(req.ExcludedTLD) == 0 &&
-		len(req.ExcludedFileTypes) == 0 && len(req.ExcludedLanguages) == 0 &&
-		len(req.ExcludedAuthors) == 0 {
+		!hasExcludedMetadataModifier(req) {
 		return response
 	}
 	results := make([]Result, 0, len(response.Results))
@@ -79,9 +83,8 @@ func responseSatisfyingDomainConstraints(req Request, response Response) Respons
 	if len(results) == len(response.Results) {
 		return response
 	}
-	if response.Availability.TotalLowerBound || response.TotalResults > len(response.Results) {
+	if hasExcludedMetadataModifier(req) && response.TotalResults > len(response.Results) {
 		response.Availability.TotalLowerBound = true
-		response.Availability.Exhausted = false
 	}
 	response.Results = results
 	response.TotalResults = len(results)

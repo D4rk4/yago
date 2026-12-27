@@ -200,35 +200,53 @@ func TestResponseSatisfyingDomainConstraintsKeepsHonestMaterializedTotal(t *test
 	}
 }
 
-func TestDomainFilterMarksUnseenRowsAsLowerBound(t *testing.T) {
-	response := responseSatisfyingDomainConstraints(
-		Request{ExcludeDomains: []string{"blocked.example"}},
-		Response{
-			TotalResults: 4, Availability: ResultAvailability{Materialized: 2, Exhausted: true},
-			Results: []Result{{URL: "https://blocked.example/"}, {URL: "https://allowed.example/"}},
-		},
-	)
-	if response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
-		response.Availability.Exhausted {
-		t.Fatalf("response = %#v", response)
+func TestDomainFilterPreservesOrdinaryTotalRelation(t *testing.T) {
+	allowed := Result{URL: "https://allowed.example/"}
+	blocked := Result{URL: "https://blocked.example/"}
+	for _, tc := range []struct {
+		name         string
+		results      []Result
+		wantTotal    int
+		unprovenZero bool
+	}{
+		{"some removed", []Result{allowed, blocked}, 1, false},
+		{"none removed", []Result{allowed}, 4, false},
+		{"all removed", []Result{blocked}, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := Response{
+				Results: tc.results, TotalResults: 4,
+				Availability: ResultAvailability{Exhausted: true},
+			}
+			response := responseSatisfyingDomainConstraints(
+				Request{IncludeDomains: []string{"allowed.example"}}, input)
+			if response.TotalResults != tc.wantTotal || response.Availability.TotalLowerBound ||
+				response.UnprovenZero() != tc.unprovenZero {
+				t.Fatalf("response = %#v, unproven zero = %t", response, response.UnprovenZero())
+			}
+		})
 	}
 }
 
-func TestDomainFilterKeepsEqualLowerBoundUnexhausted(t *testing.T) {
-	response := responseSatisfyingDomainConstraints(
-		Request{ExcludeDomains: []string{"blocked.example"}},
-		Response{
-			TotalResults: 2,
-			Availability: ResultAvailability{TotalLowerBound: true, Exhausted: true},
-			Results: []Result{
-				{URL: "https://blocked.example/"},
-				{URL: "https://allowed.example/"},
-			},
-		},
-	)
-	if response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
-		response.Availability.Exhausted {
-		t.Fatalf("response = %#v", response)
+func TestDomainFilterStartsRelationForExcludedModifier(t *testing.T) {
+	request := Request{ExcludedInURL: []string{"blocked"}}
+	results := []Result{{URL: "https://blocked.example/"}, {URL: "https://allowed.example/"}}
+	for _, tc := range []struct {
+		name  string
+		input Response
+		want  bool
+	}{
+		{"unseen", Response{Results: results, TotalResults: 4}, true},
+		{"complete", Response{Results: results, TotalResults: 2}, false},
+		{"existing relation", Response{Results: results, TotalResults: 2, Availability: ResultAvailability{TotalLowerBound: true}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := responseSatisfyingDomainConstraints(request, tc.input)
+			if response.TotalResults != 1 || response.Availability.TotalLowerBound != tc.want ||
+				response.Availability.Exhausted != tc.input.Availability.Exhausted {
+				t.Fatalf("response = %#v", response)
+			}
+		})
 	}
 }
 

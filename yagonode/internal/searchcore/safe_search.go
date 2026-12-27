@@ -39,12 +39,7 @@ func (s safeSearchSearcher) Search(ctx context.Context, req Request) (Response, 
 		}
 	}
 	if len(filtered) != len(response.Results) {
-		if response.Availability.TotalLowerBound || response.TotalResults > len(response.Results) {
-			response.Availability.TotalLowerBound = true
-			response.Availability.Exhausted = false
-		}
 		response.TotalResults = len(filtered)
-		response.Availability.Materialized = len(filtered)
 	}
 	response.Results = filtered
 	response.Request = req

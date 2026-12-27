@@ -90,35 +90,36 @@ func TestWebFusionKeepsProvenPrimaryConditionsAndLowerBounds(t *testing.T) {
 	}
 }
 
-func TestPrimaryCandidatesKeepsFilteredTotalsHonest(t *testing.T) {
-	results := []searchcore.Result{
-		{URL: "https://a.example/", ClusterID: "cluster"},
-		{URL: "https://b.example/", ClusterID: "cluster"},
-		{URL: "https://independent.example/"},
-	}
+func TestPrimaryCandidatesPreservesTotalRelation(t *testing.T) {
+	allowed := searchcore.Result{URL: "https://allowed.example/"}
+	blocked := searchcore.Result{URL: "https://blocked.example/"}
 	for _, tc := range []struct {
-		name       string
-		input      searchcore.Response
-		wantTotal  int
-		lowerBound bool
+		name         string
+		results      []searchcore.Result
+		request      searchcore.Request
+		lowerBound   bool
+		wantTotal    int
+		unprovenZero bool
 	}{
-		{"complete", searchcore.Response{Results: results, TotalResults: 3}, 2, false},
-		{"unseen", searchcore.Response{Results: results, TotalResults: 5}, 2, true},
-		{"lower bound", searchcore.Response{Results: results, TotalResults: 4, Availability: searchcore.ResultAvailability{TotalLowerBound: true}}, 2, true},
-		{"unchanged lower bound", searchcore.Response{Results: results[:1], TotalResults: 3, Availability: searchcore.ResultAvailability{TotalLowerBound: true}}, 3, true},
-		{"unchanged", searchcore.Response{Results: results[:1], TotalResults: 3}, 3, false},
+		{"some removed", []searchcore.Result{allowed, blocked}, searchcore.Request{IncludeDomains: []string{"allowed.example"}}, false, 3, false},
+		{"none removed", []searchcore.Result{allowed}, searchcore.Request{IncludeDomains: []string{"allowed.example"}}, false, 4, false},
+		{"all removed", []searchcore.Result{blocked}, searchcore.Request{IncludeDomains: []string{"allowed.example"}}, false, 3, false},
+		{"condition retains relation", []searchcore.Result{allowed, blocked}, searchcore.Request{IncludeDomains: []string{"allowed.example"}, RequiredPhrases: []string{"amber lantern"}}, true, 3, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			response, _ := primaryCandidates(searchcore.Request{}, tc.input)
+			input := searchcore.Response{
+				Results:      tc.results,
+				TotalResults: 4,
+				Availability: searchcore.ResultAvailability{
+					Exhausted:       true,
+					TotalLowerBound: tc.lowerBound,
+				},
+			}
+			response, _ := primaryCandidates(tc.request, input)
 			if response.TotalResults != tc.wantTotal ||
-				response.Availability.TotalLowerBound != tc.lowerBound {
-				t.Fatalf(
-					"total = %d, lower bound = %t, want %d, %t",
-					response.TotalResults,
-					response.Availability.TotalLowerBound,
-					tc.wantTotal,
-					tc.lowerBound,
-				)
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				response.UnprovenZero() != tc.unprovenZero {
+				t.Fatalf("response = %#v, unproven zero = %t", response, response.UnprovenZero())
 			}
 		})
 	}
