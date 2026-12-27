@@ -89,6 +89,9 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 			appendNonempty(&p.ExcludePhrases, phrase)
 			return true
 		}
+		if value[0] == '\'' && len(strings.Fields(phrase)) < 2 {
+			return false
+		}
 		appendNonempty(&p.RequiredPhrases, phrase)
 		return false
 	}
