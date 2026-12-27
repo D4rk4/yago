@@ -639,11 +639,8 @@ func (e searchEndpoint) responseResult(
 		return SearchResult{}, nil, false, err
 	}
 	if found {
-		if doc.Title != "" {
-			result.Title = doc.Title
-		}
+		result.Title, content = selectedResponseText(req, coreReq, result, doc)
 		if doc.ExtractedText != "" {
-			content = documentContent(req, coreReq, doc)
 			raw, err = rawDocumentResultContent(req, doc)
 			if err != nil {
 				return SearchResult{}, nil, false, err
