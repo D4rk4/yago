@@ -67,7 +67,8 @@ A synthetic one-million-vote graph with two million domains retained 79.5 MB of
 forced-GC heap for the published authority table. The prior sample retained
 0.9 MB with the same table representation. The new graph retained all one
 million independent edges. The earlier sample retained 3,276. Peak process RSS
-was 515 MB for the new graph. These figures do not predict production memory or
+was 515 MB for one refresh of the new graph. It was 904 MB for five refreshes
+and one trust change. The base used 25 MB for the same sequence. These figures do not predict production memory or
 ranking.
 
 ## Research

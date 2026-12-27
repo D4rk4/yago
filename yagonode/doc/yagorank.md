@@ -160,7 +160,10 @@ sorted domain names and compact offsets. It does not retain the graph. Search
 uses binary search and distinguishes an unknown domain from known zero evidence.
 A trust change writes a new authority generation and reuses graph chunks. Old
 chunks are removed after publication. A cleanup failure logs a warning. A later
-publication retries cleanup. The YaCy host-link snapshot is separate. It retains
+publication retries cleanup. A refresh and a trust change need more memory for a
+short time. In a synthetic test with 2,000,000 domains and 1,000,000 edges, the
+table used 80 MB. The process peak was 904 MB. The peak decreases with
+fewer domains. The YaCy host-link snapshot is separate. It retains
 at most 4,096 target hosts, 64 sources per target, and 32,768 references.
 
 The node loads the latest valid checkpoint before search listeners open. A
