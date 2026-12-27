@@ -9,7 +9,9 @@ A cached peer copy and a live peer result have one federation vote when all
 stored suppliers returned the result. A copy with another supplier has an
 independent vote. A downloaded page and a live peer result have independent
 votes. The node uses live text for a peer copy and page text for a downloaded
-page. A copy with unknown origin keeps the local text.
+page. A first-seen bound selects the stored peer copy. A copy with unknown
+origin keeps the local text. Tavily raw content uses stored text when requested.
+Safe search refuses a live peer result with an unknown safety rating.
 
 ## Search conditions
 

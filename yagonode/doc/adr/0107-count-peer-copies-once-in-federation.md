@@ -24,23 +24,31 @@ A downloaded page and a live swarm row give one vote each. A peer copy gives
 one additional vote when at least one stored supplier is absent from the live
 row. When all stored suppliers are present, use the larger list contribution.
 Use the same rule for an unknown origin. The source count is one in both cases.
-This rule does not depend on list order.
+Federation passes the local list first and the remote list second.
 
 Use the downloaded page text and evidence ahead of peer text. Use the live
-peer text and evidence ahead of a cached peer copy. Keep the local text for an
-unknown origin. Repeated ranking passes keep their earlier score arithmetic and
-order. They do not add source or peer-support evidence for a repeated pass.
+peer text and evidence ahead of a cached peer copy. With a first-seen bound,
+use the stored peer copy because the index checked its first-seen time. Keep
+local text for an unknown origin. Repeated ranking passes keep their score and
+order. They count distinct identified peers across passes and count a repeated
+peer once. For unequal peer weights, they scale support from the strongest pass.
 
 An old record with a fetch time is a page. An old record without a fetch time
-has unknown origin. The old peer cache did not store a content type. Thus an
-old index projection with a content type is a page without a document read.
-Do not store the derived page origin in that projection. An unchanged old page
-needs no document or index write only to record its origin.
+has unknown origin. A new crawl delivery is a page even without a fetch time.
+The old peer cache did not store a content type. Thus an old index projection
+with a content type is a page without a document read. Do not store the derived
+page origin in that projection. An unchanged old page with a content type needs
+no document or index write only to record its origin.
 
 The peer cache does not replace an existing document. Hold its document-lineage
-reservation from the presence check through the index write. A successful page
-download replaces a peer copy and clears its suppliers. An empty render does
-not replace the stored text. The crawl seed check continues to use the fetch time.
+reservation from the presence check through the index write. Skip a URL that
+exceeds the identity limit before the reservation and the write. A successful
+page download replaces a peer copy and clears its suppliers. An empty render
+does not replace the stored text. The crawl seed check continues to use the fetch time.
+
+Tavily search keeps selected live text when the stored document is a peer copy.
+Requested raw content still uses stored text. A stored page or unknown copy keeps
+the stored title and text.
 
 ## Alternatives considered
 
@@ -56,7 +64,13 @@ not replace the stored text. The crawl seed check continues to use the fetch tim
 Existing documents and indexes remain usable without a rebuild. A rollback to
 v0.0.101 can read records with the added JSON fields. If that version rewrites a
 record, it drops those fields. The next upgrade derives a page from its fetch
-time and treats an unfetched copy as unknown.
+time and treats an unfetched copy as unknown. An old page without a content
+type gets one index write at its next crawl. The P1.5 upgrade rewrites old index
+entries once.
+
+Safe search refuses a selected live peer row with an unknown safety rating.
+The earlier warm cache admitted its local copy. The new result matches a cold
+cache and is stricter.
 
 A later web fusion gives new ranks, while the explanation shows federation votes.
 The web fusion behavior is unchanged by this decision. The supplier bound can
