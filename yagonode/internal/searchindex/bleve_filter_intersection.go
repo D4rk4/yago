@@ -9,7 +9,6 @@ import (
 	"github.com/blevesearch/bleve/v2/mapping"
 	"github.com/blevesearch/bleve/v2/search"
 	blevequery "github.com/blevesearch/bleve/v2/search/query"
-	"github.com/blevesearch/bleve/v2/search/searcher"
 	bleveindex "github.com/blevesearch/bleve_index_api"
 )
 
@@ -41,50 +40,61 @@ func (query bleveFilterIntersection) Searcher(
 		missing.AddMustNot(bleveFilterTerm(bleveFilterSchemaField, bleveFilterSchema))
 		candidates = bleve.NewDisjunctionQuery(candidates, missing)
 	}
-	filter, err := candidates.Searcher(
+	filter := &bleveFilterCandidateQuery{Query: candidates}
+	combined, err := bleve.NewConjunctionQuery(
+		filter,
+		bleveFilterRankedQuery{Query: query.Conjuncts[0]},
+	).Searcher(ctx, reader, indexMapping, options)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("intersect filter candidates: %w", err), filter.closeErr)
+	}
+	return bleveFilterSearch{Searcher: combined, explained: options.Explain}, nil
+}
+
+type bleveFilterCandidateQuery struct {
+	blevequery.Query
+	closeErr error
+}
+
+func (q *bleveFilterCandidateQuery) Searcher(
+	ctx context.Context,
+	reader bleveindex.IndexReader,
+	indexMapping mapping.IndexMapping,
+	_ search.SearcherOptions,
+) (search.Searcher, error) {
+	filter, err := q.Query.Searcher(
 		ctx,
 		reader,
 		indexMapping,
 		search.SearcherOptions{Score: bleve.ScoreNone},
 	)
 	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("open filter candidates: %w", err),
-			closeBleveFilterSearcher(filter),
-		)
+		if filter != nil {
+			return nil, errors.Join(fmt.Errorf("open filter candidates: %w", err), filter.Close())
+		}
+		return nil, fmt.Errorf("open filter candidates: %w", err)
 	}
-	ranked, err := query.Conjuncts[0].Searcher(ctx, reader, indexMapping, options)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("open ranked search: %w", err),
-			closeBleveFilterSearcher(ranked),
-			filter.Close(),
-		)
-	}
-	combined, err := searcher.NewConjunctionSearcher(
-		ctx,
-		reader,
-		[]search.Searcher{bleveRankedFilter{ranked}, bleveNeutralFilter{filter}},
-		options,
-	)
-	if err != nil {
-		return nil, errors.Join(
-			fmt.Errorf("intersect filter candidates: %w", err),
-			ranked.Close(),
-			filter.Close(),
-		)
-	}
-	return bleveFilterSearch{Searcher: combined, explained: options.Explain}, nil
+	return &bleveNeutralFilter{Searcher: filter, closeErr: &q.closeErr}, nil
 }
 
-func closeBleveFilterSearcher(opened search.Searcher) error {
-	if opened == nil {
-		return nil
+type bleveFilterRankedQuery struct {
+	blevequery.Query
+}
+
+func (q bleveFilterRankedQuery) Searcher(
+	ctx context.Context,
+	reader bleveindex.IndexReader,
+	indexMapping mapping.IndexMapping,
+	options search.SearcherOptions,
+) (search.Searcher, error) {
+	ranked, err := q.Query.Searcher(ctx, reader, indexMapping, options)
+	if err != nil {
+		if ranked != nil {
+			return nil, errors.Join(fmt.Errorf("open ranked search: %w", err), ranked.Close())
+		}
+		return nil, fmt.Errorf("open ranked search: %w", err)
 	}
-	if err := opened.Close(); err != nil {
-		return fmt.Errorf("close filter searcher: %w", err)
-	}
-	return nil
+	return bleveRankedFilter{ranked}, nil
 }
 
 func bleveFilterSchemaComplete(ctx context.Context, reader bleveindex.IndexReader) (bool, error) {
@@ -116,6 +126,12 @@ func bleveFilterSchemaComplete(ctx context.Context, reader bleveindex.IndexReade
 
 type bleveNeutralFilter struct {
 	search.Searcher
+	closeErr *error
+}
+
+func (filter *bleveNeutralFilter) Close() error {
+	*filter.closeErr = filter.Searcher.Close()
+	return *filter.closeErr
 }
 
 func (bleveNeutralFilter) Weight() float64      { return 0 }

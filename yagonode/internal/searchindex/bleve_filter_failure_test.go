@@ -136,10 +136,6 @@ func TestBleveFilterIntersectionClosesAbsentAndSuccessfulOpenings(t *testing.T) 
 			}
 		})
 	}
-	opened := newBleveLexicalCandidateSearcherProbe()
-	if err := closeBleveFilterSearcher(opened); err != nil || !opened.closed {
-		t.Fatalf("successful close = %v, closed=%t", err, opened.closed)
-	}
 }
 
 type filterCountPageFault struct {
