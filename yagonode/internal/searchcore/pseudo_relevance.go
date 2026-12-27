@@ -78,7 +78,7 @@ func (s pseudoRelevanceSearcher) Search(
 		).With(SignalFeedbackScore, second.Results[index].Score)
 	}
 
-	first.Results = FuseByReciprocalRank(first.Results, second.Results)
+	first.Results = FuseRankingPasses(first.Results, second.Results)
 
 	return first, nil
 }

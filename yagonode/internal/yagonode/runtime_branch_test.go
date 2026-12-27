@@ -884,7 +884,7 @@ func TestOpenNodeStorageReturnsDocumentOpenError(t *testing.T) {
 	restoreStorageSeams(t)
 	openDocuments = func(*vault.Vault) (
 		documentstore.DocumentDirectory,
-		documentstore.DocumentReceiver,
+		documentstore.DocumentLineageReceiver,
 		error,
 	) {
 		return nil, nil, sentinel

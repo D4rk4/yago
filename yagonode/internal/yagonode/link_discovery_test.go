@@ -276,7 +276,7 @@ func (*discoveringCrawl) automaticDiscoveryBacklog() automaticDiscoveryBacklog {
 }
 
 type linkedDocumentReceiver struct {
-	documentstore.DocumentReceiver
+	documentstore.DocumentLineageReceiver
 	knownLinkTargets
 }
 

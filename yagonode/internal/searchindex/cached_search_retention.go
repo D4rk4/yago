@@ -20,6 +20,7 @@ var (
 	retainedSearchFacetTermWidth   = reflect.TypeOf(FacetTerm{}).Size()
 	retainedSearchPositionWidth    = reflect.TypeOf(int(0)).Size()
 	retainedSearchQueryMatchWidth  = reflect.TypeOf(TextQueryMatch{}).Size()
+	retainedSearchStringWidth      = reflect.TypeOf("").Size()
 )
 
 func retainedSearchEntryBytes(entry *cachedSearchEntry) int {
@@ -57,6 +58,7 @@ func retainedSearchEntryBytes(entry *cachedSearchEntry) int {
 func retainedSearchResultBytes(retained int, result SearchResult) int {
 	retained = retainedSearchStrings(
 		retained,
+		result.Origin,
 		result.DocumentID,
 		result.ClusterID,
 		result.RepresentativeURL,
@@ -72,6 +74,8 @@ func retainedSearchResultBytes(retained int, result SearchResult) int {
 		result.Analyzer,
 		result.ContentType,
 	)
+	retained = retainedSearchAdd(retained, retainedSearchProduct(cap(result.PeerIdentities), retainedSearchStringWidth))
+	retained = retainedSearchStrings(retained, result.PeerIdentities...)
 	retained = retainedSearchAdd(
 		retained,
 		retainedSearchProduct(cap(result.Images), retainedSearchImageWidth),

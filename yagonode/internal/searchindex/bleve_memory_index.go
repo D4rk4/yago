@@ -378,6 +378,8 @@ func searchResultFromDocument(
 	analyzerName := indexedAnalyzerName(hit, doc)
 
 	return SearchResult{
+		Origin:               documentstore.DocumentOrigin(doc),
+		PeerIdentities:       append([]string(nil), doc.PeerIdentities...),
 		DocumentID:           hit.ID,
 		ClusterID:            doc.ClusterID,
 		RepresentativeURL:    doc.RepresentativeURL,

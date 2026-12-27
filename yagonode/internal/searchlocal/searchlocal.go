@@ -322,9 +322,11 @@ func coreResultWithQueryMatches(
 	}
 
 	return searchcore.Result{
-		DocumentID:    result.DocumentID,
-		Analyzer:      result.Analyzer,
-		EvidenceReady: result.EvidenceReady,
+		Origin:         result.Origin,
+		PeerIdentities: append([]string(nil), result.PeerIdentities...),
+		DocumentID:     result.DocumentID,
+		Analyzer:       result.Analyzer,
+		EvidenceReady:  result.EvidenceReady,
 		EvidenceRequirementOrdinals: append(
 			[]int{},
 			result.EvidenceRequirementOrdinals...,

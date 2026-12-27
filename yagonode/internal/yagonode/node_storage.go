@@ -32,7 +32,7 @@ func (s nodeStorage) documentEvictor() documentstore.DocumentEvictor {
 
 type nodeStorage struct {
 	documentDirectory documentstore.DocumentDirectory
-	documentReceiver  documentstore.DocumentReceiver
+	documentReceiver  documentstore.DocumentLineageReceiver
 	searchIndex       searchindex.SearchIndex
 	urlDirectory      urlmeta.URLDirectory
 	urlMetadataRows   urlmeta.StoredURLMetadataRows

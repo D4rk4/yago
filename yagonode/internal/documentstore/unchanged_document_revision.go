@@ -31,6 +31,7 @@ func classifiedDocumentRevision(
 	case !found:
 		revision.kind = documentRevisionFirst
 	case sameDurableDocument(previous, incoming):
+		revision.document.Origin = previous.Origin
 		revision.document.FetchedAt = previous.FetchedAt
 		revision.document.IndexedAt = previous.IndexedAt
 		revision.kind = documentRevisionUnchanged
@@ -42,7 +43,9 @@ func classifiedDocumentRevision(
 }
 
 func sameDurableDocument(previous Document, incoming Document) bool {
-	return previous.ContentHash == incoming.ContentHash &&
+	return DocumentOrigin(previous) == DocumentOrigin(incoming) &&
+		slices.Equal(previous.PeerIdentities, incoming.PeerIdentities) &&
+		previous.ContentHash == incoming.ContentHash &&
 		previous.ExtractionGeneration == incoming.ExtractionGeneration &&
 		previous.CanonicalURL == incoming.CanonicalURL &&
 		previous.NormalizedURL == incoming.NormalizedURL &&

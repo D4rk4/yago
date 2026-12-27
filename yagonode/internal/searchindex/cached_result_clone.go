@@ -34,6 +34,10 @@ func cloneSearchResults(results []SearchResult) []SearchResult {
 	cloned := make([]SearchResult, len(results))
 	for index, result := range results {
 		cloned[index] = result
+		cloned[index].PeerIdentities = slices.Clone(result.PeerIdentities)
+		for peer := range cloned[index].PeerIdentities {
+			cloned[index].PeerIdentities[peer] = strings.Clone(cloned[index].PeerIdentities[peer])
+		}
 		cloneSearchResultStrings(&cloned[index])
 		cloned[index].FieldScores = cloneFieldScores(result.FieldScores)
 		cloned[index].FieldTermPositions = cloneFieldTermPositions(result.FieldTermPositions)
@@ -86,6 +90,7 @@ func cloneTermPositions(positions map[string][]int) map[string][]int {
 }
 
 func cloneSearchResultStrings(result *SearchResult) {
+	result.Origin = strings.Clone(result.Origin)
 	result.DocumentID = strings.Clone(result.DocumentID)
 	result.ClusterID = strings.Clone(result.ClusterID)
 	result.RepresentativeURL = strings.Clone(result.RepresentativeURL)

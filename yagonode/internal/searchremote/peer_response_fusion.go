@@ -19,7 +19,13 @@ func fusedPeerResponseResults(
 		peerSeeds,
 	)
 	for _, identity := range peerOrder {
-		peerRankings = append(peerRankings, dedupeSearchResults(peerResults[identity]))
+		ranking := dedupeSearchResults(peerResults[identity])
+		if identity == peerRankingIdentity(peerSeeds[identity]) && peerIdentityStable(peerSeeds[identity]) {
+			for index := range ranking {
+				ranking[index].PeerIdentities = []string{identity}
+			}
+		}
+		peerRankings = append(peerRankings, ranking)
 		peerInfluenceWeights = append(peerInfluenceWeights, influenceWeights[identity])
 		peerReputationWeights = append(peerReputationWeights, reputationWeights[identity])
 	}

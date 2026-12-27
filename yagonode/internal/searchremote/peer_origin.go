@@ -1,0 +1,58 @@
+package searchremote
+
+import (
+	"slices"
+
+	"github.com/D4rk4/yago/yagomodel"
+	"github.com/D4rk4/yago/yagonode/internal/searchcore"
+)
+
+func peerIdentityStable(peer yagomodel.Seed) bool {
+	if peer.Hash != "" {
+		return peer.Hash.Valid()
+	}
+	_, ok := peer.NetworkAddress()
+	return ok
+}
+
+func mergePeerIdentities(existing, incoming []string) []string {
+	merged := slices.Clone(existing)
+	for _, identity := range incoming {
+		if !slices.Contains(merged, identity) {
+			merged = append(merged, identity)
+		}
+	}
+	return merged
+}
+
+func retainVariantPeerSupport(fused []searchcore.Result, rankings [][]searchcore.Result) []searchcore.Result {
+	support := make(map[string]float64, len(fused))
+	for _, ranking := range rankings {
+		for _, row := range ranking {
+			key := remoteResultIdentity(row)
+			value, known := row.Evidence.Value(searchcore.SignalPeerSupport)
+			if !known {
+				value = 1
+			}
+			support[key] = max(support[key], value)
+		}
+	}
+	for index := range fused {
+		fused[index].Evidence = fused[index].Evidence.With(searchcore.SignalPeerSupport, support[remoteResultIdentity(fused[index])])
+	}
+	return fused
+}
+
+func retainPeerIdentities(fused []searchcore.Result, rankings [][]searchcore.Result) []searchcore.Result {
+	identities := make(map[string][]string, len(fused))
+	for _, ranking := range rankings {
+		for _, row := range ranking {
+			key := remoteResultIdentity(row)
+			identities[key] = mergePeerIdentities(identities[key], row.PeerIdentities)
+		}
+	}
+	for index := range fused {
+		fused[index].PeerIdentities = identities[remoteResultIdentity(fused[index])]
+	}
+	return fused
+}

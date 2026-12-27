@@ -32,6 +32,8 @@ const (
 )
 
 type storedCandidateProjection struct {
+	Origin                 string                               `json:"o,omitempty"`
+	PeerIdentities         []string                             `json:"pi,omitempty"`
 	Title                  string                               `json:"t,omitempty"`
 	Snippet                string                               `json:"s,omitempty"`
 	ClusterID              string                               `json:"c,omitempty"`
@@ -114,8 +116,14 @@ func newStoredCandidateProjection(doc documentstore.Document) storedCandidatePro
 		doc.ContentType,
 		maximumStoredCandidateContentTypeBytes,
 	)
+	origin := documentstore.DocumentOrigin(doc)
+	if origin == documentstore.ContentOriginPage && contentType != "" {
+		origin = ""
+	}
 
 	return storedCandidateProjection{
+		Origin:                 origin,
+		PeerIdentities:         append([]string(nil), doc.PeerIdentities...),
 		Title:                  title,
 		Snippet:                lead,
 		ClusterID:              boundedStoredCandidateClusterID(doc.ClusterID),
@@ -226,7 +234,14 @@ func (p storedCandidateProjection) document(hitID string) documentstore.Document
 		images = []documentstore.ImageMetadata{{}}
 	}
 
+	origin := p.Origin
+	if origin == "" && p.ContentType != "" {
+		origin = documentstore.ContentOriginPage
+	}
+
 	return documentstore.Document{
+		Origin:            origin,
+		PeerIdentities:    append([]string(nil), p.PeerIdentities...),
 		NormalizedURL:     hitID,
 		Title:             p.Title,
 		ExtractedText:     p.Snippet,

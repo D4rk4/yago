@@ -19,7 +19,9 @@ func (*discardedDocumentText) UnmarshalJSON(raw []byte) error {
 }
 
 type storedDocumentInlinks struct {
-	ExtractionGeneration        uint64 `json:",omitempty"`
+	Origin                      string   `json:",omitempty"`
+	PeerIdentities              []string `json:",omitempty"`
+	ExtractionGeneration        uint64   `json:",omitempty"`
 	CanonicalURL                string
 	NormalizedURL               string
 	Title                       string

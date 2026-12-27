@@ -39,14 +39,18 @@ func FuseByReciprocalRank(lists ...[]Result) []Result {
 	for key, index := range fusion.positions {
 		fusion.results[index].Score = fusion.weights[key]
 	}
-	slices.SortStableFunc(fusion.results, func(left, right Result) int {
+	sortReciprocalResults(fusion.results)
+
+	return fusion.results
+}
+
+func sortReciprocalResults(results []Result) {
+	slices.SortStableFunc(results, func(left, right Result) int {
 		return cmp.Or(
 			cmp.Compare(right.Score, left.Score),
 			strings.Compare(resultIdentity(left), resultIdentity(right)),
 		)
 	})
-
-	return fusion.results
 }
 
 func (f *reciprocalRankFusion) addRankedList(list []Result) {

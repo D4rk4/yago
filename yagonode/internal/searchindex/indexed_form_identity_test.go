@@ -15,6 +15,7 @@ func TestIndexedFormIncludesSearchFieldsAndCandidateEvidence(t *testing.T) {
 		Title:         "original",
 		ExtractedText: strings.Repeat("ordinary text ", 200) + "ending",
 		ContentHash:   "unchanged-content-identifier",
+		FetchedAt:     time.Unix(1, 0),
 	}
 	indexed, err := bleveDocumentFromStore(original)
 	if err != nil {

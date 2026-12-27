@@ -24,6 +24,7 @@ var (
 	retainedResultImageWidth   = reflect.TypeOf(searchcore.ResultImage{}).Size()
 	retainedQueryMatchWidth    = reflect.TypeOf(searchcore.QueryMatch{}).Size()
 	retainedPositionValueWidth = reflect.TypeOf(int(0)).Size()
+	retainedStringWidth        = reflect.TypeOf("").Size()
 )
 
 func (s *stableSearcher) purgeExpiredLocked(now time.Time) {
@@ -95,6 +96,7 @@ func retainedSessionBytes(entry *session) int {
 func retainedResultBytes(retained int, result searchcore.Result) int {
 	retained = retainedStrings(
 		retained,
+		result.Origin,
 		result.DocumentID,
 		result.Analyzer,
 		result.Title,
@@ -117,6 +119,8 @@ func retainedResultBytes(retained int, result searchcore.Result) int {
 		result.Publisher,
 		result.Explanation,
 	)
+	retained = retainedAdd(retained, retainedProduct(cap(result.PeerIdentities), retainedStringWidth))
+	retained = retainedStrings(retained, result.PeerIdentities...)
 	retained = retainedAdd(
 		retained,
 		retainedProduct(cap(result.Images), retainedResultImageWidth),

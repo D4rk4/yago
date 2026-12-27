@@ -1,0 +1,85 @@
+package searchcore
+
+import "slices"
+
+const (
+	ContentOriginPage = "page"
+	ContentOriginPeer = "peer"
+)
+
+func fuseFederatedOrigins(first, second []Result) []Result {
+	fused := FuseByReciprocalRank(first, second)
+	firstRows := rankedOriginRows(first)
+	secondRows := rankedOriginRows(second)
+	for index := range fused {
+		key := resultIdentity(fused[index])
+		localRow, localFound := firstRows[key]
+		remoteRow, remoteFound := secondRows[key]
+		if !localFound || !remoteFound {
+			continue
+		}
+		if localRow.result.FromPeer() && remoteRow.result.StoredLocally() {
+			localRow, remoteRow = remoteRow, localRow
+		}
+		if !localRow.result.StoredLocally() || !remoteRow.result.FromPeer() {
+			continue
+		}
+		origin := localRow.result.Origin
+		if origin == ContentOriginPeer && len(localRow.result.PeerIdentities) == 0 {
+			origin = ""
+		}
+		result := localRow.result
+		if origin == ContentOriginPeer {
+			result = remoteRow.result
+		}
+		result.Evidence = result.Evidence.Overlay(fused[index].Evidence)
+		for _, signal := range []RankingSignal{
+			SignalLocalRank, SignalRemoteRank, SignalPeerSupport,
+			SignalPeerReputation, SignalSourceCount,
+		} {
+			if value, known := fused[index].Evidence.Value(signal); known {
+				result.Evidence = result.Evidence.With(signal, value)
+			}
+		}
+		result.Score = fused[index].Score
+		if !independentOrigin(origin, localRow.result.PeerIdentities, remoteRow.result.PeerIdentities) {
+			result.OverlappingFederatedVotes = true
+			result.Score = max(ReciprocalRankContribution(localRow.rank), ReciprocalRankContribution(remoteRow.rank))
+			result.Evidence = result.Evidence.With(SignalSourceCount, 1)
+		}
+		fused[index] = result
+	}
+	sortReciprocalResults(fused)
+	return fused
+}
+
+type rankedOriginRow struct {
+	result Result
+	rank   int
+}
+
+func rankedOriginRows(rows []Result) map[string]rankedOriginRow {
+	ranked := make(map[string]rankedOriginRow, len(rows))
+	for index, row := range rows {
+		key := resultIdentity(row)
+		if _, found := ranked[key]; !found {
+			ranked[key] = rankedOriginRow{result: row, rank: index + 1}
+		}
+	}
+	return ranked
+}
+
+func independentOrigin(origin string, suppliers, live []string) bool {
+	if origin == ContentOriginPage {
+		return true
+	}
+	if origin != ContentOriginPeer {
+		return false
+	}
+	for _, identity := range suppliers {
+		if !slices.Contains(live, identity) {
+			return true
+		}
+	}
+	return false
+}

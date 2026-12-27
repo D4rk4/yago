@@ -18,6 +18,11 @@ type DocumentLineageReserver interface {
 	ReleaseDocumentLineages(DocumentLineageReservation)
 }
 
+type DocumentLineageReceiver interface {
+	DocumentReceiver
+	DocumentLineageReserver
+}
+
 type ReservedOutboundAnchorReceiver interface {
 	ReplaceReservedOutboundAnchors(
 		context.Context,

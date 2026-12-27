@@ -104,6 +104,9 @@ type Request struct {
 }
 
 type Result struct {
+	Origin                      string
+	PeerIdentities              []string
+	OverlappingFederatedVotes   bool
 	DocumentID                  string
 	Analyzer                    string
 	EvidenceReady               bool

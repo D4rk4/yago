@@ -20,6 +20,7 @@ func cloneSessionResults(results []searchcore.Result) []searchcore.Result {
 }
 
 func cloneSessionResult(result searchcore.Result) searchcore.Result {
+	result.Origin = strings.Clone(result.Origin)
 	result.DocumentID = strings.Clone(result.DocumentID)
 	result.Analyzer = strings.Clone(result.Analyzer)
 	result.Title = strings.Clone(result.Title)
@@ -41,6 +42,10 @@ func cloneSessionResult(result searchcore.Result) searchcore.Result {
 	result.Keywords = strings.Clone(result.Keywords)
 	result.Publisher = strings.Clone(result.Publisher)
 	result.Explanation = strings.Clone(result.Explanation)
+	result.PeerIdentities = slices.Clone(result.PeerIdentities)
+	for index := range result.PeerIdentities {
+		result.PeerIdentities[index] = strings.Clone(result.PeerIdentities[index])
+	}
 	result.Images = cloneSessionImages(result.Images)
 	result.QueryMatches = slices.Clone(result.QueryMatches)
 	result.BodyQueryMatches = slices.Clone(result.BodyQueryMatches)

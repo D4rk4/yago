@@ -469,6 +469,7 @@ func documentFromIngestWithEvidence(
 ) documentstore.Document {
 	return documentstore.Document{
 		ExtractionGeneration:        doc.ExtractionGeneration,
+		Origin:                      downloadedDocumentOrigin(doc),
 		CanonicalURL:                doc.CanonicalURL,
 		NormalizedURL:               doc.NormalizedURL,
 		Title:                       doc.Title,

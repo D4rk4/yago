@@ -115,6 +115,8 @@ type SearchResultSet struct {
 }
 
 type SearchResult struct {
+	Origin            string
+	PeerIdentities    []string
 	DocumentID        string
 	ClusterID         string
 	RepresentativeURL string

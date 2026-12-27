@@ -156,9 +156,18 @@ func searchExplainFusionContributions(
 		if !known || rank <= 0 || math.Abs(value-float64(rank)) > 1e-9 {
 			continue
 		}
+		contribution := searchcore.ReciprocalRankContribution(rank)
+		if result.OverlappingFederatedVotes {
+			localRank, localKnown := result.Evidence.Value(searchcore.SignalLocalRank)
+			remoteRank, remoteKnown := result.Evidence.Value(searchcore.SignalRemoteRank)
+			if localKnown && remoteKnown && ((mapping.signal == searchcore.SignalLocalRank && localRank >= remoteRank) ||
+				(mapping.signal == searchcore.SignalRemoteRank && remoteRank > localRank)) {
+				contribution = 0
+			}
+		}
 		contributions = append(contributions, searchExplainFusion{
 			Branch: mapping.branch, Rank: rank,
-			Contribution: searchcore.ReciprocalRankContribution(rank),
+			Contribution: contribution,
 		})
 	}
 	_, webRankKnown := result.Evidence.Value(searchcore.SignalWebRank)
