@@ -530,30 +530,35 @@ func TestBleveFilterUpgradeStartsOnlyForExistingIndexWithStoredDocuments(t *test
 		{name: "existing with stored documents", existing: true, stored: true, upgrade: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "upgrade.bleve")
-			directory := newFakeDocumentDirectory()
-			if test.existing {
-				index, err := NewBleveDiskIndex(t.Context(), path, directory, nil)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := index.Close(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			var stored documentstore.StoredDocuments
-			if test.stored {
-				stored = &fakeStoredDocuments{}
-			}
-			index, err := NewBleveDiskIndex(t.Context(), path, directory, stored)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = index.Close() })
-			if started := index.filterUpgradeDone != nil; started != test.upgrade {
-				t.Fatalf("upgrade started = %t, want %t", started, test.upgrade)
-			}
+			checkBleveFilterUpgradeStartup(t, test.existing, test.stored, test.upgrade)
 		})
+	}
+}
+
+func checkBleveFilterUpgradeStartup(t *testing.T, existing, withStored, upgrade bool) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "upgrade.bleve")
+	directory := newFakeDocumentDirectory()
+	if existing {
+		index, err := NewBleveDiskIndex(t.Context(), path, directory, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := index.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var stored documentstore.StoredDocuments
+	if withStored {
+		stored = &fakeStoredDocuments{}
+	}
+	index, err := NewBleveDiskIndex(t.Context(), path, directory, stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	if started := index.filterUpgradeDone != nil; started != upgrade {
+		t.Fatalf("upgrade started = %t, want %t", started, upgrade)
 	}
 }
 
