@@ -141,18 +141,16 @@ successful pass. Trust changes read the saved graph and do not normally rescan d
 If the graph cannot be read, the next due pass scans the corpus again.
 Search requests read the published authority table without graph calculation.
 
-The graph admits at most 65,536 link occurrences per document after link-attribute
-filtering. It selects the lowest URLs in lexical order before it rejects internal
-or invalid targets. Repeated URLs and rejected targets can displace other links.
-The graph also admits at most 16,384 registrable targets per page, 2,000,000
-domains, 32,000,000 page votes, and 8,000,000 edges. It selects target domains
-in lexical order. It admits domains and votes in corpus scan order. It retains
+The graph admits at most 16,384 registrable targets per page, 2,000,000 domains,
+32,000,000 page votes, and 8,000,000 edges. Internal, invalid, and repeated links
+do not use the page-target limit. The graph selects target domains in lexical
+order. It admits domains and votes in corpus scan order. It retains
 edges in ascending assigned source and target identifier order. Each identifier
 follows first admission in scan order. These rules are deterministic for the
 same scan order. The graph discards domains that have no retained edge. A limit
-does not stop the other signals. One warning reports `documentLinks`,
-`pageTargets`, `domainVotes`, `votes`, and `edges`. Document links and page
-targets count rejected or displaced occurrences. Domain votes and votes count
+does not stop the other signals. One warning reports `pageTargets`,
+`domainVotes`, `votes`, and `edges`. Page targets count rejected or displaced
+occurrences. Domain votes and votes count
 rejected page votes. Edges count rejected distinct domain edges. Repeated
 discarded targets can increase the page-target count more than once.
 

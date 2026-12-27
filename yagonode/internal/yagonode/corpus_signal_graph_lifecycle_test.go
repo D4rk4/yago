@@ -109,14 +109,33 @@ func (h *graphWarningCapture) Handle(_ context.Context, record slog.Record) erro
 func (h *graphWarningCapture) WithAttrs([]slog.Attr) slog.Handler { return h }
 func (h *graphWarningCapture) WithGroup(string) slog.Handler      { return h }
 
+func TestCorpusSignalGraphKeepsExternalLinkOnInternalLinkPage(t *testing.T) {
+	for _, repeated := range []string{"https://source.example/a", "https://a.test/"} {
+		links := make([]string, 65_536, 65_537)
+		for index := range links {
+			links[index] = repeated
+		}
+		corpus := &countedCorpus{documents: []documentstore.Document{{
+			NormalizedURL: "https://source.example/", Outlinks: append(links, "https://z.test/"),
+		}}}
+		holder := hostrank.NewHolder()
+		refresh := &corpusSignalRefresh{documents: corpus, hostRank: holder}
+		refresh.scanAndPublish(t.Context())
+		if holder.Current().Rank("z.test") != 1 {
+			t.Fatalf("authority after repeated %q = %#v", repeated, holder.Current())
+		}
+	}
+}
+
 func TestCorpusSignalGraphLinkLimitPreservesOtherSignals(t *testing.T) {
 	capture := &graphWarningCapture{fields: map[string]int64{}}
 	previous := slog.Default()
 	slog.SetDefault(slog.New(capture))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	links := make([]string, maximumDocumentAuthorityLinks+1)
+	const pageTargets = 16_384
+	links := make([]string, pageTargets+1)
 	for index := range links {
-		links[index] = "https://target.example/"
+		links[index] = fmt.Sprintf("https://target-%05d.example/", index)
 	}
 	corpus := &countedCorpus{documents: []documentstore.Document{{
 		NormalizedURL: "https://source.example/", Outlinks: links,
@@ -135,25 +154,26 @@ func TestCorpusSignalGraphLinkLimitPreservesOtherSignals(t *testing.T) {
 		hostLinks:        hosts,
 	}
 	refresh.scanAndPublish(t.Context())
-	if holder.Current().Rank("target.example") != 1 {
-		t.Fatalf("limited authority = %#v", holder.Current())
+	if holder.Current().Rank("target-00000.example") != 1 ||
+		holder.Current().Rank("target-16383.example") != 1 ||
+		holder.Current().Rank("target-16384.example") != 0 {
+		t.Fatalf("limited authority domains = %d", holder.Current().Len())
 	}
 	if _, ok := spelling.Current().
 		Suggest("golnag"); !ok ||
-		len(hosts.IncomingHostLinks(t.Context()).LinkedHosts) != 1 {
+		len(hosts.IncomingHostLinks(t.Context()).LinkedHosts) == 0 {
 		t.Fatal("link limit suppressed spelling or host links")
 	}
 	if got := forms.Current().Variants("running"); !slices.Contains(got, "runs") {
 		t.Fatalf("link limit suppressed word forms: %v", got)
 	}
-	if capture.count != 1 || capture.fields["documentLinks"] != 1 ||
-		capture.fields["pageTargets"] != 0 ||
+	if capture.count != 1 || capture.fields["pageTargets"] != 1 ||
 		capture.fields["domainVotes"] != 0 ||
 		capture.fields["votes"] != 0 ||
 		capture.fields["edges"] != 0 {
 		t.Fatalf("limit warning = %d, %#v", capture.count, capture.fields)
 	}
-	corpus.documents[0].Outlinks = links[:maximumDocumentAuthorityLinks]
+	corpus.documents[0].Outlinks = links[:pageTargets]
 	refresh.scanAndPublish(t.Context())
 	if capture.count != 1 {
 		t.Fatalf("warning below limit: %d", capture.count)

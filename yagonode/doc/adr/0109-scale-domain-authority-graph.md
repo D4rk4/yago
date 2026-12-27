@@ -23,11 +23,9 @@ and array-based propagation. Do not calculate the graph in the query path.
 
 Sort bounded runs in the vault. Read one 256-edge chunk per run during the
 merge. Admit at most 32,000,000 page votes, 8,000,000 edges, and 2,000,000
-domains. Admit at most 65,536 link occurrences per document after link-attribute
-filtering and 16,384 target domains per page. Select links and page targets in
-lexical order. Reject internal and invalid targets after document link selection.
-Repeated URLs and rejected targets can displace other links. Admit votes and
-domains in scan order. Keep edges in assigned identifier order. Log one warning
+domains. Admit at most 16,384 target domains per page in lexical order. Reject
+internal and invalid targets before this limit. Admit votes and domains in scan
+order. Keep edges in assigned identifier order. Log one warning
 with dropped-item counts. Continue the other signal calculations.
 
 Write graph names, edges, and authority in chunks. Switch one checkpoint pointer
@@ -59,7 +57,7 @@ version 2 and rebuilds the earlier sample.
 
 The new eight-page rule can differ from the earlier hash-selected pages when
 confidence values differ. Bound selection depends on document scan order. The
-warning counts occurrences at link and page-target limits, not distinct names.
+warning counts occurrences at the page-target limit, not distinct names.
 A persistence failure leaves the new signals in memory and logs a warning.
 The next due pass retries persistence even when the corpus has not changed.
 A graph read failure during a trust change also causes the next due pass to scan.

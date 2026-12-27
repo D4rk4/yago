@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	maximumDocumentAuthorityLinks      = 65_536
 	defaultCorpusSignalRefreshInterval = 10 * time.Minute
 	corpusSignalRefreshFailedMessage   = "corpus signal refresh scan failed"
 	corpusSignalGraphLimitedMessage    = "domain graph evidence exceeded limits"
@@ -194,15 +193,12 @@ func (r *corpusSignalRefresh) collectCorpusSignals(
 	if r.includeWordForms {
 		signals.wordForms = spellcheck.NewFrequencySynopsis(wordFormsVocabularyTerms)
 	}
-	droppedLinks := 0
 	if err := scanCorpusSignalDocuments(
 		ctx,
 		r.documents,
 		pacing,
 		func(doc documentstore.Document) (bool, error) {
-			dropped, err := addCorpusGraphPage(ctx, builder, doc)
-			droppedLinks += dropped
-			if err != nil {
+			if err := addCorpusGraphPage(ctx, builder, doc); err != nil {
 				return false, err
 			}
 			collectDocumentHostLinks(&signals.hostLinks, doc)
@@ -222,7 +218,7 @@ func (r *corpusSignalRefresh) collectCorpusSignals(
 		return collectedCorpusSignals{}, fmt.Errorf("finish domain graph: %w", err)
 	}
 	signals.graph = graph
-	logCorpusGraphDrops(ctx, droppedLinks, builder.Drops())
+	logCorpusGraphDrops(ctx, builder.Drops())
 	return signals, nil
 }
 
@@ -230,16 +226,19 @@ func addCorpusGraphPage(
 	ctx context.Context,
 	builder *corpussignals.DomainGraphBuilder,
 	doc documentstore.Document,
-) (int, error) {
-	citations, dropped := boundedDocumentAuthorityCitations(doc)
+) error {
+	var citations []hostrank.Citation
+	visitDocumentAuthorityCitations(doc, func(citation hostrank.Citation) {
+		citations = append(citations, citation)
+	})
 	sourceURL := doc.NormalizedURL
 	if sourceURL == "" {
 		sourceURL = doc.CanonicalURL
 	}
 	if err := builder.AddPage(ctx, sourceURL, citations); err != nil {
-		return dropped, fmt.Errorf("add page to domain graph: %w", err)
+		return fmt.Errorf("add page to domain graph: %w", err)
 	}
-	return dropped, nil
+	return nil
 }
 
 func corpusWordForms(frequency *spellcheck.FrequencySynopsis) (map[string]int, bool) {
@@ -249,16 +248,11 @@ func corpusWordForms(frequency *spellcheck.FrequencySynopsis) (map[string]int, b
 	return frequency.Frequencies(), true
 }
 
-func logCorpusGraphDrops(
-	ctx context.Context,
-	droppedLinks int,
-	drops corpussignals.DomainGraphDrops,
-) {
-	if droppedLinks+drops.PageTargets+drops.Domains+drops.Votes+drops.Edges == 0 {
+func logCorpusGraphDrops(ctx context.Context, drops corpussignals.DomainGraphDrops) {
+	if drops.PageTargets+drops.Domains+drops.Votes+drops.Edges == 0 {
 		return
 	}
 	slog.WarnContext(ctx, corpusSignalGraphLimitedMessage,
-		slog.Int("documentLinks", droppedLinks),
 		slog.Int("pageTargets", drops.PageTargets),
 		slog.Int("domainVotes", drops.Domains),
 		slog.Int("votes", drops.Votes),
