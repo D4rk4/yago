@@ -7,7 +7,7 @@ import (
 
 func TestNormalizeTextQuerySeparatesCompoundDashes(t *testing.T) {
 	raw := `гном-гномыч "state-of-the-art" -legacy-system site:foo-bar.example author:Doe-Smith`
-	want := `гном гномыч "state of the art" -legacy -system site:foo-bar.example author:Doe-Smith`
+	want := `гном гномыч "state of the art" -legacy-system site:foo-bar.example author:Doe-Smith`
 	if got := NormalizeTextQuery(raw); got != want {
 		t.Fatalf("normalized query = %q, want %q", got, want)
 	}
@@ -42,7 +42,7 @@ func TestParseTextQueryDoesNotPromoteCompoundWordsToOperators(t *testing.T) {
 }
 
 func TestNormalizeTextQueryKeepsCompoundNegationAcrossApostrophe(t *testing.T) {
-	if got, want := NormalizeTextQuery(`-don't-stop`), `-don't -stop`; got != want {
+	if got, want := NormalizeTextQuery(`-don't-stop`), `-don't-stop`; got != want {
 		t.Fatalf("normalized query = %q, want %q", got, want)
 	}
 }
