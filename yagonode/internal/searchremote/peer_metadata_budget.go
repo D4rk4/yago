@@ -89,6 +89,20 @@ func peerResultsWithAuthors(
 	}
 }
 
+func peerRankingTargets(
+	identity string,
+	peer yagomodel.Seed,
+	order []string,
+	seeds map[string]yagomodel.Seed,
+) []string {
+	if _, found := seeds[identity]; !found {
+		order = append(order, identity)
+		seeds[identity] = peer
+	}
+
+	return order
+}
+
 func boundedRowLanguage(
 	row yagomodel.URIMetadataRow,
 	budget *remoteQueryBudget,

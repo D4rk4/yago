@@ -94,7 +94,7 @@ func TestPeerAuthorUsesDecodedMetadataBudget(t *testing.T) {
 	row.Properties[yagomodel.URLMetaAuthor] = yagomodel.EncodeBase64WireForm("cd")
 	budget := newRemoteQueryBudget()
 	budget.decodedBytesRemaining = 3
-	result, err = searchResultWithinBudget(t.Context(), searchcore.Request{}, row, budget)
+	result, err = searchResultWithinBudget(t.Context(), row, budget)
 	if err != nil || result.Author != "" || budget.decodedBytesRemaining != 1 {
 		t.Fatalf(
 			"author = %q, remaining = %d, err = %v",
@@ -197,7 +197,7 @@ func TestPeerAuthorDoesNotDisplaceLanguage(t *testing.T) {
 	row.Properties["lang"] = "e"
 	budget := newRemoteQueryBudget()
 	budget.decodedBytesRemaining = 3
-	result, err := searchResultWithinBudget(t.Context(), searchcore.Request{}, row, budget)
+	result, err := searchResultWithinBudget(t.Context(), row, budget)
 	if err != nil || result.Language != "e" || result.Author != "" ||
 		budget.decodedBytesRemaining != 0 {
 		t.Fatalf(
@@ -217,12 +217,7 @@ func TestPeerResponsePropagatesAuthorCancellation(t *testing.T) {
 	if !errors.Is(err, context.Canceled) || len(results) != 0 {
 		t.Fatalf("canceled results = %#v, err = %v", results, err)
 	}
-	result, err := searchResultWithinBudget(
-		ctx,
-		searchcore.Request{},
-		rows[0],
-		newRemoteQueryBudget(),
-	)
+	result, err := searchResultWithinBudget(ctx, rows[0], newRemoteQueryBudget())
 	if !errors.Is(err, context.Canceled) || result.Author != "" {
 		t.Fatalf("canceled author = %q, err = %v", result.Author, err)
 	}

@@ -79,7 +79,6 @@ func TestSearchResultSharesDecodedMetadataBudget(t *testing.T) {
 	budget.decodedBytesRemaining = 3
 	if _, err := searchResultWithinBudget(
 		t.Context(),
-		searchcore.Request{},
 		row,
 		budget,
 	); !errors.Is(err, errRemoteSearchDecodedBudgetExhausted) {
@@ -93,7 +92,6 @@ func TestSearchResultSharesDecodedMetadataBudget(t *testing.T) {
 	budget.decodedBytesRemaining = 1
 	if _, err := searchResultWithinBudget(
 		t.Context(),
-		searchcore.Request{},
 		row,
 		budget,
 	); !errors.Is(err, errRemoteSearchDecodedBudgetExhausted) {
