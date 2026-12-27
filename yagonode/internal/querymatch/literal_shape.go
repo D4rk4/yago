@@ -10,7 +10,7 @@ func ExactLiteralShape(value string) bool {
 		return true
 	}
 	base := strings.TrimRight(value, "#+")
-	if base != "" && base != value && allWordRunes(base) {
+	if base != "" && base != value && WordRunesOnly(base) {
 		return true
 	}
 	return dottedNumberLiteral(value)
@@ -45,7 +45,7 @@ func allLetters(value string) bool {
 	return true
 }
 
-func allWordRunes(value string) bool {
+func WordRunesOnly(value string) bool {
 	for _, character := range value {
 		if !unicode.IsLetter(character) && !unicode.IsNumber(character) &&
 			!unicode.IsMark(character) {

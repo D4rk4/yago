@@ -3,7 +3,6 @@ package searchcore
 import (
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/D4rk4/yago/yagonode/internal/querymatch"
@@ -119,7 +118,7 @@ func adjacentLiteralShape(value string) bool {
 	parts := strings.FieldsFunc(value, func(character rune) bool {
 		return strings.ContainsRune("-/&", character)
 	})
-	if len(parts) != 2 || !allWordRunes(parts[0]) || !allWordRunes(parts[1]) {
+	if len(parts) != 2 || !querymatch.WordRunesOnly(parts[0]) || !querymatch.WordRunesOnly(parts[1]) {
 		return false
 	}
 
@@ -128,15 +127,4 @@ func adjacentLiteralShape(value string) bool {
 
 func hasJoinedToken(value string) bool {
 	return querymatch.ExactLiteralShape(value) || strings.ContainsAny(value, "-/&.")
-}
-
-func allWordRunes(value string) bool {
-	for _, character := range value {
-		if !unicode.IsLetter(character) && !unicode.IsNumber(character) &&
-			!unicode.IsMark(character) {
-			return false
-		}
-	}
-
-	return true
 }
