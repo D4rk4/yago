@@ -237,16 +237,25 @@ func TestLocalSearchPreservesQueryMeaning(t *testing.T) {
 			index := queryMeaningIndex(t, backend, docs)
 			testQueryMeaningCases(t, index)
 			testQueryMeaningDomains(t, index)
+			testQueryMeaningRecovery(t, index)
+			t.Run("phrase continuation", func(t *testing.T) {
+				testPhraseContinuation(t, index)
+			})
+		})
+	}
+}
+
+func TestLocalSearchQueryRegressionControls(t *testing.T) {
+	for _, backend := range []string{"memory", "disk"} {
+		t.Run(backend, func(t *testing.T) {
+			index := queryMeaningIndex(t, backend, queryMeaningFixtureDocuments)
 			t.Run("model number ranks before memory capacity", func(t *testing.T) {
 				testModelNumberRanking(t, index)
 			})
 			t.Run("joined terms keep other query words", func(t *testing.T) {
 				testJoinedQueryTerms(t, index)
 			})
-			testQueryMeaningRecovery(t, index)
-			t.Run("phrase continuation", func(t *testing.T) {
-				testPhraseContinuation(t, index)
-			})
+			testQueryMeaningRecoveryControls(t, index)
 		})
 	}
 }
@@ -434,18 +443,6 @@ func checkExcludedDomain(
 
 func testQueryMeaningRecovery(t *testing.T, index searchindex.SearchIndex) {
 	t.Helper()
-	t.Run("phrase recovery retains other terms", func(t *testing.T) {
-		req, err := searchcore.ParsePublicRequest(
-			searchcore.Request{Query: `"amber lantern" widget`, Limit: 10, Fuzzy: true},
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := NewSearcher(index).Search(t.Context(), req)
-		if err != nil || len(response.Results) != 0 {
-			t.Fatalf("results = %d, error = %v", len(response.Results), err)
-		}
-	})
 	t.Run("phrase recovery retains requirements", func(t *testing.T) {
 		for _, query := range []string{`"amber lantern"`, `"to be or not to be"`} {
 			req, err := searchcore.ParsePublicRequest(
@@ -465,18 +462,30 @@ func testQueryMeaningRecovery(t *testing.T, index searchindex.SearchIndex) {
 			}
 		}
 	})
-	t.Run("literal recovery retains other terms", func(t *testing.T) {
-		req, err := searchcore.ParsePublicRequest(
-			searchcore.Request{Query: `10.5 widget`, Limit: 10, Fuzzy: true},
-		)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := NewSearcher(index).Search(t.Context(), req)
-		if err != nil || len(response.Results) != 0 {
-			t.Fatalf("results = %d, error = %v", len(response.Results), err)
-		}
-	})
+}
+
+func testQueryMeaningRecoveryControls(t *testing.T, index searchindex.SearchIndex) {
+	t.Helper()
+	for _, test := range []struct {
+		name  string
+		query string
+	}{
+		{"phrase recovery retains other terms", `"amber lantern" widget`},
+		{"literal recovery retains other terms", `10.5 widget`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			req, err := searchcore.ParsePublicRequest(
+				searchcore.Request{Query: test.query, Limit: 10, Fuzzy: true},
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := NewSearcher(index).Search(t.Context(), req)
+			if err != nil || len(response.Results) != 0 {
+				t.Fatalf("results = %d, error = %v", len(response.Results), err)
+			}
+		})
+	}
 }
 
 var queryMeaningCases = []struct {
