@@ -45,8 +45,25 @@ func TestBleveFilterCandidatesMatchResidualAndKeepScores(t *testing.T) {
 	if err := index.Batch(batch); err != nil {
 		t.Fatal(err)
 	}
+	for name, request := range filterCandidateParityRequests() {
+		t.Run(name, func(t *testing.T) {
+			request.Query = "amber lantern"
+			request.MaxResults = len(documents)
+			lexical := bleveSearchQuery(request, true, true)
+			baseline := filterParityHits(t, index, lexical)
+			candidates := filterParityHits(t, index, withBleveFilterCandidates(lexical, request))
+			want := filterParityResidual(baseline, documents, request)
+			got := filterParityResidual(candidates, documents, request)
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("filtered hits = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+func filterCandidateParityRequests() map[string]SearchRequest {
 	date := time.Date(2024, 6, 15, 12, 0, 0, 100, time.UTC)
-	cases := map[string]SearchRequest{
+	return map[string]SearchRequest{
 		"site":                 {SiteHost: " .EXAMPLE.test. "},
 		"site subdomain":       {SiteHost: "news.example.test"},
 		"site absent":          {SiteHost: "absent.test"},
@@ -101,20 +118,6 @@ func TestBleveFilterCandidatesMatchResidualAndKeepScores(t *testing.T) {
 			IncludeDomain:   []string{"example.test"},
 			RequiredPhrases: []string{"amber lantern"},
 		},
-	}
-	for name, request := range cases {
-		t.Run(name, func(t *testing.T) {
-			request.Query = "amber lantern"
-			request.MaxResults = len(documents)
-			lexical := bleveSearchQuery(request, true, true)
-			baseline := filterParityHits(t, index, lexical)
-			candidates := filterParityHits(t, index, withBleveFilterCandidates(lexical, request))
-			want := filterParityResidual(baseline, documents, request)
-			got := filterParityResidual(candidates, documents, request)
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("filtered hits = %v, want %v", got, want)
-			}
-		})
 	}
 }
 
@@ -182,38 +185,43 @@ func TestBleveFilterRejectsUnserializableStoredTimes(t *testing.T) {
 func TestBleveFilterCandidatesUseCurrentStoredRevision(t *testing.T) {
 	for _, phrase := range []bool{false, true} {
 		t.Run(fmt.Sprintf("phrase=%t", phrase), func(t *testing.T) {
-			indexed := filterParityDocuments()[0]
-			indexed.Language = "en"
-			current := indexed
-			current.Language = "de"
-			directory := newFakeDocumentDirectory(indexed)
-			index, err := NewBleveDiskIndex(t.Context(), t.TempDir(), directory, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = index.Close() })
-			if err := index.Index(t.Context(), indexed); err != nil {
-				t.Fatal(err)
-			}
-			directory.documents[documentID(current)] = current
-			request := SearchRequest{Query: "amber lantern", MaxResults: 3, Language: "en"}
-			if phrase {
-				request.RequiredPhrases = []string{"amber lantern"}
-			}
-			result, err := index.Search(t.Context(), request)
-			if err != nil || len(result.Results) != 0 {
-				t.Fatalf("stale posting result = %#v, %v, want no rows", result, err)
-			}
-			request.Language = current.Language
-			if err := index.Index(t.Context(), current); err != nil {
-				t.Fatal(err)
-			}
-			result, err = index.Search(t.Context(), request)
-			if err != nil || len(result.Results) != 1 ||
-				result.Results[0].URL != documentID(current) {
-				t.Fatalf("updated result = %#v, %v, want the current stored revision", result, err)
-			}
+			assertFilterCandidatesUseCurrentRevision(t, phrase)
 		})
+	}
+}
+
+func assertFilterCandidatesUseCurrentRevision(t *testing.T, phrase bool) {
+	t.Helper()
+	indexed := filterParityDocuments()[0]
+	indexed.Language = "en"
+	current := indexed
+	current.Language = "de"
+	directory := newFakeDocumentDirectory(indexed)
+	index, err := NewBleveDiskIndex(t.Context(), t.TempDir(), directory, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	if err := index.Index(t.Context(), indexed); err != nil {
+		t.Fatal(err)
+	}
+	directory.documents[documentID(current)] = current
+	request := SearchRequest{Query: "amber lantern", MaxResults: 3, Language: "en"}
+	if phrase {
+		request.RequiredPhrases = []string{"amber lantern"}
+	}
+	result, err := index.Search(t.Context(), request)
+	if err != nil || len(result.Results) != 0 {
+		t.Fatalf("stale posting result = %#v, %v, want no rows", result, err)
+	}
+	request.Language = current.Language
+	if err := index.Index(t.Context(), current); err != nil {
+		t.Fatal(err)
+	}
+	result, err = index.Search(t.Context(), request)
+	if err != nil || len(result.Results) != 1 ||
+		result.Results[0].URL != documentID(current) {
+		t.Fatalf("updated result = %#v, %v, want the current stored revision", result, err)
 	}
 }
 
@@ -286,7 +294,7 @@ func filterParityHits(t *testing.T, index bleve.Index, query blevequery.Query) [
 	if err != nil {
 		t.Fatal(err)
 	}
-	var hits []bleveScoredHit
+	hits := make([]bleveScoredHit, 0, len(result.Hits))
 	for _, hit := range result.Hits {
 		hits = append(hits, bleveScoredHit{ID: hit.ID, Score: hit.Score})
 	}
@@ -333,6 +341,51 @@ func TestReleasedIndexedFormIdentityRemainsStable(t *testing.T) {
 			projection.IndexedForm,
 			releasedIdentity,
 		)
+	}
+}
+
+func TestBleveFilterIdentityTracksPostingInputs(t *testing.T) {
+	original := documentstore.Document{
+		NormalizedURL: "https://identity.invalid/page.html",
+		Title:         "amber lantern",
+		Language:      "en",
+		ContentType:   strings.Repeat("a", maximumStoredCandidateContentTypeBytes) + "x",
+	}
+	baseline, err := newBleveFilterDocument(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*documentstore.Document){
+		"host and extension": func(doc *documentstore.Document) { doc.NormalizedURL = "https://other.invalid/page.pdf" },
+		"language":           func(doc *documentstore.Document) { doc.Language = "de" },
+		"full content type": func(doc *documentstore.Document) {
+			doc.ContentType = strings.Repeat("a", maximumStoredCandidateContentTypeBytes) + "y"
+		},
+		"publication": func(doc *documentstore.Document) {
+			doc.PublishedAt = time.Date(2024, 6, 15, 0, 0, 0, 0, time.UTC)
+			doc.DateConfidence = 1
+		},
+		"first seen": func(doc *documentstore.Document) {
+			doc.FirstSeenAt = time.Date(2024, 6, 15, 0, 0, 0, 0, time.UTC)
+		},
+		"images": func(doc *documentstore.Document) {
+			doc.Images = []documentstore.ImageMetadata{{URL: "https://identity.invalid/image.png"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := original
+			change(&changed)
+			replacement, err := newBleveFilterDocument(changed)
+			if err != nil || replacement.Candidate == baseline.Candidate {
+				t.Fatalf("changed candidate = %q, error = %v", replacement.Candidate, err)
+			}
+		})
+	}
+	unchanged := original
+	unchanged.FetchedAt = time.Date(2024, 6, 15, 0, 0, 0, 0, time.UTC)
+	candidate, err := newBleveFilterDocument(unchanged)
+	if err != nil || candidate.Candidate != baseline.Candidate {
+		t.Fatalf("unchanged candidate = %q, error = %v", candidate.Candidate, err)
 	}
 }
 
@@ -805,7 +858,7 @@ func filterParityExplainedHits(
 	if err != nil {
 		t.Fatal(err)
 	}
-	var hits []filterParityExplainedHit
+	hits := make([]filterParityExplainedHit, 0, len(result.Hits))
 	for _, hit := range result.Hits {
 		explanation := ""
 		if hit.Expl != nil {

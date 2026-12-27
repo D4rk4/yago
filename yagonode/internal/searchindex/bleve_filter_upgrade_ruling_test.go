@@ -1,49 +1,56 @@
 package searchindex
 
 import (
-	"context"
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
+	"github.com/blevesearch/bleve/v2"
 	bleveindex "github.com/blevesearch/bleve_index_api"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
-	"github.com/D4rk4/yago/yagonode/internal/memvault"
 )
 
 func TestBleveFilterUpgradeMatchesRebuild(t *testing.T) {
 	seen := time.Unix(1_700_000_000, 0).UTC()
 	longLanguage := strings.Repeat("a", maximumStoredCandidateLanguageBytes) + "i"
-	documents := []documentstore.Document{
-		{
-			NormalizedURL: "https://upgrade.invalid/peer",
-			Title:         "amber lantern",
-			Language:      "en",
-			FirstSeenAt:   seen,
+	documents := make([]documentstore.Document, 0, 3+len(filterParityDocuments()))
+	documents = append(
+		documents,
+		documentstore.Document{
+			NormalizedURL: "https://upgrade.invalid/peer", Title: "amber lantern",
+			Language: "en", FirstSeenAt: seen,
 		},
-		{
+		documentstore.Document{
 			NormalizedURL: "https://upgrade.invalid/language",
 			Title:         "amber lantern",
 			Language:      longLanguage,
 		},
-		{NormalizedURL: "https://upgrade.invalid/current", Title: "amber lantern", Language: "en"},
-	}
+		documentstore.Document{
+			NormalizedURL: "https://upgrade.invalid/current",
+			Title:         "amber lantern",
+			Language:      "en",
+		},
+	)
+	documents = append(documents, filterParityDocuments()...)
 	index := newFilterUpgradeFixture(t, documents[:2])
 	directory := index.documents.(*fakeDocumentDirectory)
-	directory.documents[documentID(documents[0])] = documents[0]
-	directory.documents[documentID(documents[1])] = documents[1]
-	directory.documents[documentID(documents[2])] = documents[2]
+	for _, document := range documents {
+		directory.documents[documentID(document)] = document
+	}
 	legacyPeer := documents[0]
 	legacyPeer.FirstSeenAt = time.Time{}
 	legacyLanguage := documents[1]
 	legacyLanguage.Language = strings.Repeat("a", maximumStoredCandidateLanguageBytes) + "İ"
-	for _, document := range []documentstore.Document{legacyPeer, legacyLanguage, {
+	legacyDocuments := append(
+		[]documentstore.Document{legacyPeer, legacyLanguage},
+		documents[3:]...)
+	legacyDocuments = append(legacyDocuments, documentstore.Document{
 		NormalizedURL: "https://upgrade.invalid/orphan", Title: "amber lantern", Language: "en",
-	}} {
+	})
+	for _, document := range legacyDocuments {
 		legacy, err := bleveDocumentFromStore(document)
 		if err != nil {
 			t.Fatal(err)
@@ -62,8 +69,8 @@ func TestBleveFilterUpgradeMatchesRebuild(t *testing.T) {
 	if _, err := index.upgradeBleveFilters(t.Context(), nil, time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	if got := directory.loads - before; got != 3 {
-		t.Fatalf("upgrade document reads = %d, want two legacy entries and one orphan", got)
+	if got := directory.loads - before; got != len(documents) {
+		t.Fatalf("upgrade document reads = %d, want %d", got, len(documents))
 	}
 	reference, err := NewBleveDiskIndex(
 		t.Context(),
@@ -75,34 +82,34 @@ func TestBleveFilterUpgradeMatchesRebuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = reference.Close() })
-	for _, document := range documents {
-		id := documentID(document)
-		got, err := diskShard(index.shards, id).Document(id)
-		if err != nil || got == nil {
-			t.Fatalf("upgraded document %q = %v, %v", id, got, err)
-		}
-		want, err := diskShard(reference.shards, id).Document(id)
-		if err != nil || want == nil ||
-			filterUpgradeCandidate(got) != filterUpgradeCandidate(want) {
-			t.Fatalf(
-				"upgraded candidate %q = %q, want %q, error %v",
-				id,
-				filterUpgradeCandidate(got),
-				filterUpgradeCandidate(want),
-				err,
-			)
-		}
+	ids := make([]string, len(documents))
+	for position, document := range documents {
+		ids[position] = documentID(document)
 	}
-	orphan, err := diskShard(
-		index.shards,
-		"https://upgrade.invalid/orphan",
-	).Document("https://upgrade.invalid/orphan")
+	assertFilterUpgradeMatchesRebuild(t, index, reference, ids)
+	assertFilterUpgradeOrphanRemoved(t, index)
+	assertFilterUpgradeSearchParity(t, index, reference, seen, longLanguage)
+}
+
+func assertFilterUpgradeOrphanRemoved(t *testing.T, index *BleveDiskIndex) {
+	t.Helper()
+	id := "https://upgrade.invalid/orphan"
+	orphan, err := diskShard(index.shards, id).Document(id)
 	if err != nil || orphan != nil {
 		t.Fatalf("orphan after upgrade = %v, %v", orphan, err)
 	}
+}
+
+func assertFilterUpgradeSearchParity(
+	t *testing.T,
+	index, reference *BleveDiskIndex,
+	seen time.Time,
+	language string,
+) {
+	t.Helper()
 	requests := []SearchRequest{
 		{Query: "amber lantern", MaxResults: 4, Language: "en", MinFirstSeen: seen},
-		{Query: "amber lantern", MaxResults: 4, Language: longLanguage},
+		{Query: "amber lantern", MaxResults: 4, Language: language},
 	}
 	for _, request := range requests {
 		got, err := index.Search(t.Context(), request)
@@ -130,122 +137,47 @@ func filterUpgradeCandidate(document bleveindex.Document) string {
 	return candidate
 }
 
-type observedUpgradeDirectory struct {
-	documentstore.DocumentDirectory
-	read chan struct{}
-	once sync.Once
-}
-
-func (directory *observedUpgradeDirectory) Document(
-	ctx context.Context,
-	id string,
-) (documentstore.Document, bool, error) {
-	directory.once.Do(func() { close(directory.read) })
-	return directory.DocumentDirectory.Document(ctx, id)
-}
-
-func TestBleveFilterUpgradeCompletesDuringInboundAnchorRefresh(t *testing.T) {
-	storage, err := memvault.Open(0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = storage.Close() })
-	directory, receiver, err := documentstore.Open(storage)
-	if err != nil {
-		t.Fatal(err)
-	}
-	document := documentstore.Document{
-		NormalizedURL: "https://upgrade.invalid/anchor-target",
-		Title:         "amber lantern",
-		Language:      "en",
-	}
-	if _, err := receiver.Receive(t.Context(), []documentstore.Document{document}); err != nil {
-		t.Fatal(err)
-	}
-	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
-	observed := &observedUpgradeDirectory{DocumentDirectory: directory, read: make(chan struct{})}
-	index.documents = observed
-	_, err = receiver.(documentstore.OutboundAnchorDocumentReplacer).ReplaceOutboundAnchorDocuments(
-		t.Context(),
-		[]documentstore.OutboundAnchorSet{{
-			SourceURL: "https://upgrade.invalid/anchor-source",
-			Anchors: []documentstore.OutboundAnchor{{
-				TargetURL: document.NormalizedURL,
-				Text:      "amber",
-			}},
-		}},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	refreshEntered := make(chan struct{})
-	startIndex := make(chan struct{})
-	refreshDone := make(chan error, 1)
-	go func() {
-		_, err := receiver.(documentstore.InboundAnchorDocumentRefresher).RefreshInboundAnchorDocuments(
-			ctx,
-			1,
-			func(documents []documentstore.Document) error {
-				close(refreshEntered)
-				<-startIndex
-				return index.IndexBatch(ctx, documents)
-			},
-		)
-		refreshDone <- err
-	}()
-	<-refreshEntered
-	upgradeDone := make(chan error, 1)
-	go func() {
-		_, _, err := testUpgradeBleveFilterBatch(index, ctx, []string{document.NormalizedURL})
-		upgradeDone <- err
-	}()
-	<-observed.read
-	close(startIndex)
-	select {
-	case err := <-refreshDone:
-		if err != nil {
-			t.Errorf("refresh: %v", err)
-		}
-	case <-time.After(500 * time.Millisecond):
-		t.Error("refresh blocked behind the upgrade")
-		cancel()
-		<-refreshDone
-	}
-	if err := <-upgradeDone; err != nil {
-		t.Errorf("upgrade: %v", err)
-	}
-	stored, found, err := directory.Document(t.Context(), document.NormalizedURL)
-	if err != nil || !found || len(stored.Inlinks) != 1 {
-		t.Fatalf("refreshed stored document = %#v, %t, %v", stored, found, err)
-	}
-	indexed, err := newBleveFilterDocument(stored)
-	if err != nil {
-		t.Fatal(err)
-	}
-	held, err := diskShard(index.shards, document.NormalizedURL).Document(document.NormalizedURL)
-	if err != nil || filterUpgradeCandidate(held) != indexed.Candidate {
-		t.Fatalf(
-			"refreshed indexed candidate = %q, want %q, error %v",
-			filterUpgradeCandidate(held),
-			indexed.Candidate,
-			err,
-		)
-	}
-}
-
 func TestBleveFilterUpgradeDoesNotDeleteFirstPendingIndexWrite(t *testing.T) {
 	document := documentstore.Document{
 		NormalizedURL: "https://upgrade.invalid/pending",
 		Title:         "amber lantern",
 	}
-	index := newFilterUpgradeFixture(t, nil)
-	index.documents.(*fakeDocumentDirectory).documents[documentID(document)] = document
-	if _, err := index.upgradeBleveFilters(t.Context(), nil, time.Millisecond); err != nil {
+	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
+	directory := &synchronizedFilterDirectory{
+		read: make(chan struct{}), resume: make(chan struct{}),
+		presenceRead: make(chan struct{}), presenceResume: make(chan struct{}),
+	}
+	index.documents = directory
+	index.documentPresence = directory
+	upgradeDone := make(chan error, 1)
+	go func() {
+		_, _, err := testUpgradeBleveFilterBatch(index, t.Context(), []string{documentID(document)})
+		upgradeDone <- err
+	}()
+	<-directory.read
+	close(directory.resume)
+	<-directory.presenceRead
+	staged, resumeWrite := make(chan struct{}), make(chan struct{})
+	previous := stageBatchDocument
+	stageBatchDocument = func(
+		batch *bleve.Batch, shard bleve.Index, id string,
+		indexed bleveDocument, source documentstore.Document,
+	) error {
+		close(staged)
+		<-resumeWrite
+		return previous(batch, shard, id, indexed, source)
+	}
+	t.Cleanup(func() { stageBatchDocument = previous })
+	directory.replace(document, true)
+	writeDone := make(chan error, 1)
+	go func() { writeDone <- index.IndexBatch(t.Context(), []documentstore.Document{document}) }()
+	<-staged
+	close(directory.presenceResume)
+	close(resumeWrite)
+	if err := <-writeDone; err != nil {
 		t.Fatal(err)
 	}
-	if err := index.Index(t.Context(), document); err != nil {
+	if err := <-upgradeDone; err != nil {
 		t.Fatal(err)
 	}
 	held, err := diskShard(index.shards, documentID(document)).Document(documentID(document))

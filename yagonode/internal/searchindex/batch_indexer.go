@@ -17,9 +17,7 @@ type BatchIndexer interface {
 	IndexBatch(ctx context.Context, docs []documentstore.Document) error
 }
 
-var stageBatchDocument = func(batch *bleve.Batch, shard bleve.Index, id string, indexed bleveDocument, source documentstore.Document) error {
-	return stageBleveFilterDocument(batch, shard, id, indexed, source)
-}
+var stageBatchDocument = stageBleveFilterDocument
 
 // IndexBatch indexes the documents through one bleve batch per shard. An empty
 // slice is a no-op; a document without an id fails the whole batch, matching

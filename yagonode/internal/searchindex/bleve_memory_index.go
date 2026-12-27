@@ -337,16 +337,7 @@ func fieldMatchWithAnalyzer(
 }
 
 func bleveDocumentFromStore(doc documentstore.Document) (bleveDocument, error) {
-	indexed := bleveDocument{
-		URL:      documentURL(doc),
-		Title:    doc.Title,
-		Headings: append([]string(nil), doc.Headings...),
-		Body:     doc.ExtractedText,
-		Anchors:  anchorTexts(doc.Inlinks),
-		Language: strings.ToLower(doc.Language),
-		Host:     documentHost(doc),
-		Analyzer: detectDocumentAnalyzer(analyzerDetectionText(doc), doc.Language),
-	}
+	indexed := bleveDocumentFields(doc)
 	projection := newStoredCandidateProjection(doc)
 	projection.IndexedForm = indexedFormIdentity(indexed)
 	candidate, err := encodeStoredCandidateProjection(projection)
@@ -356,6 +347,19 @@ func bleveDocumentFromStore(doc documentstore.Document) (bleveDocument, error) {
 	indexed.Candidate = candidate
 
 	return indexed, nil
+}
+
+func bleveDocumentFields(doc documentstore.Document) bleveDocument {
+	return bleveDocument{
+		URL:      documentURL(doc),
+		Title:    doc.Title,
+		Headings: append([]string(nil), doc.Headings...),
+		Body:     doc.ExtractedText,
+		Anchors:  anchorTexts(doc.Inlinks),
+		Language: strings.ToLower(doc.Language),
+		Host:     documentHost(doc),
+		Analyzer: detectDocumentAnalyzer(analyzerDetectionText(doc), doc.Language),
+	}
 }
 
 // analyzerDetectionText assembles the text language detection runs on: the

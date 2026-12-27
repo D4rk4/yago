@@ -10,7 +10,6 @@ import (
 	"github.com/blevesearch/bleve/v2"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
-	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
 const (
@@ -139,14 +138,15 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 	upgraded, unreadable := 0, 0
 	var documents []bleveFilterUpgradeDocument
 	textBytes := 0
-	flush := func() error {
-		if len(documents) == 0 {
+	flush := func(required bool) error {
+		if !required || len(documents) == 0 {
 			return nil
 		}
 		if err := waitBleveFilterStorage(ctx, admission, storagePause); err != nil {
 			return err
 		}
-		written, err := b.commitBleveFilterUpgrade(ctx, documents)
+		written, skipped, err := b.commitBleveFilterUpgrade(ctx, documents)
+		unreadable += skipped
 		if err != nil {
 			return err
 		}
@@ -156,11 +156,8 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 		return waitBleveFilterUpgrade(ctx, bleveFilterUpgradePause)
 	}
 	for _, id := range ids {
-		if len(documents) == bleveFilterUpgradeBatchDocuments ||
-			(len(documents) > 0 && textBytes >= bleveFilterUpgradeBatchTextBytes) {
-			if err := flush(); err != nil {
-				return upgraded, unreadable, err
-			}
+		if err := flush(bleveFilterUpgradeBatchFull(len(documents), textBytes)); err != nil {
+			return upgraded, unreadable, err
 		}
 		document, skip, err := b.readBleveFilterUpgradeDocument(ctx, id)
 		if err != nil {
@@ -171,18 +168,23 @@ func (b *BleveDiskIndex) upgradeBleveFilterGroup(
 			continue
 		}
 		size := len(document.document.ExtractedText)
-		if len(documents) > 0 && size > bleveFilterUpgradeBatchTextBytes-textBytes {
-			if err := flush(); err != nil {
-				return upgraded, unreadable, err
-			}
+		if err := flush(
+			len(documents) > 0 && size > bleveFilterUpgradeBatchTextBytes-textBytes,
+		); err != nil {
+			return upgraded, unreadable, err
 		}
 		documents = append(documents, document)
 		textBytes += size
 	}
-	if err := flush(); err != nil {
+	if err := flush(true); err != nil {
 		return upgraded, unreadable, err
 	}
 	return upgraded, unreadable, nil
+}
+
+func bleveFilterUpgradeBatchFull(documents, textBytes int) bool {
+	return documents == bleveFilterUpgradeBatchDocuments ||
+		(documents > 0 && textBytes >= bleveFilterUpgradeBatchTextBytes)
 }
 
 func (b *BleveDiskIndex) bleveFilterUpgradePage(
@@ -267,9 +269,6 @@ func (b *BleveDiskIndex) readBleveFilterUpgradeDocument(
 	if cause := context.Cause(ctx); cause != nil {
 		return bleveFilterUpgradeDocument{}, false, fmt.Errorf("filter upgrade context: %w", cause)
 	}
-	if errors.Is(err, vault.ErrCorruptValue) {
-		return bleveFilterUpgradeDocument{}, true, nil
-	}
 	if err != nil {
 		return bleveFilterUpgradeDocument{}, false, fmt.Errorf("read stored document: %w", err)
 	}
@@ -304,7 +303,7 @@ func (b *BleveDiskIndex) readBleveFilterUpgradeDocument(
 func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 	ctx context.Context,
 	documents []bleveFilterUpgradeDocument,
-) (int, error) {
+) (int, int, error) {
 	ids := make([]string, len(documents))
 	for position, document := range documents {
 		ids[position] = document.id
@@ -312,18 +311,22 @@ func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	if b.closed {
-		return 0, fmt.Errorf("search index closed")
+		return 0, 0, fmt.Errorf("search index closed")
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
 	missing, err := b.bleveFilterUpgradeMissing(ctx, ids)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	batches := make([]*bleve.Batch, len(b.shards))
-	written := 0
+	written, skipped := 0, 0
 	for _, stored := range documents {
 		if !missing[stored.id] {
+			continue
+		}
+		if stored.preparationErr != nil {
+			skipped++
 			continue
 		}
 		number := diskShardNumber(b.shards, stored.id)
@@ -338,9 +341,6 @@ func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 			written++
 			continue
 		}
-		if stored.preparationErr != nil {
-			return 0, fmt.Errorf("prepare filter upgrade document: %w", stored.preparationErr)
-		}
 		if err := stageBleveFilterDocument(
 			batch,
 			shard,
@@ -348,24 +348,24 @@ func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 			stored.indexed,
 			stored.document,
 		); err != nil {
-			return 0, fmt.Errorf("stage filter upgrade document: %w", err)
+			return 0, skipped, fmt.Errorf("stage filter upgrade document: %w", err)
 		}
 		written++
 	}
 	if err := ctx.Err(); err != nil {
-		return 0, fmt.Errorf("filter upgrade context: %w", err)
+		return 0, skipped, fmt.Errorf("filter upgrade context: %w", err)
 	}
 	if written == 0 {
-		return 0, nil
+		return 0, skipped, nil
 	}
 	b.recordWriteAttempt()
 	err = commitBleveShardBatches(b.shards, batches)
 	b.unconfirmedWrites.recordBatches(batches, err)
 	if err != nil {
-		return 0, fmt.Errorf("commit filter upgrade: %w", err)
+		return 0, skipped, fmt.Errorf("commit filter upgrade: %w", err)
 	}
 	b.markUpdated()
-	return written, nil
+	return written, skipped, nil
 }
 
 func (b *BleveDiskIndex) bleveFilterUpgradeMissing(

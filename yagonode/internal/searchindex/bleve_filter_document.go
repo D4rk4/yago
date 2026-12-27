@@ -30,16 +30,14 @@ const (
 )
 
 func newBleveFilterDocument(doc documentstore.Document) (bleveDocument, error) {
-	indexed, err := bleveDocumentFromStore(doc)
-	if err != nil {
-		return bleveDocument{}, err
-	}
+	indexed := bleveDocumentFields(doc)
 	projection := newStoredCandidateProjection(doc)
 	projection.IndexedForm = bleveFilterIdentity(indexed, doc)
-	indexed.Candidate, err = encodeStoredCandidateProjection(projection)
+	candidate, err := encodeStoredCandidateProjection(projection)
 	if err != nil {
-		return bleveDocument{}, err
+		return bleveDocument{}, fmt.Errorf("encode search candidate: %w", err)
 	}
+	indexed.Candidate = candidate
 	return indexed, nil
 }
 
@@ -60,10 +58,13 @@ func stageBleveFilterDocument(
 ) error {
 	doc := document.NewDocument(id)
 	if err := shard.Mapping().MapDocument(doc, indexed); err != nil {
-		return err
+		return fmt.Errorf("map filter document: %w", err)
 	}
 	addBleveFilterFields(doc, source)
-	return batch.IndexAdvanced(doc)
+	if err := batch.IndexAdvanced(doc); err != nil {
+		return fmt.Errorf("stage filter document: %w", err)
+	}
+	return nil
 }
 
 func addBleveFilterFields(indexed *document.Document, doc documentstore.Document) {

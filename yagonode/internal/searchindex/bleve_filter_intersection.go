@@ -81,7 +81,10 @@ func closeBleveFilterSearcher(opened search.Searcher) error {
 	if opened == nil {
 		return nil
 	}
-	return opened.Close()
+	if err := opened.Close(); err != nil {
+		return fmt.Errorf("close filter searcher: %w", err)
+	}
+	return nil
 }
 
 func bleveFilterSchemaComplete(ctx context.Context, reader bleveindex.IndexReader) (bool, error) {

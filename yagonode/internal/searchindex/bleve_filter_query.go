@@ -12,33 +12,7 @@ import (
 )
 
 func bleveFilterCandidates(req SearchRequest) blevequery.Query {
-	var filters []blevequery.Query
-	if req.SiteHost != "" {
-		var sites []blevequery.Query
-		for _, site := range sitehost.Equivalents(req.SiteHost) {
-			sites = append(sites, bleveFilterTerm(bleveFilterSiteField, site))
-		}
-		filters = append(filters, bleveFilterAny(sites))
-	}
-	if len(req.IncludeDomain) > 0 {
-		var domains []blevequery.Query
-		for _, domain := range req.IncludeDomain {
-			if domain = bleveFilterDomain(domain); domain != "" {
-				domains = append(domains, bleveFilterTerm(bleveFilterDomainField, domain))
-			}
-		}
-		filters = append(filters, bleveFilterAny(domains))
-	}
-	if len(req.ExcludeDomain) > 0 {
-		query := bleve.NewBooleanQuery()
-		query.AddMust(bleve.NewMatchAllQuery())
-		for _, domain := range req.ExcludeDomain {
-			if domain = bleveFilterDomain(domain); domain != "" {
-				query.AddMustNot(bleveFilterTerm(bleveFilterDomainField, domain))
-			}
-		}
-		filters = append(filters, query)
-	}
+	filters := bleveFilterLocationCandidates(req)
 	if req.Language != "" {
 		filters = append(
 			filters,
@@ -86,6 +60,38 @@ func bleveFilterCandidates(req SearchRequest) blevequery.Query {
 		return nil
 	}
 	return bleve.NewConjunctionQuery(filters...)
+}
+
+func bleveFilterLocationCandidates(req SearchRequest) []blevequery.Query {
+	var filters []blevequery.Query
+	if req.SiteHost != "" {
+		equivalents := sitehost.Equivalents(req.SiteHost)
+		sites := make([]blevequery.Query, 0, len(equivalents))
+		for _, site := range equivalents {
+			sites = append(sites, bleveFilterTerm(bleveFilterSiteField, site))
+		}
+		filters = append(filters, bleveFilterAny(sites))
+	}
+	if len(req.IncludeDomain) > 0 {
+		domains := make([]blevequery.Query, 0, len(req.IncludeDomain))
+		for _, domain := range req.IncludeDomain {
+			if domain = bleveFilterDomain(domain); domain != "" {
+				domains = append(domains, bleveFilterTerm(bleveFilterDomainField, domain))
+			}
+		}
+		filters = append(filters, bleveFilterAny(domains))
+	}
+	if len(req.ExcludeDomain) > 0 {
+		query := bleve.NewBooleanQuery()
+		query.AddMust(bleve.NewMatchAllQuery())
+		for _, domain := range req.ExcludeDomain {
+			if domain = bleveFilterDomain(domain); domain != "" {
+				query.AddMustNot(bleveFilterTerm(bleveFilterDomainField, domain))
+			}
+		}
+		filters = append(filters, query)
+	}
+	return filters
 }
 
 func bleveFilterTerm(field, value string) blevequery.Query {
