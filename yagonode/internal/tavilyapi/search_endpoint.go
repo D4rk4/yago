@@ -270,7 +270,7 @@ func (e searchEndpoint) searchResponseForCaller(
 	if coreReq.Limit == 0 {
 		results := []SearchResult{}
 		return SearchResponse{
-			Query:          coreReq.Query,
+			Query:          coreReq.SubmittedText(),
 			Answer:         responseAnswer(req, results),
 			Images:         responseImages(req, nil),
 			Results:        results,
@@ -318,7 +318,7 @@ func (e searchEndpoint) searchResponseForCaller(
 	applyCanonicalRankScores(results)
 
 	return SearchResponse{
-		Query:          coreReq.Query,
+		Query:          coreReq.SubmittedText(),
 		Answer:         responseAnswer(req, results),
 		Images:         responseImages(req, images),
 		Results:        results,
@@ -384,6 +384,10 @@ func coreRequest(req SearchRequest) (searchcore.Request, error) {
 		MaxDate:          maxDate,
 		MinFirstSeen:     minFirstSeen,
 		MaxFirstSeen:     maxFirstSeen,
+	}
+	coreReq = searchcore.RequestWithParsedQuery(coreReq)
+	if len(coreReq.ExcludeDomains) > maximumExcludeDomains {
+		return searchcore.Request{}, badRequest("exclude_domains must contain at most 150 domains")
 	}
 	if limit == 0 {
 		coreReq.Limit = 0

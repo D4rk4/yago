@@ -88,10 +88,18 @@ func (s federatedSearcher) Search(ctx context.Context, req Request) (Response, e
 		remoteResp.Results,
 	)
 
+	total := federatedBranchTotal(localResp, localErr) + federatedBranchTotal(remoteResp, remote.err)
+	lowerBound := localResp.Availability.TotalLowerBound || remoteResp.Availability.TotalLowerBound
+	if lowerBound {
+		total = max(len(merged), federatedBranchTotal(localResp, localErr), federatedBranchTotal(remoteResp, remote.err))
+		if HasVisibleQueryConditions(req) {
+			total = federatedBranchTotal(localResp, localErr)
+		}
+	}
 	response := Response{
-		Request: req,
-		TotalResults: federatedBranchTotal(localResp, localErr) +
-			federatedBranchTotal(remoteResp, remote.err),
+		Request:         req,
+		TotalResults:    total,
+		Availability:    ResultAvailability{TotalLowerBound: lowerBound},
 		Results:         offsetResults(merged, req.Offset, rankingResultLimit(req)),
 		PartialFailures: append(localResp.PartialFailures, remoteResp.PartialFailures...),
 		Facets:          localResp.Facets,

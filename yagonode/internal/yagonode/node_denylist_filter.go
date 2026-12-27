@@ -59,10 +59,16 @@ func filterDenylistedResponse(
 		kept = append(kept, result)
 	}
 
+	if removed > 0 && resp.TotalResults > len(resp.Results) {
+		resp.TotalResults = len(kept)
+		resp.Availability.TotalLowerBound = true
+		resp.Availability.Exhausted = false
+	} else {
+		resp.TotalResults = max(0, resp.TotalResults-removed)
+	}
 	resp.Results = kept
-	resp.TotalResults -= removed
-	if resp.TotalResults < 0 {
-		resp.TotalResults = 0
+	if removed > 0 {
+		resp.Availability.Materialized = len(kept)
 	}
 
 	return resp

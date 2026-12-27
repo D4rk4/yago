@@ -117,6 +117,22 @@ func TestIrrelevantWebOnlyAnswersStayHonestEmptyInBothModes(t *testing.T) {
 	}
 }
 
+func TestVerifiedWebResultsKeepOnlyConfirmedConditions(t *testing.T) {
+	req := searchcore.Request{
+		Query: `"amber lantern" -inurl:forum`, Terms: []string{"amber", "lantern"},
+		RequiredPhrases: []string{"amber lantern"}, ExcludedInURL: []string{"forum"},
+	}
+	results := []Result{
+		{Title: "amber lantern", URL: "https://example.test/good"},
+		{Title: "amber distant lantern", URL: "https://example.test/unconfirmed"},
+		{Title: "amber lantern", URL: "https://example.test/forum"},
+	}
+	got := verifiedWebResults(req, results)
+	if len(got) != 1 || got[0].URL != results[0].URL {
+		t.Fatalf("results = %#v", got)
+	}
+}
+
 func TestVerifiedWebResultsRequiresRelevanceWhenVerifyFalse(t *testing.T) {
 	results := []Result{
 		{Title: "unrelated", URL: "https://example.org/"},

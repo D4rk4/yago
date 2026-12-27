@@ -1,6 +1,7 @@
 package searchcore
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -29,6 +30,29 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	}
 
 	return true
+}
+
+func QueryConditionIdentity(req Request) string {
+	var identity strings.Builder
+	short := RequiredShortConditions(
+		req.SubmittedText(), ParseTextQuery(req.SubmittedText()).Terms, req.RequiredLiterals,
+	)
+	for _, group := range [][]string{
+		short,
+		req.RequiredPhrases, req.ExcludedPhrases, req.RequiredLiterals, req.RequiredAdjacent,
+		req.ExcludedLiterals, req.ExcludedInURL, req.ExcludedTLD, req.ExcludedFileTypes,
+		req.ExcludedLanguages, req.ExcludedAuthors, req.IncludeDomains, req.ExcludeDomains,
+	} {
+		identity.WriteString(strconv.Itoa(len(group)))
+		identity.WriteByte(':')
+		for _, value := range group {
+			identity.WriteString(strconv.Itoa(len(value)))
+			identity.WriteByte(':')
+			identity.WriteString(value)
+		}
+	}
+
+	return identity.String()
 }
 
 func mergeQueryConditions(existing, added []string) []string {

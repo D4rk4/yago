@@ -188,6 +188,16 @@ func TestResponseSatisfyingDomainConstraintsKeepsHonestMaterializedTotal(t *test
 	}
 }
 
+func TestDomainFilterMarksUnseenRowsAsLowerBound(t *testing.T) {
+	response := responseSatisfyingDomainConstraints(Request{ExcludeDomains: []string{"blocked.example"}}, Response{
+		TotalResults: 4, Availability: ResultAvailability{Materialized: 2, Exhausted: true},
+		Results: []Result{{URL: "https://blocked.example/"}, {URL: "https://allowed.example/"}},
+	})
+	if response.TotalResults != 1 || !response.Availability.TotalLowerBound || response.Availability.Exhausted {
+		t.Fatalf("response = %#v", response)
+	}
+}
+
 func TestResponseSatisfyingDomainConstraintsPreservesAcceptedResponse(t *testing.T) {
 	response := Response{
 		TotalResults: 1,

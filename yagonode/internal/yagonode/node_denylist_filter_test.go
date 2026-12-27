@@ -162,6 +162,17 @@ func TestDenylistFilterFloorsTotalResults(t *testing.T) {
 	}
 }
 
+func TestDenylistFilterMarksUnseenRowsAsLowerBound(t *testing.T) {
+	store := openDenylistStore(t, map[urldenylist.Kind][]string{
+		urldenylist.KindDomain: {"blocked.example"},
+	})
+	next := &fakeSearcher{resp: resultsResponse(4, "https://blocked.example/", "https://ok.example/")}
+	response, err := withDenylistFilter(next, store).Search(t.Context(), searchcore.Request{})
+	if err != nil || response.TotalResults != 1 || !response.Availability.TotalLowerBound || response.Availability.Exhausted {
+		t.Fatalf("response = %#v, error = %v", response, err)
+	}
+}
+
 func TestDeniedPeerPagesAreNotFetched(t *testing.T) {
 	rows := make([]searchcore.Result, 0, 11)
 	for number := range 10 {

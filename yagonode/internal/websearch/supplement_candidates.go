@@ -31,7 +31,7 @@ func primaryCandidates(
 	kept := make([]searchcore.Result, 0, len(response.Results))
 	for _, result := range response.Results {
 		identity := candidateURL(result.URL)
-		if identity == "" || !resultMatchesConstraints(request, Result{
+		if identity == "" || !resultMatchesMetadataConstraints(request, Result{
 			URL: result.URL, Title: result.Title, Snippet: result.Snippet,
 		}) || !searchcore.ResultSatisfiesSafeSearch(request, result) {
 			continue

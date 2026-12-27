@@ -78,6 +78,10 @@ func responseSatisfyingDomainConstraints(req Request, response Response) Respons
 	if len(results) == len(response.Results) {
 		return response
 	}
+	if response.TotalResults > len(response.Results) {
+		response.Availability.TotalLowerBound = true
+		response.Availability.Exhausted = false
+	}
 	response.Results = results
 	response.TotalResults = len(results)
 	response.Availability.Materialized = len(results)

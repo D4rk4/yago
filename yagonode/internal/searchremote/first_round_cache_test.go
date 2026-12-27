@@ -158,6 +158,53 @@ func TestDifferentRequestsDoNotShareAFirstRound(t *testing.T) {
 	}
 }
 
+func TestFirstRoundKeySeparatesQueryConditions(t *testing.T) {
+	base := searchcore.Request{Terms: []string{"amber", "lantern"}, Limit: 10}
+	for name, change := range map[string]func(*searchcore.Request){
+		"required phrase":   func(req *searchcore.Request) { req.RequiredPhrases = []string{"amber lantern"} },
+		"excluded phrase":   func(req *searchcore.Request) { req.ExcludedPhrases = []string{"amber lantern"} },
+		"required literal":  func(req *searchcore.Request) { req.RequiredLiterals = []string{"c#"} },
+		"required adjacent": func(req *searchcore.Request) { req.RequiredAdjacent = []string{"usb-c"} },
+		"excluded literal":  func(req *searchcore.Request) { req.ExcludedLiterals = []string{"c++"} },
+		"excluded URL":      func(req *searchcore.Request) { req.ExcludedInURL = []string{"forum"} },
+		"excluded TLD":      func(req *searchcore.Request) { req.ExcludedTLD = []string{"test"} },
+		"excluded type":     func(req *searchcore.Request) { req.ExcludedFileTypes = []string{"pdf"} },
+		"excluded language": func(req *searchcore.Request) { req.ExcludedLanguages = []string{"ru"} },
+		"excluded author":   func(req *searchcore.Request) { req.ExcludedAuthors = []string{"writer"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := base
+			change(&changed)
+			binding := identityQueryMatchEvidenceBinding(base.Terms)
+			if firstRoundKey(base, "freeworld", binding) == firstRoundKey(changed, "freeworld", binding) {
+				t.Fatal("condition did not change first round identity")
+			}
+		})
+	}
+}
+
+func TestFirstRoundKeySeparatesShortWordMeaning(t *testing.T) {
+	first := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber a lantern"})
+	second := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber A lantern"})
+	binding := identityQueryMatchEvidenceBinding(first.Terms)
+	if firstRoundKey(first, "freeworld", binding) == firstRoundKey(second, "freeworld", binding) {
+		t.Fatal("short word meaning did not change first round identity")
+	}
+}
+
+func TestFirstRoundCacheSeparatesShortWordMeaning(t *testing.T) {
+	peer := &twoRoundPeer{t: t, rows: numberedHashes("row", secondRoundRowTarget)}
+	swarm := cachingSearcher(t, peer)
+	first := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber a lantern", Limit: 10})
+	second := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber A lantern", Limit: 10})
+	searchedURLs(t.Context(), t, swarm, first)
+	searchedURLs(t.Context(), t, swarm, second)
+	searchedURLs(t.Context(), t, swarm, second)
+	if asked := peer.requests(); len(asked) != 2 {
+		t.Fatalf("requests = %d, want separate queries and one cache hit", len(asked))
+	}
+}
+
 func TestWordVariantDoesNotShareAFirstRoundWithTheSameExactWord(t *testing.T) {
 	req := searchcore.Request{Terms: []string{"zephyrs"}, Limit: 10}
 	exact := firstRoundKey(req, "freeworld", identityQueryMatchEvidenceBinding(req.Terms))

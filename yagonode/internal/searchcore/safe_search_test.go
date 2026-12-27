@@ -53,6 +53,32 @@ func TestSafeSearchFiltersUnknownImageAndCanBeDisabled(t *testing.T) {
 	}
 }
 
+func TestSafeSearchKeepsFilteredTotalsHonest(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		response   Response
+		wantTotal  int
+		lowerBound bool
+	}{
+		{"unseen rows", Response{TotalResults: 4, Results: []Result{
+			{URL: "safe", SafetyRating: SafetyGeneral}, {URL: "explicit", SafetyRating: SafetyExplicit},
+		}}, 1, true},
+		{"complete rows", Response{TotalResults: 2, Results: []Result{
+			{URL: "safe", SafetyRating: SafetyGeneral}, {URL: "explicit", SafetyRating: SafetyExplicit},
+		}}, 1, false},
+		{"no rows removed", Response{TotalResults: 4, Results: []Result{
+			{URL: "safe", SafetyRating: SafetyGeneral},
+		}}, 4, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response, err := NewSafeSearchSearcher(stubSearcher{response: tc.response}).Search(t.Context(), Request{SafeSearch: true})
+			if err != nil || response.TotalResults != tc.wantTotal || response.Availability.TotalLowerBound != tc.lowerBound {
+				t.Fatalf("response = %#v, error = %v", response, err)
+			}
+		})
+	}
+}
+
 func TestSafeSearchPropagatesInnerError(t *testing.T) {
 	if _, err := NewSafeSearchSearcher(stubSearcher{err: errors.New("failed")}).Search(
 		t.Context(),

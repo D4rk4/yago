@@ -52,12 +52,22 @@ func (s enrichingSearcher) Search(
 		return resp, fmt.Errorf("snippet enrichment inner search: %w", err)
 	}
 	terms := enrichmentTerms(req)
-	filtered, dropped := s.filterRemoteResults(ctx, req.Verify, terms, resp.Results)
+	filtered, dropped := s.filterRemoteResults(ctx, req, terms, resp.Results)
 	logRemoteRowsDiscarded(ctx, resp.Results, dropped)
-	resp.Results = filtered
-	if dropped > 0 {
+	remote := slices.ContainsFunc(resp.Results, func(result searchcore.Result) bool {
+		return result.Source == searchcore.SourceRemote
+	})
+	if remote && searchcore.HasVisibleQueryConditions(req) && resp.Availability.TotalLowerBound {
+		resp.TotalResults = max(len(filtered), resp.TotalResults)
+		resp.Availability.Exhausted = false
+	} else if remote && searchcore.HasVisibleQueryConditions(req) && resp.TotalResults > len(resp.Results) {
+		resp.TotalResults = len(filtered)
+		resp.Availability.TotalLowerBound = true
+		resp.Availability.Exhausted = false
+	} else if dropped > 0 {
 		resp.TotalResults = max(len(filtered), resp.TotalResults-dropped)
 	}
+	resp.Results = filtered
 
 	return resp, nil
 }
@@ -76,22 +86,25 @@ func enrichmentTerms(req searchcore.Request) []string {
 
 func (s enrichingSearcher) filterRemoteResults(
 	ctx context.Context,
-	verify searchcore.VerifyMode,
+	req searchcore.Request,
 	terms []string,
 	results []searchcore.Result,
 ) ([]searchcore.Result, int) {
-	if len(terms) == 0 || len(results) == 0 {
+	if len(results) == 0 {
 		return results, 0
 	}
-	unproven := s.unprovenRows(ctx, terms, results)
+	unproven := s.unprovenRows(ctx, req, terms, results)
 	var selected []int
-	if s.enricher != nil && verify != searchcore.VerifyFalse {
+	if s.enricher != nil && req.Verify != searchcore.VerifyFalse {
 		missing := max(0, keptRowTarget-len(results)+len(unproven))
 		selected = unproven[:min(len(unproven), missing)]
 	}
-	outcomes := s.loadSelectedEvidence(ctx, verify, terms, results, selected)
+	outcomes := s.loadSelectedEvidence(ctx, req, terms, results, selected)
 	filtered := make([]searchcore.Result, 0, len(results))
 	for index, result := range results {
+		if result.Source == searchcore.SourceRemote && searchcore.ResultHasVisibleExclusion(req, result) {
+			continue
+		}
 		if slices.Contains(unproven, index) && !outcomes[index].keep {
 			continue
 		}
@@ -106,12 +119,16 @@ func (s enrichingSearcher) filterRemoteResults(
 
 func (s enrichingSearcher) unprovenRows(
 	ctx context.Context,
+	req searchcore.Request,
 	terms []string,
 	results []searchcore.Result,
 ) []int {
 	var unproven []int
 	for index, result := range results {
-		if result.Source == searchcore.SourceRemote &&
+		if result.Source != searchcore.SourceRemote || searchcore.ResultHasVisibleExclusion(req, result) {
+			continue
+		}
+		if !searchcore.ResultSatisfiesVisibleConditions(req, result) || len(terms) > 0 &&
 			!s.matches(ctx, visibleResultContent(result), terms, result.Language) &&
 			!s.matches(ctx, visibleResultText(result), terms, result.Language) {
 			unproven = append(unproven, index)
@@ -123,7 +140,7 @@ func (s enrichingSearcher) unprovenRows(
 
 func (s enrichingSearcher) loadSelectedEvidence(
 	ctx context.Context,
-	verify searchcore.VerifyMode,
+	req searchcore.Request,
 	terms []string,
 	results []searchcore.Result,
 	selected []int,
@@ -134,7 +151,7 @@ func (s enrichingSearcher) loadSelectedEvidence(
 	}
 	ctx, cancel := context.WithTimeout(ctx, EnrichmentBudget)
 	defer cancel()
-	cacheOnly := verify == searchcore.VerifyCacheOnly
+	cacheOnly := req.Verify == searchcore.VerifyCacheOnly
 	var group sync.WaitGroup
 	for _, index := range selected {
 		result := results[index]
@@ -147,7 +164,10 @@ func (s enrichingSearcher) loadSelectedEvidence(
 			} else {
 				text, _ = s.enricher.pageText(ctx, result.URL)
 			}
-			outcomes[index] = s.pageOutcome(ctx, text, terms, result.Language)
+			page := searchcore.Result{Title: result.Title, Snippet: text}
+			if searchcore.ResultSatisfiesVisibleConditions(req, page) {
+				outcomes[index] = s.pageOutcome(ctx, text, terms, result.Language)
+			}
 		}()
 	}
 	group.Wait()

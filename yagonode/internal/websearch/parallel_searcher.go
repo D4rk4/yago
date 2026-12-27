@@ -221,13 +221,19 @@ func mergeParallelResults(
 	if len(response.Results) == 0 {
 		response.Recovered = ""
 		response.DidYouMean = ""
-		response.TotalResults = 0
+		if !response.Availability.TotalLowerBound {
+			response.TotalResults = 0
+		}
 	}
 	webResults = parallelResultIdentities(response.Results, webResults)
 	merged := searchcore.FuseByReciprocalRank(response.Results, webResults)
-	duplicateCount := len(response.Results) + len(webResults) - len(merged)
-	response.TotalResults = max(response.TotalResults, len(response.Results)) +
-		len(webResults) - duplicateCount
+	if response.Availability.TotalLowerBound {
+		response.TotalResults = max(response.TotalResults, len(merged))
+	} else {
+		duplicateCount := len(response.Results) + len(webResults) - len(merged)
+		response.TotalResults = max(response.TotalResults, len(response.Results)) +
+			len(webResults) - duplicateCount
+	}
 	if req.Limit > 0 && len(merged) > req.Limit {
 		merged = merged[:req.Limit]
 	}

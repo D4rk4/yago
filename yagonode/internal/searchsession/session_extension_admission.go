@@ -38,6 +38,9 @@ func (entry *session) acquireExtension(ctx context.Context) error {
 }
 
 func (window *sessionWindow) needsExtension(request searchcore.Request) bool {
+	if window.totalLowerBound {
+		return requestedLookaheadEnd(request) > len(window.results)
+	}
 	return request.Offset < window.total &&
 		min(requestedLookaheadEnd(request), window.total) > len(window.results)
 }
