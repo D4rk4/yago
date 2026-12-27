@@ -28,8 +28,10 @@ Observation history settles an empty render that predates a completed observatio
 The node refuses a newer empty render when its stored document has text. A retry
 in the first group retries the empty-render group.
 
-Repeated five-word phrases reduce the existing content-quality score. Other soft
-signs retain their existing calculation. The score uses the existing quality
+Repeated five-word phrases reduce the existing content-quality score of a text
+with at least 20 words. A shorter text has no score. The reduction has no effect
+when another factor already gives the lowest score. Other soft signs retain their
+existing calculation. The score uses the existing quality
 weight once. A zero weight disables its ranking effect. A refusal leaves an
 existing document and its index entry unchanged.
 
@@ -58,6 +60,12 @@ unknown evidence and a neutral score of 0. A synthetic 60-word example is
 admitted with a repetition fraction of 0.828571 and a score of -0.657143.
 The latter example records the repetition reduction cause. A missed block does
 not always receive a soft reduction.
+
+Two source URLs can store the same document. One microbatch can contain a full
+page from the first source and an earlier empty render from the second source.
+The node then refuses the empty render without an observation record. A removal of
+the second source that is older than the empty render can arrive later. That
+removal deletes the full page until the next crawl stores it again.
 
 The gate can be disabled with the existing setting. A disabled gate permits an
 empty render with metadata to replace stored text. A first refusal creates no

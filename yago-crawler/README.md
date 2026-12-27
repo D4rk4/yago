@@ -174,7 +174,7 @@ metadata and bounded image URL/alt metadata when available.
 The node can refuse a web page at its intake quality gate.
 The crawler records the page as fetched, not indexed, and records the refusal rule.
 A title, heading, or image can admit a page without extracted words.
-An empty render cannot replace stored text.
+While the node quality gate is enabled, an empty render cannot replace stored text.
 A refusal does not replace an earlier stored version.
 When a request redirects, ingest also includes the requested URL.
 The node schedules that requested URL.

@@ -82,7 +82,8 @@ The registry publishes:
   A zero quality weight disables the ranking effect, not the evidence counter.
   Reduction counts are per completed delivery before acknowledgment. Unchanged
   recrawls can count. A retry after an acknowledgment failure can count again.
-  Refusal counts are recorded when the node refuses a delivery.
+  Refusal counts are recorded when the node refuses a delivery. When one
+  microbatch combines deliveries of one source URL, they count as one refusal.
   These series have no URL labels.
 - **Conditional recrawl** — due recrawl orders published with a conditional
   fetch, and not-modified observations the node recorded or refused
