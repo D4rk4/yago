@@ -35,21 +35,28 @@ func selectSwarmQueryWords(terms []string) swarmQueryWords {
 		position++
 	}
 	if len(words.terms) == 0 && longer {
-		position = 0
-		for _, term := range terms {
-			term = strings.TrimSpace(term)
-			if term == "" {
-				continue
-			}
-			if utf8.RuneCountInString(term) > 1 {
-				words.terms = append(words.terms, term)
-				words.positions = append(words.positions, position)
-			}
-			position++
-		}
+		words = selectLongerSwarmWords(terms)
 	}
 	if len(words.terms) == 0 || len(words.terms) == position {
 		return swarmQueryWords{terms: terms}
+	}
+
+	return words
+}
+
+func selectLongerSwarmWords(terms []string) swarmQueryWords {
+	var words swarmQueryWords
+	position := 0
+	for _, term := range terms {
+		term = strings.TrimSpace(term)
+		if term == "" {
+			continue
+		}
+		if utf8.RuneCountInString(term) > 1 {
+			words.terms = append(words.terms, term)
+			words.positions = append(words.positions, position)
+		}
+		position++
 	}
 
 	return words

@@ -256,7 +256,10 @@ func bleveSearchQuery(
 			continue
 		}
 		alternative := dottedCandidateRequest(req, literal)
-		main = bleve.NewDisjunctionQuery(main, requiredTermsQuery(alternative, analyzers, weights, analyzerScope))
+		main = bleve.NewDisjunctionQuery(
+			main,
+			requiredTermsQuery(alternative, analyzers, weights, analyzerScope),
+		)
 	}
 	if len(req.RequiredPhrases) > 0 && (req.Fuzzy || req.Relaxed || req.MinimumTermMatches > 0) {
 		phrases := req

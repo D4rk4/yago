@@ -29,9 +29,7 @@ func (s *stableSearcher) extendWindow(
 	entry *session,
 	req searchcore.Request,
 ) error {
-	for (req.Offset < entry.total || entry.totalLowerBound) &&
-		(requestedLookaheadEnd(req) > len(entry.results) && entry.totalLowerBound ||
-			min(requestedLookaheadEnd(req), entry.total) > len(entry.results)) {
+	for entry.needsWindowExtension(req) {
 		targetDepth := requestedSearchDepth(req)
 		if targetDepth <= entry.searchDepth {
 			targetDepth = min(maxSessionDepth, entry.searchDepth+sessionDepth)
@@ -79,6 +77,12 @@ func (s *stableSearcher) extendWindow(
 	}
 
 	return nil
+}
+
+func (entry *session) needsWindowExtension(req searchcore.Request) bool {
+	return (req.Offset < entry.total || entry.totalLowerBound) &&
+		(requestedLookaheadEnd(req) > len(entry.results) && entry.totalLowerBound ||
+			min(requestedLookaheadEnd(req), entry.total) > len(entry.results))
 }
 
 func FirstWindowRetrievalDepth() int {

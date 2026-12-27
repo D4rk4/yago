@@ -82,6 +82,33 @@ func RequestWithParsedQuery(req Request) Request {
 		return req
 	}
 	parsed := ParseTextQuery(req.SubmittedQuery)
+	req = requestWithParsedTextConditions(req, parsed)
+	req.Query = strings.Join(req.Terms, " ")
+	if req.Language == "" {
+		req.Language = parsed.Language
+	}
+	if req.SiteHost == "" {
+		req.SiteHost = parsed.SiteHost
+	}
+	if req.InURL == "" {
+		req.InURL = parsed.InURL
+	}
+	if req.TLD == "" {
+		req.TLD = parsed.TLD
+	}
+	if req.FileType == "" {
+		req.FileType = parsed.FileType
+	}
+	if req.Author == "" {
+		req.Author = parsed.Author
+	}
+	req.SortByDate = req.SortByDate || parsed.SortByDate
+	req.Near = req.Near || parsed.Near
+
+	return req
+}
+
+func requestWithParsedTextConditions(req Request, parsed ParsedQuery) Request {
 	if len(req.Terms) == 0 {
 		req.Terms = parsed.Terms
 	}
@@ -115,27 +142,6 @@ func RequestWithParsedQuery(req Request) Request {
 	for index, domain := range req.ExcludeDomains {
 		req.ExcludeDomains[index] = excludedDomainConstraint(domain)
 	}
-	req.Query = strings.Join(req.Terms, " ")
-	if req.Language == "" {
-		req.Language = parsed.Language
-	}
-	if req.SiteHost == "" {
-		req.SiteHost = parsed.SiteHost
-	}
-	if req.InURL == "" {
-		req.InURL = parsed.InURL
-	}
-	if req.TLD == "" {
-		req.TLD = parsed.TLD
-	}
-	if req.FileType == "" {
-		req.FileType = parsed.FileType
-	}
-	if req.Author == "" {
-		req.Author = parsed.Author
-	}
-	req.SortByDate = req.SortByDate || parsed.SortByDate
-	req.Near = req.Near || parsed.Near
 
 	return req
 }

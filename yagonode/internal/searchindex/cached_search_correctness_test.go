@@ -303,6 +303,42 @@ func cacheRequestRetrievalFieldVariants(base SearchRequest) map[string]SearchReq
 	addCacheVariant(variants, "Phrases", base, func(req *SearchRequest) {
 		req.Phrases = []string{"beta alpha"}
 	})
+	addCacheConditionVariants(variants, base)
+	addCacheVariant(variants, "MaxResults", base, func(req *SearchRequest) {
+		req.MaxResults++
+	})
+	addCacheVariant(variants, "IncludeRaw", base, func(req *SearchRequest) {
+		req.IncludeRaw = false
+	})
+	addCacheVariant(variants, "SafeSearch", base, func(req *SearchRequest) {
+		req.SafeSearch = false
+	})
+	addCacheVariant(variants, "SiteHost", base, func(req *SearchRequest) {
+		req.SiteHost = "site.example"
+	})
+	addCacheVariant(variants, "IncludeDomain", base, func(req *SearchRequest) {
+		req.IncludeDomain = []string{"other.example"}
+	})
+	addCacheVariant(variants, "ExcludeDomain", base, func(req *SearchRequest) {
+		req.ExcludeDomain = []string{"other.example"}
+	})
+	addCacheVariant(variants, "Language", base, func(req *SearchRequest) {
+		req.Language = "de"
+	})
+	addCacheVariant(variants, "Since", base, func(req *SearchRequest) {
+		req.Since = req.Since.Add(time.Hour)
+	})
+	addCacheVariant(variants, "Until", base, func(req *SearchRequest) {
+		req.Until = req.Until.Add(time.Hour)
+	})
+	addCacheVariant(variants, "Weights", base, func(req *SearchRequest) {
+		req.Weights.Title++
+	})
+
+	return variants
+}
+
+func addCacheConditionVariants(variants map[string]SearchRequest, base SearchRequest) {
 	addCacheVariant(variants, "RequiredPhrases", base, func(req *SearchRequest) {
 		req.RequiredPhrases = []string{"alpha beta"}
 	})
@@ -339,38 +375,6 @@ func cacheRequestRetrievalFieldVariants(base SearchRequest) map[string]SearchReq
 	addCacheVariant(variants, "RequiredShortTerms", base, func(req *SearchRequest) {
 		req.RequiredShortTerms = []string{"c"}
 	})
-	addCacheVariant(variants, "MaxResults", base, func(req *SearchRequest) {
-		req.MaxResults++
-	})
-	addCacheVariant(variants, "IncludeRaw", base, func(req *SearchRequest) {
-		req.IncludeRaw = false
-	})
-	addCacheVariant(variants, "SafeSearch", base, func(req *SearchRequest) {
-		req.SafeSearch = false
-	})
-	addCacheVariant(variants, "SiteHost", base, func(req *SearchRequest) {
-		req.SiteHost = "site.example"
-	})
-	addCacheVariant(variants, "IncludeDomain", base, func(req *SearchRequest) {
-		req.IncludeDomain = []string{"other.example"}
-	})
-	addCacheVariant(variants, "ExcludeDomain", base, func(req *SearchRequest) {
-		req.ExcludeDomain = []string{"other.example"}
-	})
-	addCacheVariant(variants, "Language", base, func(req *SearchRequest) {
-		req.Language = "de"
-	})
-	addCacheVariant(variants, "Since", base, func(req *SearchRequest) {
-		req.Since = req.Since.Add(time.Hour)
-	})
-	addCacheVariant(variants, "Until", base, func(req *SearchRequest) {
-		req.Until = req.Until.Add(time.Hour)
-	})
-	addCacheVariant(variants, "Weights", base, func(req *SearchRequest) {
-		req.Weights.Title++
-	})
-
-	return variants
 }
 
 func cacheRequestFilterFieldVariants(base SearchRequest) map[string]SearchRequest {

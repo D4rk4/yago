@@ -55,7 +55,8 @@ const (
 func repairLegacySearchTruth(body string) string {
 	body = strings.ReplaceAll(body, legacyNothingFoundFragment, currentNothingFoundFragment)
 	body = strings.ReplaceAll(body, incompleteNothingFoundFragment, currentNothingFoundFragment)
-	body = strings.ReplaceAll(body,
+	body = strings.ReplaceAll(
+		body,
 		`{{else}}{{#if results.incomplete}}No results are currently available{{else}}0 results{{/if}}{{/if}}`,
 		`{{else}}{{#if results.incomplete}}No results are currently available{{else}}`+
 			`{{#if results.totalLowerBound}}No confirmed results are available{{else}}0 results{{/if}}{{/if}}{{/if}}`,
@@ -66,7 +67,8 @@ func repairLegacySearchTruth(body string) string {
 		currentIncompleteSuggestionFragment,
 	)
 	body = strings.ReplaceAll(body, legacySearchWindowFragment, currentSearchWindowFragment)
-	body = strings.ReplaceAll(body,
+	body = strings.ReplaceAll(
+		body,
 		`{{#if results.totalResults}}Up to {{formatNumber results.totalResults}}`,
 		`{{#if results.totalResults}}{{#if results.totalLowerBound}}At least{{else}}Up to{{/if}} {{formatNumber results.totalResults}}`,
 	)

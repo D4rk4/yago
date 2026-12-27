@@ -21,7 +21,8 @@ func TestCoreRequestRejectsUnboundedQuery(t *testing.T) {
 
 func TestCoreRequestPreservesQueryConditionsAndMergedLimits(t *testing.T) {
 	req, err := coreRequest(SearchRequest{
-		Query: `"amber lantern" -site:blocked.example -inurl:forum`, ExcludeDomains: []string{"other.example"},
+		Query:          `"amber lantern" -site:blocked.example -inurl:forum`,
+		ExcludeDomains: []string{"other.example"},
 	})
 	if err != nil || len(req.RequiredPhrases) != 1 || req.RequiredPhrases[0] != "amber lantern" ||
 		len(req.ExcludedInURL) != 1 || len(req.ExcludeDomains) != 2 {
@@ -34,7 +35,10 @@ func TestCoreRequestPreservesQueryConditionsAndMergedLimits(t *testing.T) {
 	if _, err := coreRequest(SearchRequest{Query: "amber", ExcludeDomains: domains}); err != nil {
 		t.Fatalf("maximum accepted list: %v", err)
 	}
-	if _, err := coreRequest(SearchRequest{Query: "amber -site:extra.example", ExcludeDomains: domains}); err == nil || !isBadRequest(err) {
+	if _, err := coreRequest(
+		SearchRequest{Query: "amber -site:extra.example", ExcludeDomains: domains},
+	); err == nil ||
+		!isBadRequest(err) {
 		t.Fatalf("merged limit error = %v", err)
 	}
 }

@@ -20,7 +20,10 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	case strings.HasPrefix(lower, operatorTLD):
 		appendNonempty(&p.ExcludedTLD, strings.ToLower(token[len(operatorTLD):]))
 	case strings.HasPrefix(lower, operatorFileType):
-		appendNonempty(&p.ExcludedFileTypes, strings.ToLower(strings.TrimPrefix(token[len(operatorFileType):], ".")))
+		appendNonempty(
+			&p.ExcludedFileTypes,
+			strings.ToLower(strings.TrimPrefix(token[len(operatorFileType):], ".")),
+		)
 	case strings.HasPrefix(lower, operatorAuthor):
 		appendNonempty(&p.ExcludedAuthors, token[len(operatorAuthor):])
 	case lower == operatorDate:
@@ -154,7 +157,8 @@ func allWordRunes(value string) bool {
 		return false
 	}
 	for _, character := range value {
-		if !unicode.IsLetter(character) && !unicode.IsNumber(character) && !unicode.IsMark(character) {
+		if !unicode.IsLetter(character) && !unicode.IsNumber(character) &&
+			!unicode.IsMark(character) {
 			return false
 		}
 	}

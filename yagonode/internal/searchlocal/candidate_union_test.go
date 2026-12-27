@@ -110,9 +110,13 @@ func TestLocalSearchMarksPartialTotalsAndKeepsHonestEmpty(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			index := &searchOnlyCandidateIndex{set: tc.set}
-			response, err := NewSearcher(index).Search(t.Context(), searchcore.Request{Query: "amber", Terms: []string{"amber"}, Limit: 5})
-			if err != nil || len(response.PartialFailures) != tc.failures || response.TotalResults != tc.set.Total ||
-				len(response.Results) != len(tc.set.Results) || tc.failures > 0 && response.Availability.Exhausted {
+			response, err := NewSearcher(
+				index,
+			).Search(t.Context(), searchcore.Request{Query: "amber", Terms: []string{"amber"}, Limit: 5})
+			if err != nil || len(response.PartialFailures) != tc.failures ||
+				response.TotalResults != tc.set.Total ||
+				len(response.Results) != len(tc.set.Results) ||
+				tc.failures > 0 && response.Availability.Exhausted {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 		})
@@ -130,10 +134,13 @@ func TestLocalSearchPreservesLowerBoundTotals(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			index := &searchOnlyCandidateIndex{set: searchindex.SearchResultSet{
 				Results: []searchindex.SearchResult{{URL: "https://example.test/"}},
-				Total: 2, TotalLowerBound: tc.lowerBound,
+				Total:   2, TotalLowerBound: tc.lowerBound,
 			}}
-			response, err := NewSearcher(index).Search(t.Context(), searchcore.Request{Query: "amber", Terms: []string{"amber"}, Limit: 1})
-			if err != nil || response.Availability.TotalLowerBound != tc.lowerBound || len(response.PartialFailures) != 0 {
+			response, err := NewSearcher(
+				index,
+			).Search(t.Context(), searchcore.Request{Query: "amber", Terms: []string{"amber"}, Limit: 1})
+			if err != nil || response.Availability.TotalLowerBound != tc.lowerBound ||
+				len(response.PartialFailures) != 0 {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 		})
@@ -151,12 +158,25 @@ func TestSearchCandidatesKeepsEvidenceForPartialBranches(t *testing.T) {
 		{"relaxed", searchindex.SearchResultSet{Results: []searchindex.SearchResult{{DocumentID: "strict"}}, Total: 1}, searchindex.SearchResultSet{Results: []searchindex.SearchResult{{DocumentID: "relaxed"}}, Total: 1, Partial: true}, []string{"strict", "relaxed"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			index := &deferredEvidenceCandidateIndex{candidateIndex: candidateIndex{strict: tc.strict, relaxed: tc.relaxed}}
-			set, err := (localSearcher{index: index}).searchCandidates(t.Context(), searchindex.SearchRequest{
-				Query: "alpha beta gamma", Terms: []string{"alpha", "beta", "gamma"}, MaxResults: 4,
-			})
-			if !errors.Is(err, searchindex.ErrCompleteSearchBudgetExceeded) || !set.Partial || index.evidenceCalls != 1 {
-				t.Fatalf("set = %#v, error = %v, evidence calls = %d", set, err, index.evidenceCalls)
+			index := &deferredEvidenceCandidateIndex{
+				candidateIndex: candidateIndex{strict: tc.strict, relaxed: tc.relaxed},
+			}
+			set, err := (localSearcher{index: index}).searchCandidates(
+				t.Context(),
+				searchindex.SearchRequest{
+					Query:      "alpha beta gamma",
+					Terms:      []string{"alpha", "beta", "gamma"},
+					MaxResults: 4,
+				},
+			)
+			if !errors.Is(err, searchindex.ErrCompleteSearchBudgetExceeded) || !set.Partial ||
+				index.evidenceCalls != 1 {
+				t.Fatalf(
+					"set = %#v, error = %v, evidence calls = %d",
+					set,
+					err,
+					index.evidenceCalls,
+				)
 			}
 			if len(set.Results) != len(tc.want) {
 				t.Fatalf("results = %#v", set.Results)

@@ -40,13 +40,23 @@ func TestCachedSearchIndexPreservesLowerBoundOnHit(t *testing.T) {
 	first := cachedSearch(t, cache, cachedRequest())
 	second := cachedSearch(t, cache, cachedRequest())
 	if !first.TotalLowerBound || !second.TotalLowerBound || inner.searches != 1 {
-		t.Fatalf("lower bounds = %t/%t, searches = %d", first.TotalLowerBound, second.TotalLowerBound, inner.searches)
+		t.Fatalf(
+			"lower bounds = %t/%t, searches = %d",
+			first.TotalLowerBound,
+			second.TotalLowerBound,
+			inner.searches,
+		)
 	}
 }
 
 func TestCachedSearchIndexRetriesPartialResults(t *testing.T) {
 	inner := &countingIndex{results: SearchResultSet{
-		Results: []SearchResult{{URL: "https://example.test/one"}}, Total: 1, TotalLowerBound: true, Partial: true,
+		Results: []SearchResult{
+			{URL: "https://example.test/one"},
+		},
+		Total:           1,
+		TotalLowerBound: true,
+		Partial:         true,
 	}}
 	cache := NewCachedSearchIndex(inner, 4)
 	first := cachedSearch(t, cache, cachedRequest())
@@ -58,7 +68,8 @@ func TestCachedSearchIndexRetriesPartialResults(t *testing.T) {
 	inner.results.TotalLowerBound = false
 	third := cachedSearch(t, cache, cachedRequest())
 	fourth := cachedSearch(t, cache, cachedRequest())
-	if third.Partial || fourth.Partial || third.TotalLowerBound || fourth.TotalLowerBound || inner.searches != 3 {
+	if third.Partial || fourth.Partial || third.TotalLowerBound || fourth.TotalLowerBound ||
+		inner.searches != 3 {
 		t.Fatalf("complete results = %#v/%#v, searches = %d", third, fourth, inner.searches)
 	}
 }
@@ -69,7 +80,10 @@ type availabilityFlightIndex struct {
 	gate  chan struct{}
 }
 
-func (index *availabilityFlightIndex) Search(context.Context, SearchRequest) (SearchResultSet, error) {
+func (index *availabilityFlightIndex) Search(
+	context.Context,
+	SearchRequest,
+) (SearchResultSet, error) {
 	index.calls.Add(1)
 	<-index.gate
 	return index.results, nil

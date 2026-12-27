@@ -57,14 +57,15 @@ func (s enrichingSearcher) Search(
 	remote := slices.ContainsFunc(resp.Results, func(result searchcore.Result) bool {
 		return result.Source == searchcore.SourceRemote
 	})
-	if remote && searchcore.HasVisibleQueryConditions(req) && resp.Availability.TotalLowerBound {
+	switch {
+	case remote && searchcore.HasVisibleQueryConditions(req) && resp.Availability.TotalLowerBound:
 		resp.TotalResults = max(len(filtered), resp.TotalResults)
 		resp.Availability.Exhausted = false
-	} else if remote && searchcore.HasVisibleQueryConditions(req) && resp.TotalResults > len(resp.Results) {
+	case remote && searchcore.HasVisibleQueryConditions(req) && resp.TotalResults > len(resp.Results):
 		resp.TotalResults = len(filtered)
 		resp.Availability.TotalLowerBound = true
 		resp.Availability.Exhausted = false
-	} else if dropped > 0 {
+	case dropped > 0:
 		resp.TotalResults = max(len(filtered), resp.TotalResults-dropped)
 	}
 	resp.Results = filtered
@@ -102,7 +103,8 @@ func (s enrichingSearcher) filterRemoteResults(
 	outcomes := s.loadSelectedEvidence(ctx, req, terms, results, selected)
 	filtered := make([]searchcore.Result, 0, len(results))
 	for index, result := range results {
-		if result.Source == searchcore.SourceRemote && searchcore.ResultHasVisibleExclusion(req, result) {
+		if result.Source == searchcore.SourceRemote &&
+			searchcore.ResultHasVisibleExclusion(req, result) {
 			continue
 		}
 		if slices.Contains(unproven, index) && !outcomes[index].keep {
@@ -125,7 +127,8 @@ func (s enrichingSearcher) unprovenRows(
 ) []int {
 	var unproven []int
 	for index, result := range results {
-		if result.Source != searchcore.SourceRemote || searchcore.ResultHasVisibleExclusion(req, result) {
+		if result.Source != searchcore.SourceRemote ||
+			searchcore.ResultHasVisibleExclusion(req, result) {
 			continue
 		}
 		if !searchcore.ResultSatisfiesVisibleConditions(req, result) || len(terms) > 0 &&

@@ -109,7 +109,11 @@ func (s localSearcher) indexRequestWithWeights(
 	if query == "" {
 		query = strings.Join(req.Terms, " ")
 	}
-	short := searchcore.RequiredShortConditions(req.SubmittedText(), req.Terms, req.RequiredLiterals)
+	short := searchcore.RequiredShortConditions(
+		req.SubmittedText(),
+		req.Terms,
+		req.RequiredLiterals,
+	)
 	terms := candidateTerms(req.Terms, short, req.RequiredAdjacent, req.RequiredLiterals)
 
 	return searchindex.SearchRequest{

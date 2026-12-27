@@ -57,12 +57,20 @@ func TestLowerBoundTotalsAreMarkedWithoutFailure(t *testing.T) {
 	for _, format := range []string{"json", "rss", "html"} {
 		t.Run(format, func(t *testing.T) {
 			search := &fakeSearch{response: searchcore.Response{
-				Request: searchcore.Request{Query: "amber", Limit: 10}, TotalResults: 11,
+				Request:      searchcore.Request{Query: "amber", Limit: 10},
+				TotalResults: 11,
 				Availability: searchcore.ResultAvailability{TotalLowerBound: true},
-				Results:      []searchcore.Result{{Title: "Amber", URL: "https://example.test/one"}},
+				Results: []searchcore.Result{
+					{Title: "Amber", URL: "https://example.test/one"},
+				},
 			}}
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/yacysearch."+format+"?query=amber", nil)
+			req := httptest.NewRequestWithContext(
+				t.Context(),
+				http.MethodGet,
+				"/yacysearch."+format+"?query=amber",
+				nil,
+			)
 			switch format {
 			case "json":
 				jsonEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
@@ -71,8 +79,10 @@ func TestLowerBoundTotalsAreMarkedWithoutFailure(t *testing.T) {
 			default:
 				htmlEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
 			}
-			if rec.Code != http.StatusOK || rec.Header().Get("X-Yago-Total-Relation") != "lower-bound" ||
-				rec.Header().Get(searchAvailabilityHeader) != "" || rec.Header().Get("Retry-After") != "" {
+			if rec.Code != http.StatusOK ||
+				rec.Header().Get("X-Yago-Total-Relation") != "lower-bound" ||
+				rec.Header().Get(searchAvailabilityHeader) != "" ||
+				rec.Header().Get("Retry-After") != "" {
 				t.Fatalf("status=%d headers=%v", rec.Code, rec.Header())
 			}
 			if format == "html" && !strings.Contains(rec.Body.String(), "At least 11 results") {
@@ -87,7 +97,12 @@ func TestLowerBoundZeroIsNotAnEmptyResultClaim(t *testing.T) {
 		Availability: searchcore.ResultAvailability{TotalLowerBound: true, Exhausted: false},
 	}}
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/yacysearch.html?query=amber", nil)
+	req := httptest.NewRequestWithContext(
+		t.Context(),
+		http.MethodGet,
+		"/yacysearch.html?query=amber",
+		nil,
+	)
 	htmlEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Header().Get("X-Yago-Total-Relation") != "lower-bound" ||
 		!strings.Contains(rec.Body.String(), "No confirmed results are available") ||

@@ -22,7 +22,8 @@ func SurfaceTokens(text string) func(func(int, int) bool) {
 	return func(yield func(int, int) bool) {
 		start := -1
 		for index, character := range text {
-			wordCharacter := surfaceWordRune(character) || surfaceApostrophe(text, index, character, start)
+			wordCharacter := surfaceWordRune(character) ||
+				surfaceApostrophe(text, index, character, start)
 			if wordCharacter {
 				if start < 0 {
 					start = index
@@ -83,7 +84,8 @@ func AnyFieldMatchesBareWord(fields []string, word string) bool {
 	for _, field := range fields {
 		field = strings.ToLower(norm.NFKC.String(field))
 		for start, end := range SurfaceTokens(field) {
-			if field[start:end] == word && (end == len(field) || !strings.ContainsRune("#+", rune(field[end]))) {
+			if field[start:end] == word &&
+				(end == len(field) || !strings.ContainsRune("#+", rune(field[end]))) {
 				return true
 			}
 		}

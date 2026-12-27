@@ -32,8 +32,13 @@ func TestQueryReviewLiteralShapes(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.query, func(t *testing.T) {
 			parsed := ParseTextQuery(tc.query)
-			if !slices.Equal(parsed.RequiredLiterals, tc.literal) || !slices.Equal(parsed.RequiredAdjacent, tc.adjacent) {
-				t.Fatalf("literals = %q, adjacent = %q", parsed.RequiredLiterals, parsed.RequiredAdjacent)
+			if !slices.Equal(parsed.RequiredLiterals, tc.literal) ||
+				!slices.Equal(parsed.RequiredAdjacent, tc.adjacent) {
+				t.Fatalf(
+					"literals = %q, adjacent = %q",
+					parsed.RequiredLiterals,
+					parsed.RequiredAdjacent,
+				)
 			}
 		})
 	}
@@ -42,14 +47,25 @@ func TestQueryReviewLiteralShapes(t *testing.T) {
 func TestQueryReviewNegativeConditionsStayWhole(t *testing.T) {
 	for _, value := range []string{"C++", "C#", "node.js", "real-time"} {
 		parsed := ParseTextQuery("widget -" + value)
-		if len(parsed.ExcludedTerms) != 0 || !slices.Equal(parsed.ExcludedLiterals, []string{value}) {
-			t.Errorf("negative %q: terms = %q, literals = %q", value, parsed.ExcludedTerms, parsed.ExcludedLiterals)
+		if len(parsed.ExcludedTerms) != 0 ||
+			!slices.Equal(parsed.ExcludedLiterals, []string{value}) {
+			t.Errorf(
+				"negative %q: terms = %q, literals = %q",
+				value,
+				parsed.ExcludedTerms,
+				parsed.ExcludedLiterals,
+			)
 		}
 	}
 	for _, value := range []string{"client/server model", "read-only memory"} {
 		parsed := ParseTextQuery(`widget -"` + value + `"`)
 		if len(parsed.ExcludedTerms) != 0 || !slices.Equal(parsed.ExcludePhrases, []string{value}) {
-			t.Errorf("negative phrase %q: terms = %q, phrases = %q", value, parsed.ExcludedTerms, parsed.ExcludePhrases)
+			t.Errorf(
+				"negative phrase %q: terms = %q, phrases = %q",
+				value,
+				parsed.ExcludedTerms,
+				parsed.ExcludePhrases,
+			)
 		}
 	}
 }
@@ -67,7 +83,10 @@ func TestQueryReviewUnclosedQuotesAreOrdinary(t *testing.T) {
 	} {
 		parsed := ParseTextQuery(tc.query)
 		if len(parsed.RequiredPhrases) != 0 || len(parsed.ExcludePhrases) != 0 ||
-			!slices.Equal(parsed.Terms, tc.terms) || !slices.Equal(parsed.ExcludedTerms, tc.excluded) {
+			!slices.Equal(
+				parsed.Terms,
+				tc.terms,
+			) || !slices.Equal(parsed.ExcludedTerms, tc.excluded) {
 			t.Errorf("%q: parsed = %#v", tc.query, parsed)
 		}
 	}
@@ -131,7 +150,11 @@ func TestQueryReviewApostrophesDoNotCloseInsideWords(t *testing.T) {
 }
 
 func TestQueryReviewNegativeModifiers(t *testing.T) {
-	parsed, err := ParsePublicRequest(Request{Query: "widget -inurl:forum -tld:test -filetype:pdf -language:ru -author:smith -near -/date -site:.example.test -site:https://other.test/a"})
+	parsed, err := ParsePublicRequest(
+		Request{
+			Query: "widget -inurl:forum -tld:test -filetype:pdf -language:ru -author:smith -near -/date -site:.example.test -site:https://other.test/a",
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

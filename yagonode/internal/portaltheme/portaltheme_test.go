@@ -77,7 +77,11 @@ func TestDefaultResultsThemeDoesNotClaimLowerBoundZeroIsEmpty(t *testing.T) {
 	if err := theme.SetEnabled(t.Context(), true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := theme.SaveDocument(t.Context(), portaltheme.PageResults, portaltheme.DefaultBody(portaltheme.PageResults)); err != nil {
+	if _, err := theme.SaveDocument(
+		t.Context(),
+		portaltheme.PageResults,
+		portaltheme.DefaultBody(portaltheme.PageResults),
+	); err != nil {
 		t.Fatal(err)
 	}
 	body, ok := theme.Render(t.Context(), portaltheme.PageResults, map[string]any{

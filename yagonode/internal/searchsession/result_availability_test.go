@@ -12,7 +12,10 @@ type lowerBoundSearcher struct {
 	calls int
 }
 
-func (s *lowerBoundSearcher) Search(_ context.Context, req searchcore.Request) (searchcore.Response, error) {
+func (s *lowerBoundSearcher) Search(
+	_ context.Context,
+	req searchcore.Request,
+) (searchcore.Response, error) {
 	s.calls++
 	count := min(120, req.Limit)
 	results := make([]searchcore.Result, count)
@@ -35,19 +38,26 @@ func TestStableWindowExtendsLowerBoundAndProvesLastPage(t *testing.T) {
 	searcher := NewStableWindow(inner)
 	request := searchcore.Request{Query: `"amber lantern"`, Limit: 10}
 	first, err := searcher.Search(t.Context(), request)
-	if err != nil || first.TotalResults != 52 || !first.Availability.TotalLowerBound || first.Availability.Exhausted || len(first.PartialFailures) != 0 {
+	if err != nil || first.TotalResults != 52 || !first.Availability.TotalLowerBound ||
+		first.Availability.Exhausted ||
+		len(first.PartialFailures) != 0 {
 		t.Fatalf("first = %#v, error = %v", first, err)
 	}
 	request.Offset = 52
 	middle, err := searcher.Search(t.Context(), request)
-	if err != nil || len(middle.Results) != 10 || middle.Results[0].URL != "https://example.test/052" ||
-		middle.TotalResults != 102 || !middle.Availability.TotalLowerBound || middle.Availability.Exhausted {
+	if err != nil || len(middle.Results) != 10 ||
+		middle.Results[0].URL != "https://example.test/052" ||
+		middle.TotalResults != 102 ||
+		!middle.Availability.TotalLowerBound ||
+		middle.Availability.Exhausted {
 		t.Fatalf("middle = %#v, error = %v", middle, err)
 	}
 	request.Offset = 110
 	last, err := searcher.Search(t.Context(), request)
-	if err != nil || len(last.Results) != 10 || last.TotalResults != 120 || last.Availability.TotalLowerBound ||
-		!last.Availability.Exhausted || inner.calls != 3 {
+	if err != nil || len(last.Results) != 10 || last.TotalResults != 120 ||
+		last.Availability.TotalLowerBound ||
+		!last.Availability.Exhausted ||
+		inner.calls != 3 {
 		t.Fatalf("last = %#v, calls = %d, error = %v", last, inner.calls, err)
 	}
 }

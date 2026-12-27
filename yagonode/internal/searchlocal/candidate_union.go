@@ -37,7 +37,13 @@ func (s localSearcher) searchCandidates(
 	}
 	if strict.Partial {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
-		retained, evidenceErr := finishCandidateEvidence(ctx, evidence, deferredEvidence, strictRequest, strict)
+		retained, evidenceErr := finishCandidateEvidence(
+			ctx,
+			evidence,
+			deferredEvidence,
+			strictRequest,
+			strict,
+		)
 		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, evidenceErr)
 	}
 	if minimum == 0 || strictCandidateWindowFilled(strict, originalLimit, req.WithFacets) {
@@ -64,7 +70,13 @@ func (s localSearcher) searchCandidates(
 		set.Total = len(set.Results)
 		set.TotalLowerBound = true
 		set.Partial = true
-		retained, evidenceErr := finishCandidateEvidence(ctx, evidence, deferredEvidence, relaxedRequest, set)
+		retained, evidenceErr := finishCandidateEvidence(
+			ctx,
+			evidence,
+			deferredEvidence,
+			relaxedRequest,
+			set,
+		)
 		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, evidenceErr)
 	}
 	set := fuseCandidateSets(strict, relaxed, originalLimit)

@@ -80,9 +80,15 @@ func TestFederatedSearcherKeepsDistinctLowerBound(t *testing.T) {
 	}}
 	remote := &fakeCoreSearcher{response: Response{
 		TotalResults: 2,
-		Results: []Result{{URL: "https://example.test/one"}, {URL: "https://example.test/three"}},
+		Results: []Result{
+			{URL: "https://example.test/one"},
+			{URL: "https://example.test/three"},
+		},
 	}}
-	response, err := NewFederatedSearcher(local, remote).Search(t.Context(), Request{Source: SourceGlobal, Limit: 5})
+	response, err := NewFederatedSearcher(
+		local,
+		remote,
+	).Search(t.Context(), Request{Source: SourceGlobal, Limit: 5})
 	if err != nil || !response.Availability.TotalLowerBound || response.TotalResults != 4 ||
 		len(response.Results) != 3 || len(response.PartialFailures) != 0 {
 		t.Fatalf("response = %#v, error = %v", response, err)
@@ -96,10 +102,14 @@ func TestFederatedLowerBoundExcludesUnverifiedPeerTotals(t *testing.T) {
 	}}
 	remote := &fakeCoreSearcher{response: Response{
 		TotalResults: 20,
-		Results: []Result{{URL: "https://example.test/one", Source: SourceRemote},
-			{URL: "https://example.test/two", Source: SourceRemote}},
+		Results: []Result{
+			{URL: "https://example.test/one", Source: SourceRemote},
+			{URL: "https://example.test/two", Source: SourceRemote},
+		},
 	}}
-	request := RequestWithParsedQuery(Request{Query: `"amber lantern"`, Source: SourceGlobal, Limit: 5})
+	request := RequestWithParsedQuery(
+		Request{Query: `"amber lantern"`, Source: SourceGlobal, Limit: 5},
+	)
 	response, err := NewFederatedSearcher(local, remote).Search(t.Context(), request)
 	if err != nil || !response.Availability.TotalLowerBound || response.TotalResults != 4 ||
 		len(response.Results) != 2 || len(response.PartialFailures) != 0 {
@@ -141,7 +151,9 @@ func TestFederatedSearcherAppliesDomainConstraintsBeforeFusionAndTruncation(t *t
 }
 
 func TestFederatedSearcherRetainsUnconfirmedRemotePhraseForEnrichment(t *testing.T) {
-	local := &fakeCoreSearcher{response: Response{Results: []Result{{URL: "https://local.test/", Title: "other title"}}}}
+	local := &fakeCoreSearcher{
+		response: Response{Results: []Result{{URL: "https://local.test/", Title: "other title"}}},
+	}
 	remote := &fakeCoreSearcher{response: Response{Results: []Result{
 		{URL: "https://peer.test/one", Title: "amber lantern"},
 		{URL: "https://peer.test/two", Title: "amber distant lantern"},
@@ -149,8 +161,10 @@ func TestFederatedSearcherRetainsUnconfirmedRemotePhraseForEnrichment(t *testing
 	response, err := NewFederatedSearcher(local, remote).Search(t.Context(), Request{
 		Source: SourceGlobal, Limit: 10, RequiredPhrases: []string{"amber lantern"},
 	})
-	if err != nil || len(response.Results) != 3 || response.Results[0].URL != "https://local.test/" ||
-		response.Results[1].URL != "https://peer.test/one" || response.Results[2].URL != "https://peer.test/two" {
+	if err != nil || len(response.Results) != 3 ||
+		response.Results[0].URL != "https://local.test/" ||
+		response.Results[1].URL != "https://peer.test/one" ||
+		response.Results[2].URL != "https://peer.test/two" {
 		t.Fatalf("response = %#v, error = %v", response, err)
 	}
 }

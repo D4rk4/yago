@@ -53,7 +53,6 @@ func parseQueryPhrases(s string, include, exclude *[]string) {
 			appendUniquePhrase(exclude, phrase)
 		}
 	}
-
 }
 
 func nextQueryPhrase(s string) (phrase string, included bool, rest string, exhausted bool) {

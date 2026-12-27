@@ -176,7 +176,15 @@ func TestFirstRoundKeySeparatesQueryConditions(t *testing.T) {
 			changed := base
 			change(&changed)
 			binding := identityQueryMatchEvidenceBinding(base.Terms)
-			if firstRoundKey(base, "freeworld", binding) == firstRoundKey(changed, "freeworld", binding) {
+			if firstRoundKey(
+				base,
+				"freeworld",
+				binding,
+			) == firstRoundKey(
+				changed,
+				"freeworld",
+				binding,
+			) {
 				t.Fatal("condition did not change first round identity")
 			}
 		})
@@ -195,8 +203,12 @@ func TestFirstRoundKeySeparatesShortWordMeaning(t *testing.T) {
 func TestFirstRoundCacheSeparatesShortWordMeaning(t *testing.T) {
 	peer := &twoRoundPeer{t: t, rows: numberedHashes("row", secondRoundRowTarget)}
 	swarm := cachingSearcher(t, peer)
-	first := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber a lantern", Limit: 10})
-	second := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber A lantern", Limit: 10})
+	first := searchcore.RequestWithParsedQuery(
+		searchcore.Request{Query: "amber a lantern", Limit: 10},
+	)
+	second := searchcore.RequestWithParsedQuery(
+		searchcore.Request{Query: "amber A lantern", Limit: 10},
+	)
 	searchedURLs(t.Context(), t, swarm, first)
 	searchedURLs(t.Context(), t, swarm, second)
 	searchedURLs(t.Context(), t, swarm, second)

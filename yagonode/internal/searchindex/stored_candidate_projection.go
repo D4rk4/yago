@@ -212,8 +212,10 @@ func (p storedCandidateProjection) supports(req SearchRequest) bool {
 		return false
 	}
 	contentDomain := strings.ToLower(req.ContentDomain)
-	usesContentType := req.FileType != "" || len(req.ExcludedFileTypes) > 0 || contentDomain == "audio" ||
-		contentDomain == "video" || contentDomain == "app"
+	usesContentType := req.FileType != "" || len(req.ExcludedFileTypes) > 0 ||
+		contentDomain == "audio" ||
+		contentDomain == "video" ||
+		contentDomain == "app"
 
 	return !usesContentType || p.ContentTypeComplete
 }

@@ -14,43 +14,19 @@ func TestPeerConditionsUseVisibleOrFetchedEvidence(t *testing.T) {
 		"https://example.test/excluded":         "amber lantern guide blue beacon",
 		"https://example.test/visible-excluded": "amber lantern guide",
 	}
-	for _, tc := range []struct {
-		name   string
-		query  string
-		verify searchcore.VerifyMode
-		rows   []searchcore.Result
-		want   []string
-		calls  int
-	}{
-		{"fetched phrase", `"amber lantern" guide`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
-			[]string{"https://example.test/confirmed"}, 1},
-		{"fetched phrase absent", `"amber lantern" guide`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/unconfirmed", "amber guide")}, nil, 1},
-		{"visible phrase", `"amber lantern" guide`, searchcore.VerifyFalse,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber lantern guide")},
-			[]string{"https://example.test/confirmed"}, 0},
-		{"cached page absent", `"amber lantern" guide`, searchcore.VerifyCacheOnly,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")}, nil, 0},
-		{"visible literal excluded", `amber -C++`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/visible-excluded", "amber c++")}, nil, 0},
-		{"unconfirmed without fetch", `"amber lantern" guide`, searchcore.VerifyFalse,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")}, nil, 0},
-		{"excluded in fetched page", `"amber lantern" guide -"blue beacon"`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/excluded", "amber guide")}, nil, 1},
-		{"excluded in visible title", `amber -"blue beacon"`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/visible-excluded", "amber blue beacon")}, nil, 0},
-		{"negative absent", `amber -"blue beacon"`, searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
-			[]string{"https://example.test/confirmed"}, 0},
-		{"ordinary path unchanged", "amber guide", searchcore.VerifyIfExist,
-			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber"), peerRow("https://example.test/unconfirmed", "amber guide")},
-			[]string{"https://example.test/confirmed", "https://example.test/unconfirmed"}, 1},
-	} {
+	for _, tc := range peerConditionCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			fetcher := &scriptedFetcher{pages: pages}
-			search := WithSnippetEnrichment(innerSearcher{resp: searchcore.Response{Results: tc.rows, TotalResults: len(tc.rows)}}, NewEnricher(fetcher.fetch), testTextEvidence)
-			req := searchcore.RequestWithParsedQuery(searchcore.Request{Query: tc.query, Verify: tc.verify})
+			search := WithSnippetEnrichment(
+				innerSearcher{
+					resp: searchcore.Response{Results: tc.rows, TotalResults: len(tc.rows)},
+				},
+				NewEnricher(fetcher.fetch),
+				testTextEvidence,
+			)
+			req := searchcore.RequestWithParsedQuery(
+				searchcore.Request{Query: tc.query, Verify: tc.verify},
+			)
 			response, err := search.Search(t.Context(), req)
 			if err != nil || len(response.Results) != len(tc.want) || fetcher.calls != tc.calls {
 				t.Fatalf("results=%#v fetches=%d error=%v", response.Results, fetcher.calls, err)
@@ -60,10 +36,92 @@ func TestPeerConditionsUseVisibleOrFetchedEvidence(t *testing.T) {
 					t.Fatalf("results = %#v", response.Results)
 				}
 			}
-			if tc.name == "fetched phrase" && !strings.Contains(response.Results[0].Snippet, "amber lantern") {
+			if tc.name == "fetched phrase" &&
+				!strings.Contains(response.Results[0].Snippet, "amber lantern") {
 				t.Fatalf("snippet = %q", response.Results[0].Snippet)
 			}
 		})
+	}
+}
+
+type peerConditionCase struct {
+	name   string
+	query  string
+	verify searchcore.VerifyMode
+	rows   []searchcore.Result
+	want   []string
+	calls  int
+}
+
+func peerConditionCases() []peerConditionCase {
+	return []peerConditionCase{
+		{
+			"fetched phrase", `"amber lantern" guide`, searchcore.VerifyIfExist,
+			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
+			[]string{"https://example.test/confirmed"},
+			1,
+		},
+		{
+			"fetched phrase absent", `"amber lantern" guide`, searchcore.VerifyIfExist,
+			[]searchcore.Result{peerRow("https://example.test/unconfirmed", "amber guide")},
+			nil, 1,
+		},
+		{
+			"visible phrase", `"amber lantern" guide`, searchcore.VerifyFalse,
+			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber lantern guide")},
+			[]string{"https://example.test/confirmed"},
+			0,
+		},
+		{
+			"cached page absent", `"amber lantern" guide`, searchcore.VerifyCacheOnly,
+			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
+			nil, 0,
+		},
+		{
+			"visible literal excluded", `amber -C++`, searchcore.VerifyIfExist,
+			[]searchcore.Result{peerRow("https://example.test/visible-excluded", "amber c++")},
+			nil, 0,
+		},
+		{
+			"unconfirmed without fetch", `"amber lantern" guide`, searchcore.VerifyFalse,
+			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
+			nil, 0,
+		},
+		{
+			"excluded in fetched page",
+			`"amber lantern" guide -"blue beacon"`,
+			searchcore.VerifyIfExist,
+			[]searchcore.Result{peerRow("https://example.test/excluded", "amber guide")},
+			nil,
+			1,
+		},
+		{
+			"excluded in visible title",
+			`amber -"blue beacon"`,
+			searchcore.VerifyIfExist,
+			[]searchcore.Result{
+				peerRow("https://example.test/visible-excluded", "amber blue beacon"),
+			},
+			nil,
+			0,
+		},
+		{
+			"negative absent", `amber -"blue beacon"`, searchcore.VerifyIfExist,
+			[]searchcore.Result{peerRow("https://example.test/confirmed", "amber guide")},
+			[]string{"https://example.test/confirmed"},
+			0,
+		},
+		{
+			"ordinary path unchanged",
+			"amber guide",
+			searchcore.VerifyIfExist,
+			[]searchcore.Result{
+				peerRow("https://example.test/confirmed", "amber"),
+				peerRow("https://example.test/unconfirmed", "amber guide"),
+			},
+			[]string{"https://example.test/confirmed", "https://example.test/unconfirmed"},
+			1,
+		},
 	}
 }
 
@@ -131,11 +189,15 @@ func TestPeerConditionTotalsCountOnlyProvenRows(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			request := searchcore.RequestWithParsedQuery(searchcore.Request{Query: tc.query, Verify: searchcore.VerifyFalse})
+			request := searchcore.RequestWithParsedQuery(
+				searchcore.Request{Query: tc.query, Verify: searchcore.VerifyFalse},
+			)
 			search := WithSnippetEnrichment(innerSearcher{resp: tc.response}, nil, testTextEvidence)
 			response, err := search.Search(t.Context(), request)
-			if err != nil || len(response.Results) != tc.wantRows || response.TotalResults != tc.wantTotal ||
-				response.Availability.TotalLowerBound != tc.lowerBound || len(response.PartialFailures) != 0 {
+			if err != nil || len(response.Results) != tc.wantRows ||
+				response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				len(response.PartialFailures) != 0 {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 		})
@@ -186,14 +248,22 @@ func TestFederatedPeerConditionsCountOnlyConfirmedRows(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			inner := searchcore.NewFederatedSearcher(innerSearcher{resp: tc.local}, innerSearcher{resp: tc.remote})
+			inner := searchcore.NewFederatedSearcher(
+				innerSearcher{resp: tc.local},
+				innerSearcher{resp: tc.remote},
+			)
 			search := WithSnippetEnrichment(inner, nil, testTextEvidence)
 			req := searchcore.RequestWithParsedQuery(searchcore.Request{
-				Query: `"amber lantern"`, Source: searchcore.SourceGlobal, Limit: 10, Verify: searchcore.VerifyFalse,
+				Query:  `"amber lantern"`,
+				Source: searchcore.SourceGlobal,
+				Limit:  10,
+				Verify: searchcore.VerifyFalse,
 			})
 			response, err := search.Search(t.Context(), req)
-			if err != nil || len(response.Results) != tc.wantRows || response.TotalResults != tc.wantTotal ||
-				response.Availability.TotalLowerBound != tc.lowerBound || len(response.PartialFailures) != 0 {
+			if err != nil || len(response.Results) != tc.wantRows ||
+				response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				len(response.PartialFailures) != 0 {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 		})

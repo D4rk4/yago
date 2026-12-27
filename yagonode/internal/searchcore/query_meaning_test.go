@@ -42,8 +42,11 @@ func TestPublicQueryKeepsLiteralTokens(t *testing.T) {
 		query   string
 		literal string
 	}{
-		{"C# tutorial", "c#"}, {"C++", "c++"}, {".NET", ".net"},
-		{"F#", "f#"}, {"1.2.3", "1.2.3"},
+		{"C# tutorial", "c#"},
+		{"C++", "c++"},
+		{".NET", ".net"},
+		{"F#", "f#"},
+		{"1.2.3", "1.2.3"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.query, func(t *testing.T) {
@@ -84,7 +87,14 @@ func TestPublicQueryMergesExcludedSites(t *testing.T) {
 	if got.SiteHost != "example.test" {
 		t.Errorf("site = %q, want example.test", got.SiteHost)
 	}
-	if want := []string{"existing.test", "docs.example.test", "other.test"}; !slices.Equal(got.ExcludeDomains, want) {
+	if want := []string{
+		"existing.test",
+		"docs.example.test",
+		"other.test",
+	}; !slices.Equal(
+		got.ExcludeDomains,
+		want,
+	) {
 		t.Errorf("excluded domains = %q, want %q", got.ExcludeDomains, want)
 	}
 	if !slices.Equal(got.Terms, []string{"widget"}) {

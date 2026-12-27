@@ -47,8 +47,10 @@ func ResultHasVisibleExclusion(req Request, result Result) bool {
 		}
 	}
 	for _, literal := range req.ExcludedLiterals {
-		if len(querymatch.SurfaceWords(literal)) > 1 && querymatch.AnyFieldMatchesPhrase(fields, literal) ||
-			len(querymatch.SurfaceWords(literal)) <= 1 && querymatch.AnyFieldMatchesLiteral(fields, literal) {
+		if len(querymatch.SurfaceWords(literal)) > 1 &&
+			querymatch.AnyFieldMatchesPhrase(fields, literal) ||
+			len(querymatch.SurfaceWords(literal)) <= 1 &&
+				querymatch.AnyFieldMatchesLiteral(fields, literal) {
 			return true
 		}
 	}

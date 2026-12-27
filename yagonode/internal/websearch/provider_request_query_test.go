@@ -265,7 +265,13 @@ func TestProviderCacheIdentitySeparatesQueryConditions(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			changed := base
 			change(&changed)
-			if providerRequestCacheIdentity("query", base) == providerRequestCacheIdentity("query", changed) {
+			if providerRequestCacheIdentity(
+				"query",
+				base,
+			) == providerRequestCacheIdentity(
+				"query",
+				changed,
+			) {
 				t.Fatal("condition did not change provider identity")
 			}
 		})
