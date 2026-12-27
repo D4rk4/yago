@@ -170,6 +170,7 @@ func TestSearchCandidatesKeepsEvidenceForPartialBranches(t *testing.T) {
 				},
 			)
 			if !errors.Is(err, searchindex.ErrCompleteSearchBudgetExceeded) || !set.Partial ||
+				(tc.name == "relaxed" && (!set.TotalLowerBound || set.Total != len(tc.want))) ||
 				index.evidenceCalls != 1 {
 				t.Fatalf(
 					"set = %#v, error = %v, evidence calls = %d",
@@ -185,6 +186,40 @@ func TestSearchCandidatesKeepsEvidenceForPartialBranches(t *testing.T) {
 				if set.Results[i].DocumentID != want || !set.Results[i].EvidenceReady {
 					t.Fatalf("results = %#v", set.Results)
 				}
+			}
+		})
+	}
+}
+
+func TestSearchCandidatesPreservesFacetRequestForStrictEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		terms      []string
+		partial    bool
+		wantFacets bool
+		wantError  error
+	}{
+		{"partial strict", []string{"amber", "blue", "green"}, true, false, searchindex.ErrCompleteSearchBudgetExceeded},
+		{"complete strict", []string{"amber", "blue"}, false, true, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index := &deferredEvidenceCandidateIndex{candidateIndex: candidateIndex{
+				strict: searchindex.SearchResultSet{
+					Results: []searchindex.SearchResult{{DocumentID: "strict"}},
+					Partial: tc.partial,
+				},
+			}}
+			set, err := (localSearcher{index: index}).searchCandidates(
+				t.Context(),
+				searchindex.SearchRequest{
+					Terms: tc.terms, MaxResults: 1, WithFacets: true,
+				},
+			)
+			if !errors.Is(err, tc.wantError) || len(set.Results) != 1 || index.evidenceCalls != 1 ||
+				index.evidenceReq.WithFacets != tc.wantFacets || index.evidenceReq.CandidateOnly {
+				t.Fatalf("results=%d evidence calls=%d facets=%t candidate only=%t error=%v",
+					len(set.Results), index.evidenceCalls, index.evidenceReq.WithFacets,
+					index.evidenceReq.CandidateOnly, err)
 			}
 		})
 	}

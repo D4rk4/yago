@@ -62,6 +62,9 @@ func AnyFieldMatchesPhrase(fields []string, phrase string) bool {
 	}
 	for _, field := range fields {
 		words := SurfaceWords(field)
+		if len(words) == 0 {
+			continue
+		}
 		for start := 0; start+len(sought) <= len(words); start++ {
 			matched := true
 			for index, word := range sought {

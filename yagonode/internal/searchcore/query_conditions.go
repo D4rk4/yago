@@ -19,6 +19,15 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 		appendNonempty(&p.ExcludedInURL, token[len(operatorInURL):])
 	case strings.HasPrefix(lower, operatorTLD):
 		appendNonempty(&p.ExcludedTLD, strings.ToLower(token[len(operatorTLD):]))
+	default:
+		return p.addNegativeDocumentModifier(token, lower)
+	}
+
+	return true
+}
+
+func (p *ParsedQuery) addNegativeDocumentModifier(token, lower string) bool {
+	switch {
 	case strings.HasPrefix(lower, operatorFileType):
 		appendNonempty(
 			&p.ExcludedFileTypes,
@@ -27,11 +36,9 @@ func (p *ParsedQuery) addNegativeModifier(token, lower string) bool {
 	case strings.HasPrefix(lower, operatorAuthor):
 		appendNonempty(&p.ExcludedAuthors, token[len(operatorAuthor):])
 	case lower == operatorDate:
-		return true
 	default:
 		return false
 	}
-
 	return true
 }
 
@@ -76,7 +83,7 @@ func appendNonempty(values *[]string, value string) {
 func (p *ParsedQuery) addQueryConditions(token string) bool {
 	negative := strings.HasPrefix(token, "-")
 	value := strings.TrimPrefix(strings.TrimPrefix(token, "-"), "+")
-	if len(value) > 1 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+	if quotedQueryCondition(value) {
 		phrase := strings.ToLower(strings.TrimSpace(value[1 : len(value)-1]))
 		if negative {
 			appendNonempty(&p.ExcludePhrases, phrase)
@@ -98,14 +105,23 @@ func (p *ParsedQuery) addQueryConditions(token string) bool {
 	return false
 }
 
+func quotedQueryCondition(value string) bool {
+	return len(value) > 1 && (value[0] == '"' || value[0] == '\'') &&
+		value[len(value)-1] == value[0]
+}
+
 func exactLiteralShape(value string) bool {
 	if len(value) > 1 && value[0] == '.' && allLetters(value[1:]) {
 		return true
 	}
 	base := strings.TrimRight(value, "#+")
-	if base != value && allWordRunes(base) {
+	if base != "" && base != value && allWordRunes(base) {
 		return true
 	}
+	return dottedNumberLiteral(value)
+}
+
+func dottedNumberLiteral(value string) bool {
 	parts := strings.Split(value, ".")
 	if len(parts) < 2 {
 		return false
@@ -140,9 +156,6 @@ func hasJoinedToken(value string) bool {
 }
 
 func allLetters(value string) bool {
-	if value == "" {
-		return false
-	}
 	for _, character := range value {
 		if !unicode.IsLetter(character) {
 			return false
@@ -153,9 +166,6 @@ func allLetters(value string) bool {
 }
 
 func allWordRunes(value string) bool {
-	if value == "" {
-		return false
-	}
 	for _, character := range value {
 		if !unicode.IsLetter(character) && !unicode.IsNumber(character) &&
 			!unicode.IsMark(character) {

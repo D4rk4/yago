@@ -15,13 +15,7 @@ type swarmQueryWords struct {
 
 func selectSwarmQueryWords(terms []string) swarmQueryWords {
 	var words swarmQueryWords
-	longer := false
-	for _, term := range terms {
-		if utf8.RuneCountInString(strings.TrimSpace(term)) > 1 {
-			longer = true
-			break
-		}
-	}
+	longer := hasLongerSwarmWord(terms)
 	position := 0
 	for _, term := range terms {
 		term = strings.TrimSpace(term)
@@ -34,14 +28,31 @@ func selectSwarmQueryWords(terms []string) swarmQueryWords {
 		}
 		position++
 	}
+	return completeSwarmQueryWords(terms, words, position, longer)
+}
+
+func completeSwarmQueryWords(
+	terms []string,
+	words swarmQueryWords,
+	position int,
+	longer bool,
+) swarmQueryWords {
 	if len(words.terms) == 0 && longer {
 		words = selectLongerSwarmWords(terms)
 	}
 	if len(words.terms) == 0 || len(words.terms) == position {
 		return swarmQueryWords{terms: terms}
 	}
-
 	return words
+}
+
+func hasLongerSwarmWord(terms []string) bool {
+	for _, term := range terms {
+		if utf8.RuneCountInString(strings.TrimSpace(term)) > 1 {
+			return true
+		}
+	}
+	return false
 }
 
 func selectLongerSwarmWords(terms []string) swarmQueryWords {

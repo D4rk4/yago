@@ -77,6 +77,10 @@ func documentSatisfiesExcludedMetadata(
 			return false
 		}
 	}
+	return documentSatisfiesExcludedAttributes(doc, req)
+}
+
+func documentSatisfiesExcludedAttributes(doc documentstore.Document, req SearchRequest) bool {
 	for _, value := range req.ExcludedFileTypes {
 		if value != "" && filetypeclass.Matches(documentURL(doc), doc.ContentType, value) {
 			return false
@@ -87,13 +91,16 @@ func documentSatisfiesExcludedMetadata(
 			return false
 		}
 	}
-	for _, value := range req.ExcludedAuthors {
+	return documentSatisfiesExcludedAuthors(doc, req.ExcludedAuthors)
+}
+
+func documentSatisfiesExcludedAuthors(doc documentstore.Document, authors []string) bool {
+	for _, value := range authors {
 		if value != "" &&
 			strings.Contains(strings.ToLower(doc.Metadata["author"]), strings.ToLower(value)) {
 			return false
 		}
 	}
-
 	return true
 }
 

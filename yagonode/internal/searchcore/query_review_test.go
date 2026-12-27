@@ -152,7 +152,7 @@ func TestQueryReviewApostrophesDoNotCloseInsideWords(t *testing.T) {
 func TestQueryReviewNegativeModifiers(t *testing.T) {
 	parsed, err := ParsePublicRequest(
 		Request{
-			Query: "widget -inurl:forum -tld:test -filetype:pdf -language:ru -author:smith -near -/date -site:.example.test -site:https://other.test/a",
+			Query: "widget -inurl:forum -tld:test -filetype:pdf -language:ru -/language/FR -author:smith -near -/date -site:.example.test -site:https://other.test/a",
 		},
 	)
 	if err != nil {
@@ -161,7 +161,7 @@ func TestQueryReviewNegativeModifiers(t *testing.T) {
 	if !slices.Equal(parsed.ExcludedInURL, []string{"forum"}) ||
 		!slices.Equal(parsed.ExcludedTLD, []string{"test"}) ||
 		!slices.Equal(parsed.ExcludedFileTypes, []string{"pdf"}) ||
-		!slices.Equal(parsed.ExcludedLanguages, []string{"ru"}) ||
+		!slices.Equal(parsed.ExcludedLanguages, []string{"ru", "fr"}) ||
 		!slices.Equal(parsed.ExcludedAuthors, []string{"smith"}) ||
 		!slices.Equal(parsed.ExcludedTerms, []string{"near"}) ||
 		!slices.Equal(parsed.ExcludeDomains, []string{"example.test", "other.test"}) {

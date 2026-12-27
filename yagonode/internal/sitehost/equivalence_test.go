@@ -12,6 +12,8 @@ func TestUnderNormalizesDomainSuffix(t *testing.T) {
 		{"docs.example.test", "invalid", false},
 		{"test.evil", "test", false},
 		{"xn--bcher-kva.example", "BÜCHER.example", true},
+		{"[2001:DB8::1]", "[2001:db8::1]", true},
+		{"[2001:DB8::2]", "[2001:db8::1]", false},
 		{"", "test", false},
 		{"test", "", false},
 	} {

@@ -3,6 +3,7 @@ package searchindex
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,7 +23,7 @@ func (directory *deadlineDocumentDirectory) Document(
 	directory.loads++
 	if directory.loads == 2 {
 		<-ctx.Done()
-		return documentstore.Document{}, false, ctx.Err()
+		return documentstore.Document{}, false, fmt.Errorf("load document: %w", ctx.Err())
 	}
 	return directory.fakeDocumentDirectory.Document(ctx, id)
 }

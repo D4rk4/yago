@@ -12,6 +12,24 @@ import (
 	"github.com/D4rk4/yago/yagoproto"
 )
 
+func TestHasLongerSwarmWord(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		terms []string
+		want  bool
+	}{
+		{"no words", nil, false},
+		{"single rune and blanks", []string{" ", "x", "  λ  "}, false},
+		{"longer word", []string{"x", "  λμ  "}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := hasLongerSwarmWord(tc.terms); got != tc.want {
+				t.Fatalf("longer = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestSwarmQueryWordsKeepOnlyContentWordsAndTheirPositions(t *testing.T) {
 	for _, scenario := range []struct {
 		name      string
@@ -43,6 +61,7 @@ func TestSwarmQueryWordsKeepOnlyContentWordsAndTheirPositions(t *testing.T) {
 		{name: "only content", terms: []string{"zephyr", "basalt"}, words: []string{"zephyr", "basalt"}},
 		{name: "only function words", terms: []string{"to", "be"}, words: []string{"to", "be"}},
 		{name: "short with only longer function words", terms: []string{"c", "the"}, words: []string{"the"}, positions: []int{1}},
+		{name: "blank with only longer function words", terms: []string{" ", "c", "the"}, words: []string{"the"}, positions: []int{1}},
 		{name: "empty"},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blevesearch/bleve/v2"
+	"github.com/blevesearch/bleve/v2/search"
 )
 
 func (b *BleveDiskIndex) searchTextConditionHits(
@@ -47,11 +48,11 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 		pageSize := min(completeDiskSearchPageHits, matched-offset, maximumHits-offset)
 		page, err := b.textConditionPage(searchContext, req, pageSize, searchAfter)
 		if err != nil {
-			if errors.Is(context.Cause(searchContext), ErrCompleteSearchBudgetExceeded) {
-				scan.partial = true
+			done, pageErr := scan.pageError(searchContext, err)
+			if done {
 				break
 			}
-			return SearchResultSet{}, nil, err
+			return SearchResultSet{}, nil, pageErr
 		}
 		matched = bleveDocumentCount(page.Total)
 		if err := completeSearchPageProgress(
@@ -78,27 +79,22 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 	}
 	rescoreStoredQuotedPhrasePrefix(scan.results, req)
 	rescoreStoredProximity(scan.results, req)
+	return scan.result(), scan.orphans, nil
+}
+
+func (scan *textConditionScan) result() SearchResultSet {
 	if scan.partial {
 		return SearchResultSet{
 			Results:         scan.results,
 			Total:           len(scan.results),
 			TotalLowerBound: true,
 			Partial:         true,
-		}, scan.orphans, nil
+		}
 	}
 	if scan.lookahead {
-		return SearchResultSet{
-			Results:         scan.results,
-			Total:           scan.total,
-			TotalLowerBound: true,
-		}, scan.orphans, nil
+		return SearchResultSet{Results: scan.results, Total: scan.total, TotalLowerBound: true}
 	}
-
-	return SearchResultSet{
-		Results: scan.results,
-		Total:   scan.total,
-		Facets:  scan.facets.groups(),
-	}, scan.orphans, nil
+	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
 }
 
 func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
@@ -141,22 +137,35 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 		if !allowsDocument(projection.document, req) {
 			continue
 		}
-		scan.facets.observe(projection.document)
-		scan.total++
-		if scan.total > req.MaxResults && !req.WithFacets {
-			scan.lookahead = true
-			return true, nil
+		done, err := scan.collectProjection(ctx, req, hit, projection)
+		if done || err != nil {
+			return done, err
 		}
-		if len(scan.results) >= req.MaxResults {
-			continue
-		}
-		mapped, err := projection.result(ctx, hit, req)
-		if err != nil {
-			return scan.pageError(ctx, err)
-		}
-		scan.results = append(scan.results, mapped)
 	}
 
+	return false, nil
+}
+
+func (scan *textConditionScan) collectProjection(
+	ctx context.Context,
+	req SearchRequest,
+	hit *search.DocumentMatch,
+	projection searchHitProjection,
+) (bool, error) {
+	scan.facets.observe(projection.document)
+	scan.total++
+	if scan.total > req.MaxResults && !req.WithFacets {
+		scan.lookahead = true
+		return true, nil
+	}
+	if len(scan.results) >= req.MaxResults {
+		return false, nil
+	}
+	mapped, err := projection.result(ctx, hit, req)
+	if err != nil {
+		return scan.pageError(ctx, err)
+	}
+	scan.results = append(scan.results, mapped)
 	return false, nil
 }
 
