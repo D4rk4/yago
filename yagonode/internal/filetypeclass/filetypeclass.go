@@ -87,6 +87,10 @@ func aliasKey(token string) string {
 	return token
 }
 
+func MatchKey(token string) string {
+	return aliasKey(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(token)), "."))
+}
+
 // mimeToken resolves a Content-Type to its file-type token, or "" when the type
 // is unknown or unset. The media type is parsed to drop any charset parameter.
 func mimeToken(contentType string) string {
@@ -129,7 +133,7 @@ func Canonical(rawURL, contentType string) string {
 // content-type token or the URL extension (aliases folded), so both a foo.pdf
 // URL and an extension-less application/pdf document answer filetype:pdf.
 func Matches(rawURL, contentType, wanted string) bool {
-	want := aliasKey(strings.TrimPrefix(strings.ToLower(strings.TrimSpace(wanted)), "."))
+	want := MatchKey(wanted)
 	if want == "" {
 		return false
 	}

@@ -56,6 +56,8 @@ type BleveDiskIndex struct {
 	analyzerScope       bool
 	storedCandidates    bool
 	searchReadAdmission chan struct{}
+	filterUpgradeCancel context.CancelFunc
+	filterUpgradeDone   chan struct{}
 	now                 func() time.Time
 	indexChangeVersion
 }
@@ -181,6 +183,9 @@ func NewBleveDiskIndex(
 
 		return nil, err
 	}
+	if stored != nil && !rebuild {
+		out.startBleveFilterUpgrade(rebuildAdmission)
+	}
 
 	return out, nil
 }
@@ -204,7 +209,7 @@ func (b *BleveDiskIndex) Index(
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
-	indexed, err := bleveDocumentFromStore(doc)
+	indexed, err := newBleveFilterDocument(doc)
 	if err != nil {
 		return err
 	}
@@ -213,8 +218,12 @@ func (b *BleveDiskIndex) Index(
 	if !b.unconfirmedWrites.contains(shardNumber) && shardHoldsIndexedForm(shard, id, indexed) {
 		return nil
 	}
+	batch := shard.NewBatch()
+	if err := stageBleveFilterDocument(batch, shard, id, indexed, doc); err != nil {
+		return fmt.Errorf("stage document: %w", err)
+	}
 	b.recordWriteAttempt()
-	err = shard.Index(id, indexed)
+	err = shard.Batch(batch)
 	b.unconfirmedWrites.record(shardNumber, err)
 	if err != nil {
 		return fmt.Errorf("index document: %w", err)
@@ -401,6 +410,10 @@ func (b *BleveDiskIndex) lastUpdate() time.Time {
 }
 
 func (b *BleveDiskIndex) Close() error {
+	if b.filterUpgradeCancel != nil {
+		b.filterUpgradeCancel()
+		<-b.filterUpgradeDone
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {

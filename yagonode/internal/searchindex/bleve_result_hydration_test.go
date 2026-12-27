@@ -49,7 +49,7 @@ func completeSearchFixtureResult(documentID string) *bleve.SearchResult {
 	}
 }
 
-func TestCompleteSearchSurfacesFinalDocumentReloadFailure(t *testing.T) {
+func TestCompleteSearchRetainsCollectedDocumentWithoutReload(t *testing.T) {
 	sentinel := errors.New("reload failed")
 	document := documentstore.Document{
 		NormalizedURL: "https://example.org/needle",
@@ -63,60 +63,14 @@ func TestCompleteSearchSurfacesFinalDocumentReloadFailure(t *testing.T) {
 		documents: directory,
 	}
 
-	_, _, err := index.searchCompleteHitsWithin(
-		t.Context(),
-		SearchRequest{Query: "needle", MaxResults: 1, WithFacets: true},
-		1,
-		1,
-	)
-	if !errors.Is(err, sentinel) {
-		t.Fatalf("reload error = %v, want %v", err, sentinel)
-	}
-}
-
-func TestCompleteSearchDropsDocumentRemovedAfterCollection(t *testing.T) {
-	document := documentstore.Document{
-		NormalizedURL: "https://example.org/needle",
-		ExtractedText: "needle text",
-	}
-	directory := &changingDocumentDirectory{document: document}
-	index := &BleveDiskIndex{
-		alias: searchErrorBleveIndex{
-			result: completeSearchFixtureResult(document.NormalizedURL),
-		},
-		documents: directory,
-	}
-
 	result, _, err := index.searchCompleteHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "needle", MaxResults: 1, WithFacets: true},
 		1,
 		1,
 	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Total != 1 || len(result.Results) != 0 {
-		t.Fatalf("result after removal = %#v", result)
-	}
-}
-
-func TestFinalCompleteResultsSurfaceEvidenceCancellation(t *testing.T) {
-	document := documentstore.Document{
-		NormalizedURL: "https://example.org/needle",
-		ExtractedText: "needle text",
-	}
-	index := &BleveDiskIndex{documents: newFakeDocumentDirectory(document)}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	_, err := index.finalCompleteResults(
-		ctx,
-		SearchRequest{Query: "needle", MaxResults: 1},
-		[]*search.DocumentMatch{{ID: document.NormalizedURL}},
-	)
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("evidence error = %v, want %v", err, context.Canceled)
+	if err != nil || directory.lookups != 1 || result.Total != 1 || len(result.Results) != 1 {
+		t.Fatalf("collected result = %#v, lookups=%d, error=%v", result, directory.lookups, err)
 	}
 }
 

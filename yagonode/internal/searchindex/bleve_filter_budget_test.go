@@ -1,9 +1,14 @@
 package searchindex
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/blevesearch/bleve/v2"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
@@ -60,9 +65,10 @@ func TestFilteredFacetBudgetRetainsRowsWithoutPartialCounts(t *testing.T) {
 	for position := range documents {
 		documents[position].Language = "en"
 	}
+	directory := newFakeDocumentDirectory(documents...)
 	index, err := NewBleveDiskIndex(
 		t.Context(), filepath.Join(t.TempDir(), "facet-budget.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
+		directory, &fakeStoredDocuments{documents: documents},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +85,7 @@ func TestFilteredFacetBudgetRetainsRowsWithoutPartialCounts(t *testing.T) {
 			if phrase {
 				request.RequiredPhrases = []string{"shared observatory"}
 			}
+			directory.loads = 0
 			var result SearchResultSet
 			var err error
 			if phrase {
@@ -97,11 +104,171 @@ func TestFilteredFacetBudgetRetainsRowsWithoutPartialCounts(t *testing.T) {
 				)
 			}
 			if err != nil || len(result.Results) != 3 || !result.TotalLowerBound ||
-				!result.Partial ||
+				result.Partial ||
 				len(result.Facets) != 0 {
 				t.Fatalf("result=%#v error=%v", result, err)
 			}
+			if directory.loads > request.MaxResults {
+				t.Fatalf("document loads=%d, want at most %d", directory.loads, request.MaxResults)
+			}
 		})
+	}
+}
+
+type facetPageProbe struct {
+	bleveIndexContract
+	calls atomic.Int64
+}
+
+func (probe *facetPageProbe) SearchInContext(
+	ctx context.Context,
+	request *bleve.SearchRequest,
+) (*bleve.SearchResult, error) {
+	if probe.calls.Add(1) > 1 {
+		<-ctx.Done()
+		return nil, context.Cause(ctx)
+	}
+	return probe.bleveIndexContract.SearchInContext(ctx, request)
+}
+
+func TestFacetDeadlineRetainsCompletedRowPage(t *testing.T) {
+	documents := filterBudgetDocuments()
+	for position := range documents {
+		documents[position].Language = "en"
+	}
+	for position := 80; position < 300; position++ {
+		documents = append(documents, documentstore.Document{
+			NormalizedURL: fmt.Sprintf("https://sample.invalid/%03d", position),
+			Title:         "shared observatory", Language: "en",
+		})
+	}
+	index, err := NewBleveDiskIndex(
+		t.Context(), filepath.Join(t.TempDir(), "facet-page.bleve"),
+		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	probe := &facetPageProbe{bleveIndexContract: index.alias}
+	index.alias = probe
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	result, err := index.Search(ctx, SearchRequest{
+		Query: "shared observatory", MaxResults: 3, Language: "en", WithFacets: true,
+	})
+	if err != nil || len(result.Results) != 3 || result.Partial || !result.TotalLowerBound ||
+		len(result.Facets) != 0 {
+		t.Fatalf("result=%#v error=%v", result, err)
+	}
+	if calls := probe.calls.Load(); calls != 2 {
+		t.Fatalf("search calls=%d, want two pages in one scan", calls)
+	}
+}
+
+func TestFacetBudgetBeforeRowWindowIsPartial(t *testing.T) {
+	documents := filterBudgetDocuments()
+	for position := range documents {
+		documents[position].Language = "en"
+	}
+	index, err := NewBleveDiskIndex(
+		t.Context(), filepath.Join(t.TempDir(), "facet-short-window.bleve"),
+		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	result, _, err := index.searchCompleteHitsWithin(t.Context(), SearchRequest{
+		Query: "shared observatory", MaxResults: 20, Language: "en", WithFacets: true,
+	}, len(documents), 16)
+	if err != nil || len(result.Results) != 16 || !result.Partial || !result.TotalLowerBound ||
+		len(result.Facets) != 0 {
+		t.Fatalf("result=%#v error=%v", result, err)
+	}
+}
+
+type facetWriteProbe struct {
+	bleveIndexContract
+	index *BleveDiskIndex
+	doc   documentstore.Document
+}
+
+func (probe *facetWriteProbe) SearchInContext(
+	ctx context.Context,
+	request *bleve.SearchRequest,
+) (*bleve.SearchResult, error) {
+	result, err := probe.bleveIndexContract.SearchInContext(ctx, request)
+	if err != nil {
+		return result, err
+	}
+	if err := probe.index.Index(ctx, probe.doc); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func TestFacetScanRetainsGroupsAfterConcurrentIndexWrite(t *testing.T) {
+	documents := filterBudgetDocuments()
+	for position := range documents {
+		documents[position].Language = "en"
+	}
+	index, err := NewBleveDiskIndex(
+		t.Context(), filepath.Join(t.TempDir(), "facet-write.bleve"),
+		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	probe := &facetWriteProbe{bleveIndexContract: index.alias, index: index, doc: documents[0]}
+	probe.doc.Title = "an unrelated replacement"
+	index.alias = probe
+	result, err := index.Search(t.Context(), SearchRequest{
+		Query: "shared observatory", MaxResults: 3, Language: "en", WithFacets: true,
+	})
+	if err != nil || len(result.Results) != 3 || result.Total != len(documents) ||
+		result.Partial || result.TotalLowerBound || facetTermCounts(result.Facets, "language")["en"] != len(documents) {
+		t.Fatalf("result=%#v error=%v", result, err)
+	}
+}
+
+func TestFacetScanBatchesCandidatePresenceByPage(t *testing.T) {
+	documents := filterBudgetDocuments()
+	for position := range documents {
+		documents[position].Language = "en"
+	}
+	directory := &batchPresenceDocumentDirectory{
+		documents: make(map[string]documentstore.Document, len(documents)),
+	}
+	for _, document := range documents {
+		directory.documents[documentID(document)] = document
+	}
+	index, err := NewBleveDiskIndex(
+		t.Context(), filepath.Join(t.TempDir(), "facet-batch.bleve"),
+		directory, &fakeStoredDocuments{documents: documents},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = index.Close() })
+	result, err := index.Search(t.Context(), SearchRequest{
+		Query:         "shared observatory",
+		MaxResults:    3,
+		Language:      "en",
+		CandidateOnly: true,
+		WithFacets:    true,
+	})
+	if err != nil || result.Total != len(documents) || len(result.Results) != 3 ||
+		directory.batchCalls != 1 ||
+		directory.individualCalls != 0 {
+		t.Fatalf(
+			"result=%#v error=%v batch=%d individual=%d",
+			result,
+			err,
+			directory.batchCalls,
+			directory.individualCalls,
+		)
 	}
 }
 

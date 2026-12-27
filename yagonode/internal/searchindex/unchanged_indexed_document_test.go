@@ -139,7 +139,7 @@ func TestIndexedDocumentBatchPreservesLastRevision(t *testing.T) {
 		if err := index.IndexBatch(t.Context(), revisions); err != nil {
 			t.Fatal(err)
 		}
-		last, err := bleveDocumentFromStore(revisions[len(revisions)-1])
+		last, err := newBleveFilterDocument(revisions[len(revisions)-1])
 		if err != nil ||
 			!shardHoldsIndexedForm(
 				index.shards[diskShardNumber(index.shards, original.NormalizedURL)],

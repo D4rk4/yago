@@ -117,11 +117,15 @@ func (b *BleveMemoryIndex) Index(
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	indexed, err := bleveDocumentFromStore(doc)
+	indexed, err := newBleveFilterDocument(doc)
 	if err != nil {
 		return err
 	}
-	if err := b.index.Index(id, indexed); err != nil {
+	batch := b.index.NewBatch()
+	if err := stageBleveFilterDocument(batch, b.index, id, indexed, doc); err != nil {
+		return fmt.Errorf("stage document: %w", err)
+	}
+	if err := b.index.Batch(batch); err != nil {
 		return fmt.Errorf("index document: %w", err)
 	}
 	b.documents[id] = doc
@@ -165,11 +169,8 @@ func (b *BleveMemoryIndex) Search(
 		return SearchResultSet{}, nil
 	}
 
-	searchRequest := bleve.NewSearchRequest(bleveSearchQuery(
-		req,
-		b.multilingual,
-		b.analyzerScope,
-	))
+	query := bleveSearchQuery(req, b.multilingual, b.analyzerScope)
+	searchRequest := bleve.NewSearchRequest(withBleveFilterCandidates(query, req))
 	scanAll := !req.CandidateOnly || req.WithFacets || hasPostFilters(req)
 	searchRequest.Size = len(b.documents)
 	if !scanAll {
@@ -209,7 +210,6 @@ func (b *BleveMemoryIndex) Search(
 	}
 	rescoreStoredQuotedPhrasePrefix(results, req)
 	rescoreStoredProximity(results, req)
-
 	return SearchResultSet{Results: results, Total: total, Facets: facets.groups()}, nil
 }
 

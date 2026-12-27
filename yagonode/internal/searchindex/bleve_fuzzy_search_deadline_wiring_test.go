@@ -56,10 +56,10 @@ func TestBleveRequestedHitPageAppliesSearchDeadline(t *testing.T) {
 	}
 }
 
-func TestBleveCompleteHitPageAppliesSearchDeadline(t *testing.T) {
+func TestBleveFilteredHitPageAppliesSearchDeadline(t *testing.T) {
 	probe := &bleveFuzzySearchDeadlinePageProbe{}
 	index := &BleveDiskIndex{alias: probe}
-	if _, err := index.completeSearchPage(
+	if _, err := index.textConditionPage(
 		t.Context(),
 		SearchRequest{Query: "term", Terms: []string{"term"}, Fuzzy: true},
 		1,
@@ -74,7 +74,7 @@ func TestBleveCompleteHitPageAppliesSearchDeadline(t *testing.T) {
 	if _, ok := fuzzy.inner.(bleveFuzzySearchDeadlineQuery); !ok {
 		t.Fatalf("fuzzy inner query=%T", fuzzy.inner)
 	}
-	if _, err := index.completeSearchPage(
+	if _, err := index.textConditionPage(
 		t.Context(),
 		SearchRequest{Query: "term", Terms: []string{"term"}},
 		1,
