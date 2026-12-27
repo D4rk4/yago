@@ -166,9 +166,26 @@ func TestDenylistFilterMarksUnseenRowsAsLowerBound(t *testing.T) {
 	store := openDenylistStore(t, map[urldenylist.Kind][]string{
 		urldenylist.KindDomain: {"blocked.example"},
 	})
-	next := &fakeSearcher{resp: resultsResponse(4, "https://blocked.example/", "https://ok.example/")}
+	next := &fakeSearcher{
+		resp: resultsResponse(4, "https://blocked.example/", "https://ok.example/"),
+	}
 	response, err := withDenylistFilter(next, store).Search(t.Context(), searchcore.Request{})
-	if err != nil || response.TotalResults != 1 || !response.Availability.TotalLowerBound || response.Availability.Exhausted {
+	if err != nil || response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
+		response.Availability.Exhausted {
+		t.Fatalf("response = %#v, error = %v", response, err)
+	}
+}
+
+func TestDenylistFilterKeepsEqualLowerBoundUnexhausted(t *testing.T) {
+	store := openDenylistStore(t, map[urldenylist.Kind][]string{
+		urldenylist.KindDomain: {"blocked.example"},
+	})
+	input := resultsResponse(2, "https://blocked.example/", "https://ok.example/")
+	input.Availability = searchcore.ResultAvailability{TotalLowerBound: true, Exhausted: true}
+	response, err := withDenylistFilter(&fakeSearcher{resp: input}, store).
+		Search(t.Context(), searchcore.Request{})
+	if err != nil || response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
+		response.Availability.Exhausted {
 		t.Fatalf("response = %#v, error = %v", response, err)
 	}
 }

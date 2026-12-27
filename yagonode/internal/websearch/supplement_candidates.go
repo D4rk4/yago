@@ -43,10 +43,17 @@ func primaryCandidates(
 		kept = append(kept, result)
 	}
 	response.Results = searchcore.ConsolidateClusters(kept)
-	response.TotalResults = max(
-		len(response.Results),
-		response.TotalResults-original+len(response.Results),
-	)
+	if len(response.Results) < original &&
+		(response.Availability.TotalLowerBound || response.TotalResults > original) {
+		response.TotalResults = len(response.Results)
+		response.Availability.TotalLowerBound = true
+		response.Availability.Exhausted = false
+	} else {
+		response.TotalResults = max(
+			len(response.Results),
+			response.TotalResults-original+len(response.Results),
+		)
+	}
 	return response, seen
 }
 

@@ -66,13 +66,25 @@ func TestSafeSearchKeepsFilteredTotalsHonest(t *testing.T) {
 		{"complete rows", Response{TotalResults: 2, Results: []Result{
 			{URL: "safe", SafetyRating: SafetyGeneral}, {URL: "explicit", SafetyRating: SafetyExplicit},
 		}}, 1, false},
+		{"bound equals rows", Response{
+			TotalResults: 2,
+			Availability: ResultAvailability{TotalLowerBound: true, Exhausted: true},
+			Results: []Result{
+				{URL: "safe", SafetyRating: SafetyGeneral},
+				{URL: "explicit", SafetyRating: SafetyExplicit},
+			},
+		}, 1, true},
 		{"no rows removed", Response{TotalResults: 4, Results: []Result{
 			{URL: "safe", SafetyRating: SafetyGeneral},
 		}}, 4, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			response, err := NewSafeSearchSearcher(stubSearcher{response: tc.response}).Search(t.Context(), Request{SafeSearch: true})
-			if err != nil || response.TotalResults != tc.wantTotal || response.Availability.TotalLowerBound != tc.lowerBound {
+			response, err := NewSafeSearchSearcher(
+				stubSearcher{response: tc.response},
+			).Search(t.Context(), Request{SafeSearch: true})
+			if err != nil || response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				tc.name == "bound equals rows" && response.Availability.Exhausted {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
 		})

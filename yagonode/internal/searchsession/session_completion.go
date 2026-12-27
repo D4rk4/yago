@@ -7,12 +7,13 @@ func uncachedSessionPage(
 	request searchcore.Request,
 ) searchcore.Response {
 	window := sessionWindow{
-		results:    response.Results,
-		failures:   response.PartialFailures,
-		total:      advertisedTotal(response),
-		recovered:  response.Recovered,
-		didYouMean: response.DidYouMean,
-		facets:     response.Facets,
+		results:         response.Results,
+		failures:        response.PartialFailures,
+		total:           advertisedTotal(response),
+		totalLowerBound: response.Availability.TotalLowerBound,
+		recovered:       response.Recovered,
+		didYouMean:      response.DidYouMean,
+		facets:          response.Facets,
 	}
 
 	return window.respond(request)

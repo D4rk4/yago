@@ -120,6 +120,40 @@ func TestConsolidateClustersResolvesConflictingHintsDeterministically(t *testing
 	}
 }
 
+func TestFinalizeRankingKeepsClusterTotalsHonest(t *testing.T) {
+	results := []Result{
+		{URL: "https://a.example", ClusterID: "cluster"},
+		{URL: "https://b.example", ClusterID: "cluster"},
+		{URL: "https://independent.example"},
+	}
+	for _, tc := range []struct {
+		name       string
+		input      Response
+		wantTotal  int
+		lowerBound bool
+	}{
+		{"complete", Response{Results: results, TotalResults: 3, Availability: ResultAvailability{Exhausted: true}}, 2, false},
+		{"unseen", Response{Results: results, TotalResults: 5}, 2, true},
+		{"lower bound", Response{Results: results, TotalResults: 4, Availability: ResultAvailability{TotalLowerBound: true}}, 2, true},
+		{"unseen without visible collapse", Response{Results: results[:1], TotalResults: 3, Availability: ResultAvailability{TotalLowerBound: true}}, 1, true},
+		{"unchanged", Response{Results: results[:1], TotalResults: 3}, 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := FinalizeRanking(tc.input, Request{Limit: 10})
+			if response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound {
+				t.Fatalf(
+					"total = %d, lower bound = %t, want %d, %t",
+					response.TotalResults,
+					response.Availability.TotalLowerBound,
+					tc.wantTotal,
+					tc.lowerBound,
+				)
+			}
+		})
+	}
+}
+
 func TestDiversifyResultsConsolidatesStoredClustersFirst(t *testing.T) {
 	results := []Result{
 		{URL: "https://a.example", ClusterID: "cluster", RepresentativeURL: "https://b.example"},

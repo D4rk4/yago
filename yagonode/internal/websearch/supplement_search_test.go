@@ -59,7 +59,9 @@ func TestSupplementRejectsDuplicateClusterFilteredAndUnsafeBreadth(t *testing.T)
 }
 
 func TestWebFusionKeepsProvenPrimaryConditionsAndLowerBounds(t *testing.T) {
-	request := searchcore.RequestWithParsedQuery(searchcore.Request{Query: `"amber lantern"`, Limit: 10})
+	request := searchcore.RequestWithParsedQuery(
+		searchcore.Request{Query: `"amber lantern"`, Limit: 10},
+	)
 	primary := searchcore.Response{
 		TotalResults: 4,
 		Availability: searchcore.ResultAvailability{TotalLowerBound: true},
@@ -71,9 +73,12 @@ func TestWebFusionKeepsProvenPrimaryConditionsAndLowerBounds(t *testing.T) {
 	if len(kept.Results) != 1 || kept.TotalResults != 4 || !kept.Availability.TotalLowerBound {
 		t.Fatalf("primary = %#v", kept)
 	}
-	web := []searchcore.Result{{URL: "https://web.example/two", Title: "amber lantern", Source: searchcore.SourceWeb}}
+	web := []searchcore.Result{
+		{URL: "https://web.example/two", Title: "amber lantern", Source: searchcore.SourceWeb},
+	}
 	merged := mergeParallelResults(kept, web, request)
-	if len(merged.Results) != 2 || merged.TotalResults != 4 || !merged.Availability.TotalLowerBound {
+	if len(merged.Results) != 2 || merged.TotalResults != 4 ||
+		!merged.Availability.TotalLowerBound {
 		t.Fatalf("merged = %#v", merged)
 	}
 	complete := primary
@@ -82,6 +87,40 @@ func TestWebFusionKeepsProvenPrimaryConditionsAndLowerBounds(t *testing.T) {
 	complete = mergeParallelResults(complete, web, request)
 	if complete.TotalResults != 2 || complete.Availability.TotalLowerBound {
 		t.Fatalf("complete = %#v", complete)
+	}
+}
+
+func TestPrimaryCandidatesKeepsFilteredTotalsHonest(t *testing.T) {
+	results := []searchcore.Result{
+		{URL: "https://a.example/", ClusterID: "cluster"},
+		{URL: "https://b.example/", ClusterID: "cluster"},
+		{URL: "https://independent.example/"},
+	}
+	for _, tc := range []struct {
+		name       string
+		input      searchcore.Response
+		wantTotal  int
+		lowerBound bool
+	}{
+		{"complete", searchcore.Response{Results: results, TotalResults: 3}, 2, false},
+		{"unseen", searchcore.Response{Results: results, TotalResults: 5}, 2, true},
+		{"lower bound", searchcore.Response{Results: results, TotalResults: 4, Availability: searchcore.ResultAvailability{TotalLowerBound: true}}, 2, true},
+		{"unchanged lower bound", searchcore.Response{Results: results[:1], TotalResults: 3, Availability: searchcore.ResultAvailability{TotalLowerBound: true}}, 3, true},
+		{"unchanged", searchcore.Response{Results: results[:1], TotalResults: 3}, 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response, _ := primaryCandidates(searchcore.Request{}, tc.input)
+			if response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound {
+				t.Fatalf(
+					"total = %d, lower bound = %t, want %d, %t",
+					response.TotalResults,
+					response.Availability.TotalLowerBound,
+					tc.wantTotal,
+					tc.lowerBound,
+				)
+			}
+		})
 	}
 }
 
