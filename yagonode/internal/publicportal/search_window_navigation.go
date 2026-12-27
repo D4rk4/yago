@@ -3,13 +3,14 @@ package publicportal
 import "net/http"
 
 type portalSearchWindow struct {
-	Query     string
-	Dom       string
-	Page      int
-	Offset    int
-	Shown     int
-	Available int
-	Exhausted bool
+	Query      string
+	Dom        string
+	Page       int
+	Offset     int
+	Shown      int
+	Available  int
+	Exhausted  bool
+	LowerBound bool
 }
 
 func redirectPortalSearchWindow(

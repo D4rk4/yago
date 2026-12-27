@@ -290,9 +290,10 @@ func (p *Portal) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			window := portalSearchWindow{
 				Query: query, Dom: dom, Page: page, Offset: offset,
-				Shown:     len(results.Results),
-				Available: results.Availability.Materialized,
-				Exhausted: results.Availability.Exhausted,
+				Shown:      len(results.Results),
+				Available:  results.Availability.Materialized,
+				Exhausted:  results.Availability.Exhausted,
+				LowerBound: results.Availability.TotalLowerBound,
 			}
 			if redirectPortalSearchWindow(w, r, window) {
 				return
@@ -413,7 +414,8 @@ func newPagination(window portalSearchWindow) pagination {
 	nav := pagination{
 		Page:    window.Page,
 		HasPrev: window.Page > 1,
-		HasNext: window.Offset+window.Shown < available && window.Page < portalMaxPage,
+		HasNext: (window.Offset+window.Shown < available ||
+			window.LowerBound && window.Shown == portalPageSize) && window.Page < portalMaxPage,
 	}
 	if nav.HasPrev {
 		nav.PrevURL = portalPageURL(window.Query, window.Dom, previousPage)

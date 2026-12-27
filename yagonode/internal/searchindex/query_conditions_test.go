@@ -171,7 +171,7 @@ func TestDiskTextConditionBudgetReturnsConfirmedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if complete.Partial || len(complete.Results) != 4 || complete.Total != 5 {
+	if complete.Partial || !complete.TotalLowerBound || len(complete.Results) != 4 || complete.Total != 4 {
 		t.Fatalf("complete = %#v", complete)
 	}
 }
@@ -263,7 +263,7 @@ func TestDiskTextConditionStopsAfterConfirmedLookahead(t *testing.T) {
 	directory.loads = 0
 	result, err := index.Search(t.Context(), req)
 	if err != nil || result.Partial || !result.TotalLowerBound || len(result.Results) != 10 ||
-		result.Total != 11 ||
+		result.Total != 10 ||
 		directory.loads != 11 {
 		t.Fatalf("result=%#v loads=%d error=%v", result, directory.loads, err)
 	}

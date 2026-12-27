@@ -385,7 +385,8 @@ func applyHTMLPagination(
 		page.HasPrev = true
 		page.PrevURL = htmlPageURL(base, params, limit, prev)
 	}
-	if offset+len(resp.Results) < resp.TotalResults {
+	if offset+len(resp.Results) < resp.TotalResults ||
+		resp.Availability.TotalLowerBound && len(resp.Results) == limit {
 		page.HasNext = true
 		page.NextURL = htmlPageURL(base, params, limit, offset+limit)
 	}

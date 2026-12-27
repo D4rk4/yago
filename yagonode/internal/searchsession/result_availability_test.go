@@ -23,12 +23,8 @@ func (s *lowerBoundSearcher) Search(
 		results[index].URL = fmt.Sprintf("https://example.test/%03d", index)
 	}
 	lowerBound := count < 120
-	total := count
-	if lowerBound {
-		total++
-	}
 	return searchcore.Response{
-		Results: results, TotalResults: total,
+		Results: results, TotalResults: count,
 		Availability: searchcore.ResultAvailability{TotalLowerBound: lowerBound},
 	}, nil
 }
@@ -38,16 +34,16 @@ func TestStableWindowExtendsLowerBoundAndProvesLastPage(t *testing.T) {
 	searcher := NewStableWindow(inner)
 	request := searchcore.Request{Query: `"amber lantern"`, Limit: 10}
 	first, err := searcher.Search(t.Context(), request)
-	if err != nil || first.TotalResults != 52 || !first.Availability.TotalLowerBound ||
+	if err != nil || first.TotalResults != 51 || !first.Availability.TotalLowerBound ||
 		first.Availability.Exhausted ||
 		len(first.PartialFailures) != 0 {
 		t.Fatalf("first = %#v, error = %v", first, err)
 	}
-	request.Offset = 52
+	request.Offset = first.TotalResults
 	middle, err := searcher.Search(t.Context(), request)
 	if err != nil || len(middle.Results) != 10 ||
-		middle.Results[0].URL != "https://example.test/052" ||
-		middle.TotalResults != 102 ||
+		middle.Results[0].URL != "https://example.test/051" ||
+		middle.TotalResults != 101 ||
 		!middle.Availability.TotalLowerBound ||
 		middle.Availability.Exhausted {
 		t.Fatalf("middle = %#v, error = %v", middle, err)
