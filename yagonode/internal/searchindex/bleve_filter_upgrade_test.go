@@ -517,6 +517,46 @@ func firstFilterUpgradeShardSize(index *BleveDiskIndex, documents []documentstor
 	return count
 }
 
+func TestBleveFilterUpgradeStartsOnlyForExistingIndexWithStoredDocuments(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		existing bool
+		stored   bool
+		upgrade  bool
+	}{
+		{name: "new without stored documents"},
+		{name: "new with stored documents", stored: true},
+		{name: "existing without stored documents", existing: true},
+		{name: "existing with stored documents", existing: true, stored: true, upgrade: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "upgrade.bleve")
+			directory := newFakeDocumentDirectory()
+			if test.existing {
+				index, err := NewBleveDiskIndex(t.Context(), path, directory, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := index.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var stored documentstore.StoredDocuments
+			if test.stored {
+				stored = &fakeStoredDocuments{}
+			}
+			index, err := NewBleveDiskIndex(t.Context(), path, directory, stored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = index.Close() })
+			if started := index.filterUpgradeDone != nil; started != test.upgrade {
+				t.Fatalf("upgrade started = %t, want %t", started, test.upgrade)
+			}
+		})
+	}
+}
+
 func TestBleveFilterUpgradeRestartReadsOnlyMissingEntries(t *testing.T) {
 	documents := filterBudgetDocuments()[:32]
 	directory := newFakeDocumentDirectory(documents...)
