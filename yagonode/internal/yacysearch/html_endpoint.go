@@ -393,8 +393,9 @@ func applyHTMLPagination(
 }
 
 func htmlHasNextPage(resp searchcore.Response, offset, limit int) bool {
-	return offset+len(resp.Results) < resp.TotalResults ||
-		resp.Availability.TotalLowerBound && len(resp.Results) == limit
+	return (offset+len(resp.Results) < resp.TotalResults ||
+		resp.Availability.TotalLowerBound && len(resp.Results) == limit) &&
+		(!resp.Availability.TotalLowerBound || limit < searchcore.MaximumPublicResultHorizon-offset)
 }
 
 // htmlNumberedPages builds up to htmlPagerWindow numbered links around the

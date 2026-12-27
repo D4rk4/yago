@@ -25,13 +25,14 @@ does not match a language exclusion. `-near` excludes the word `near`, and
 negative quote excludes the remaining ordinary words.
 
 Peer and web titles and snippets can confirm required conditions. Eligible peer
-page checks can also confirm them from page text. A kept row does not prove that
-a negative condition is absent from an unchecked body. A confirmed page can
+page checks can also confirm them from page text. A duplicate peer row can supply
+an author when the retained row has none. A kept row does not prove that a
+negative condition is absent from an unchecked body. A confirmed page can
 produce a snippet from a different passage.
 
 A lower-bound total states the minimum number of confirmed matching documents
 before duplicate consolidation. Normal lookahead is not a search failure. A full
-page with a lower-bound total offers the next page. An empty conditional window
-that remains open does not prove that no matches exist. A stop-word-only phrase
-can scan the whole index and reach the search budget. Existing indexes do not
-need a rebuild for these conditions.
+page with a lower-bound total offers the next page within the 500-result window.
+An empty conditional window that remains open does not prove that no matches
+exist. A stop-word-only phrase can scan the whole index and reach the search
+budget. Existing indexes do not need a rebuild for these conditions.

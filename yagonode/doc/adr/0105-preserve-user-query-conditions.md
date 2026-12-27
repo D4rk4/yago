@@ -61,6 +61,7 @@ without the disk scan bound. Totals count matching documents before duplicate
 consolidation. Ordinary queries keep their previous total calculations.
 
 Send peer-compatible words and apply user conditions after peer retrieval.
+When duplicate peers provide different authors, keep the retained row's author.
 A peer row must show a required phrase in its title or snippet when page checks
 are disabled. Eligible fetched page text can also confirm it. A snippet can
 show a different passage. Web rows use their visible title and snippet. Reject
