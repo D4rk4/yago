@@ -7,6 +7,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
 	"github.com/D4rk4/yago/yagonode/internal/querymatch"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 func dottedCandidateRequest(req SearchRequest, literal string) SearchRequest {
@@ -15,7 +16,8 @@ func dottedCandidateRequest(req SearchRequest, literal string) SearchRequest {
 	terms := make([]string, 0, len(req.Terms))
 	inserted := false
 	for index := 0; index < len(req.Terms); {
-		if index+len(parts) <= len(req.Terms) && slices.Equal(req.Terms[index:index+len(parts)], parts) {
+		if index+len(parts) <= len(req.Terms) &&
+			slices.Equal(req.Terms[index:index+len(parts)], parts) {
 			terms = append(terms, literal)
 			index += len(parts)
 			inserted = true
@@ -59,14 +61,19 @@ func hasExcludedMetadata(req SearchRequest) bool {
 		len(req.ExcludedAuthors) > 0
 }
 
-func documentSatisfiesExcludedMetadata(doc documentstore.Document, req SearchRequest, host string) bool {
+func documentSatisfiesExcludedMetadata(
+	doc documentstore.Document,
+	req SearchRequest,
+	host string,
+) bool {
 	for _, value := range req.ExcludedInURL {
-		if value != "" && strings.Contains(strings.ToLower(documentURL(doc)), strings.ToLower(value)) {
+		if value != "" &&
+			strings.Contains(strings.ToLower(documentURL(doc)), strings.ToLower(value)) {
 			return false
 		}
 	}
 	for _, value := range req.ExcludedTLD {
-		if value != "" && hostMatchesTLD(host, value) {
+		if value != "" && sitehost.Under(host, value) {
 			return false
 		}
 	}
@@ -81,7 +88,8 @@ func documentSatisfiesExcludedMetadata(doc documentstore.Document, req SearchReq
 		}
 	}
 	for _, value := range req.ExcludedAuthors {
-		if value != "" && strings.Contains(strings.ToLower(doc.Metadata["author"]), strings.ToLower(value)) {
+		if value != "" &&
+			strings.Contains(strings.ToLower(doc.Metadata["author"]), strings.ToLower(value)) {
 			return false
 		}
 	}
@@ -90,18 +98,20 @@ func documentSatisfiesExcludedMetadata(doc documentstore.Document, req SearchReq
 }
 
 func documentSatisfiesTextConditions(doc documentstore.Document, req SearchRequest) bool {
-	fields := []string{doc.Title, doc.ExtractedText}
+	fields := make([]string, 0, 2+len(doc.Headings)+len(doc.Inlinks))
+	fields = append(fields, doc.Title, doc.ExtractedText)
 	fields = append(fields, doc.Headings...)
 	for _, anchor := range doc.Inlinks {
 		fields = append(fields, anchor.Text)
 	}
+
+	return fieldsSatisfyRequiredConditions(fields, req) &&
+		fieldsSatisfyExcludedConditions(fields, req)
+}
+
+func fieldsSatisfyRequiredConditions(fields []string, req SearchRequest) bool {
 	for _, phrase := range req.RequiredPhrases {
 		if !querymatch.AnyFieldMatchesPhrase(fields, phrase) {
-			return false
-		}
-	}
-	for _, phrase := range req.ExcludedPhrases {
-		if querymatch.AnyFieldMatchesPhrase(fields, phrase) {
 			return false
 		}
 	}
@@ -115,15 +125,25 @@ func documentSatisfiesTextConditions(doc documentstore.Document, req SearchReque
 			return false
 		}
 	}
+	for _, term := range req.RequiredShortTerms {
+		if !querymatch.AnyFieldMatchesBareWord(fields, term) {
+			return false
+		}
+	}
+
+	return true
+}
+
+func fieldsSatisfyExcludedConditions(fields []string, req SearchRequest) bool {
+	for _, phrase := range req.ExcludedPhrases {
+		if querymatch.AnyFieldMatchesPhrase(fields, phrase) {
+			return false
+		}
+	}
 	for _, literal := range req.ExcludedLiterals {
 		joinedWords := querymatch.SurfaceWords(literal)
 		if len(joinedWords) > 1 && querymatch.AnyFieldMatchesPhrase(fields, literal) ||
 			len(joinedWords) <= 1 && querymatch.AnyFieldMatchesLiteral(fields, literal) {
-			return false
-		}
-	}
-	for _, term := range req.RequiredShortTerms {
-		if !querymatch.AnyFieldMatchesBareWord(fields, term) {
 			return false
 		}
 	}

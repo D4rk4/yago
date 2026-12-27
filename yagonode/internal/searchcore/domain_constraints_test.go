@@ -128,19 +128,30 @@ func TestResultSatisfiesEquivalentExcludedDomains(t *testing.T) {
 			{"https://example.org.evil/", true},
 			{"https://unrelated.invalid/", true},
 		} {
-			got := ResultSatisfiesDomainConstraints(Request{ExcludeDomains: []string{constraint}}, Result{URL: tc.url})
+			got := ResultSatisfiesDomainConstraints(
+				Request{ExcludeDomains: []string{constraint}},
+				Result{URL: tc.url},
+			)
 			if got != tc.want {
 				t.Errorf("constraint %q URL %q = %t, want %t", constraint, tc.url, got, tc.want)
 			}
 		}
 	}
-	if ResultSatisfiesDomainConstraints(Request{ExcludeDomains: []string{"BÜCHER.example"}}, Result{URL: "https://xn--bcher-kva.example/"}) {
+	if ResultSatisfiesDomainConstraints(
+		Request{ExcludeDomains: []string{"BÜCHER.example"}},
+		Result{URL: "https://xn--bcher-kva.example/"},
+	) {
 		t.Fatal("IDNA excluded host was retained")
 	}
 }
 
 func TestResultSatisfiesExcludedMetadata(t *testing.T) {
-	result := Result{URL: "https://docs.example.test/forum/report.pdf", ContentType: "application/pdf", Language: "ru", Author: "Jane Writer"}
+	result := Result{
+		URL:         "https://docs.example.test/forum/report.pdf",
+		ContentType: "application/pdf",
+		Language:    "ru",
+		Author:      "Jane Writer",
+	}
 	for _, tc := range []struct {
 		name string
 		req  Request
@@ -149,6 +160,7 @@ func TestResultSatisfiesExcludedMetadata(t *testing.T) {
 		{"url match", Request{ExcludedInURL: []string{"FORUM"}}, false},
 		{"url absent", Request{ExcludedInURL: []string{"archive"}}, true},
 		{"tld match", Request{ExcludedTLD: []string{".TEST"}}, false},
+		{"tld trailing dot", Request{ExcludedTLD: []string{"test."}}, false},
 		{"tld absent", Request{ExcludedTLD: []string{"invalid"}}, true},
 		{"type match", Request{ExcludedFileTypes: []string{"pdf"}}, false},
 		{"type absent", Request{ExcludedFileTypes: []string{"html"}}, true},
@@ -189,11 +201,33 @@ func TestResponseSatisfyingDomainConstraintsKeepsHonestMaterializedTotal(t *test
 }
 
 func TestDomainFilterMarksUnseenRowsAsLowerBound(t *testing.T) {
-	response := responseSatisfyingDomainConstraints(Request{ExcludeDomains: []string{"blocked.example"}}, Response{
-		TotalResults: 4, Availability: ResultAvailability{Materialized: 2, Exhausted: true},
-		Results: []Result{{URL: "https://blocked.example/"}, {URL: "https://allowed.example/"}},
-	})
-	if response.TotalResults != 1 || !response.Availability.TotalLowerBound || response.Availability.Exhausted {
+	response := responseSatisfyingDomainConstraints(
+		Request{ExcludeDomains: []string{"blocked.example"}},
+		Response{
+			TotalResults: 4, Availability: ResultAvailability{Materialized: 2, Exhausted: true},
+			Results: []Result{{URL: "https://blocked.example/"}, {URL: "https://allowed.example/"}},
+		},
+	)
+	if response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
+		response.Availability.Exhausted {
+		t.Fatalf("response = %#v", response)
+	}
+}
+
+func TestDomainFilterKeepsEqualLowerBoundUnexhausted(t *testing.T) {
+	response := responseSatisfyingDomainConstraints(
+		Request{ExcludeDomains: []string{"blocked.example"}},
+		Response{
+			TotalResults: 2,
+			Availability: ResultAvailability{TotalLowerBound: true, Exhausted: true},
+			Results: []Result{
+				{URL: "https://blocked.example/"},
+				{URL: "https://allowed.example/"},
+			},
+		},
+	)
+	if response.TotalResults != 1 || !response.Availability.TotalLowerBound ||
+		response.Availability.Exhausted {
 		t.Fatalf("response = %#v", response)
 	}
 }

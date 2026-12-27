@@ -28,11 +28,13 @@ An unclosed positive quote is not a phrase. An unclosed negative quote excludes
 the remaining ordinary words.
 
 Preserve significant one-character words, numbers, and joined token forms.
-A sole one-character word remains searchable. A bare word does not match only
-its `#` or `+` form. Some lowercase one-character words inside longer queries
-remain optional and do not change ranking. An experiment that added those words
-to the existing optional expansion path did not improve recall on 600 queries.
-It reduced English NDCG@10 for one query. Do not use that variant.
+A sole one-character word remains searchable. An initial uppercase letter is
+required when the existing multilingual stop-word set does not include it.
+A bare word does not match only its `#` or `+` form. Some lowercase
+one-character words inside longer queries remain optional. They do not change
+ranking. An experiment added those words to the optional expansion path. It did
+not improve recall on 600 queries. It reduced English NDCG@10 for one query.
+Do not use that variant.
 
 Apply negative `site:`, `inurl:`, `tld:`, `filetype:`, `language:`, and
 `author:` constraints to matching results. Unknown language remains eligible.

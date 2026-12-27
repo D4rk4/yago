@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/D4rk4/yago/yagonode/internal/stopwords"
 )
 
 func RequiredShortConditions(query string, terms, literals []string) []string {
@@ -23,9 +25,10 @@ func RequiredShortConditions(query string, terms, literals []string) []string {
 		for _, word := range tokenWords {
 			character, width := utf8.DecodeRuneInString(word)
 			term := strings.ToLower(word)
-			if width != 0 && width == len(word) && slices.Contains(terms, term) && !literal && !joined {
-				if len(terms) == 1 || position == 0 && len(words) == 2 && hasLowercase &&
-					unicode.IsUpper(character) {
+			if width != 0 && width == len(word) && slices.Contains(terms, term) && !literal &&
+				!joined {
+				if len(terms) == 1 || position == 0 && hasLowercase &&
+					unicode.IsUpper(character) && !stopwords.IsStopword(term) {
 					short = append(short, term)
 				} else if position > 0 && (unicode.IsDigit(character) || position == len(words)-1 ||
 					hasLowercase && unicode.IsUpper(character)) {

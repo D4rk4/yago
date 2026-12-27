@@ -8,6 +8,7 @@ import (
 	"golang.org/x/net/idna"
 
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 func ResultSatisfiesDomainConstraints(req Request, result Result) bool {
@@ -39,7 +40,7 @@ func resultSatisfiesExcludedMetadata(req Request, result Result, host string) bo
 		}
 	}
 	for _, value := range req.ExcludedTLD {
-		if value != "" && hostSatisfiesDomain(host, value) {
+		if value != "" && sitehost.Under(host, value) {
 			return false
 		}
 	}
@@ -78,7 +79,7 @@ func responseSatisfyingDomainConstraints(req Request, response Response) Respons
 	if len(results) == len(response.Results) {
 		return response
 	}
-	if response.TotalResults > len(response.Results) {
+	if response.Availability.TotalLowerBound || response.TotalResults > len(response.Results) {
 		response.Availability.TotalLowerBound = true
 		response.Availability.Exhausted = false
 	}

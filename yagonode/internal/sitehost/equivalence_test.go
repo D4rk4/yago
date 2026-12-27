@@ -2,6 +2,25 @@ package sitehost
 
 import "testing"
 
+func TestUnderNormalizesDomainSuffix(t *testing.T) {
+	for _, tc := range []struct {
+		host, constraint string
+		want             bool
+	}{
+		{"docs.example.test", ".TEST.", true},
+		{"test", "test", true},
+		{"docs.example.test", "invalid", false},
+		{"test.evil", "test", false},
+		{"xn--bcher-kva.example", "BÜCHER.example", true},
+		{"", "test", false},
+		{"test", "", false},
+	} {
+		if got := Under(tc.host, tc.constraint); got != tc.want {
+			t.Errorf("Under(%q, %q) = %t, want %t", tc.host, tc.constraint, got, tc.want)
+		}
+	}
+}
+
 func TestMatchesExactBareAndWWWCounterpart(t *testing.T) {
 	tests := []struct {
 		name       string
