@@ -42,7 +42,7 @@ func (s visibleEvidenceSearcher) Search(
 			return completedVisibleEvidence(response)
 		}
 		result := response.Results[index]
-		if result.EvidenceReady {
+		if result.EvidenceReady || result.StoredLocally() && result.DocumentID != "" {
 			continue
 		}
 		evidence, available, err := query.Analyze(

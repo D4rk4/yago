@@ -1,0 +1,93 @@
+package searchcore
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestUnmeasuredLocalTextKeepsRetrievalOrderAndUnknownSignals(t *testing.T) {
+	results := []Result{
+		{URL: "first", DocumentID: "first", Source: SourceLocal, Score: 1, Title: "unrelated"},
+		{URL: "second", DocumentID: "second", Source: SourceLocal, Score: 0.99, Title: "alpha beta"},
+		{URL: "third", DocumentID: "third", Source: SourceLocal, Score: 0.98, Title: "unrelated"},
+	}
+	got := rerankLexicalProximity(results, Request{Terms: []string{"alpha", "beta"}})
+	if !reflect.DeepEqual(urls(got), []string{"first", "second", "third"}) {
+		t.Fatalf("unmeasured order = %v", urls(got))
+	}
+	for _, result := range got {
+		for _, signal := range []RankingSignal{
+			SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
+		} {
+			if value, known := result.Evidence.Value(signal); known {
+				t.Errorf("%s signal %s = %v, want unknown", result.URL, signal.Name(), value)
+			}
+		}
+	}
+}
+
+func TestUnmeasuredLocalTextIsNeutralAgainstMeasuredText(t *testing.T) {
+	results := []Result{
+		{URL: "unknown", DocumentID: "unknown", Source: SourceLocal, Score: 1},
+		{URL: "measured", DocumentID: "measured", Source: SourceLocal, Score: 0.99,
+			EvidenceReady: true, FieldTermPositions: bodyPositions(map[string][]int{
+				"alpha": {2}, "beta": {3},
+			})},
+		{URL: "absent", DocumentID: "absent", Source: SourceLocal, Score: 0.98,
+			EvidenceReady: true, FieldTermPositions: map[string]map[string][]int{}},
+	}
+	got := rerankLexicalProximity(results, Request{Terms: []string{"alpha", "beta"}})
+	if got[0].URL != "unknown" || got[1].URL != "measured" {
+		t.Fatalf("neutral order = %v", urls(got))
+	}
+	for _, result := range got {
+		value, known := result.Evidence.Value(SignalTermCoverage)
+		switch result.URL {
+		case "unknown":
+			if known {
+				t.Errorf("unknown coverage = %v", value)
+			}
+		case "measured":
+			if !known || value != 1 {
+				t.Errorf("measured coverage = %v/%t", value, known)
+			}
+		case "absent":
+			if !known || value != 0 {
+				t.Errorf("absent coverage = %v/%t", value, known)
+			}
+		}
+	}
+}
+
+func TestFederatedLocalPayloadKeepsOnlyItsOwnTextEvidence(t *testing.T) {
+	local := Result{URL: "https://shared.example/", Source: SourceLocal, Origin: ContentOriginPage}
+	remote := Result{
+		URL: local.URL, Source: SourceRemote,
+		Evidence: NewRankingEvidence(
+			RankingSignalValue{Signal: SignalTermCoverage, Value: 1},
+			RankingSignalValue{Signal: SignalGlobalProximity, Value: 0.8},
+			RankingSignalValue{Signal: SignalOrderedProximity, Value: 0.7},
+		),
+	}
+	results := fuseFederatedOrigins([]Result{remote}, []Result{local}, false)
+	if len(results) != 1 || results[0].Source != SourceLocal {
+		t.Fatalf("results = %#v", results)
+	}
+	for _, signal := range []RankingSignal{
+		SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
+	} {
+		if value, known := results[0].Evidence.Value(signal); known {
+			t.Errorf("remote text signal %s = %v, want unknown", signal.Name(), value)
+		}
+	}
+	if value, known := results[0].Evidence.Value(SignalSourceCount); !known || value != 2 {
+		t.Errorf("source count = %v/%t", value, known)
+	}
+	local.Evidence = NewRankingEvidence(
+		RankingSignalValue{Signal: SignalTermCoverage, Value: 0.25},
+	)
+	results = fuseFederatedOrigins([]Result{remote}, []Result{local}, false)
+	if value, known := results[0].Evidence.Value(SignalTermCoverage); !known || value != 0.25 {
+		t.Errorf("local text coverage = %v/%t", value, known)
+	}
+}

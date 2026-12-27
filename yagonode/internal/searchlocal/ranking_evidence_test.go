@@ -8,9 +8,9 @@ import (
 )
 
 func TestLocalRankingEvidenceCarriesKnownSignals(t *testing.T) {
-	evidence := localRankingEvidence(searchcore.Request{Terms: []string{"one", "two"}},
+	evidence := localRankingEvidence(searchcore.Request{Terms: []string{"one", "two"}, RankingFeatures: true},
 		searchindex.SearchResult{
-			Score: 2, StrictScore: 3, StrictRank: 1, RelaxedScore: 4, RelaxedRank: 2,
+			EvidenceReady: true, Score: 2, StrictScore: 3, StrictRank: 1, RelaxedScore: 4, RelaxedRank: 2,
 			Quality: 0.5, QualityKnown: true, SpamRisk: 0.25,
 			FunctionWordFraction: 0.2, SymbolFraction: 0.1,
 			AlphabeticFraction: 0.8, UniqueTokenFraction: 0.7,

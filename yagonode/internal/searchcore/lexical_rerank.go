@@ -139,6 +139,7 @@ func rerankLexicalProximityWithWeights(
 	coverages := make([]float64, window)
 	proximities := make([]float64, window)
 	ordered := make([]float64, window)
+	measured := make([]bool, window)
 	for i, result := range top {
 		requirements := rerankResultRequirements(req, result)
 		terms := rerankRequirementTerms(requirements)
@@ -147,7 +148,9 @@ func rerankLexicalProximityWithWeights(
 		if maxScore > 0 {
 			normScore = max(0, result.Score/maxScore)
 		}
-		if len(terms) > 0 {
+		keys[i] = normScore
+		if len(terms) > 0 && (result.EvidenceReady || len(result.FieldTermPositions) > 0 ||
+			!result.StoredLocally() || result.DocumentID == "") {
 			coverage, proximity, orderedValue, gapValue := lexicalDependenceComponents(
 				result,
 				terms,
@@ -157,10 +160,11 @@ func rerankLexicalProximityWithWeights(
 			proximities[i] = proximity
 			ordered[i] = orderedValue
 			gapAgreement = gapValue
+			measured[i] = true
+			lexical := (coverage + proximity + orderedValue) / 3
+			lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
+			keys[i] = (1-weights.Blend)*normScore + weights.Blend*lexical
 		}
-		lexical := (coverages[i] + proximities[i] + ordered[i]) / 3
-		lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
-		keys[i] = (1-weights.Blend)*normScore + weights.Blend*lexical
 	}
 
 	order := make([]int, window)
@@ -173,9 +177,11 @@ func rerankLexicalProximityWithWeights(
 	reranked := make([]Result, 0, len(results))
 	for _, index := range order {
 		result := top[index]
-		result.Evidence = result.Evidence.With(SignalTermCoverage, coverages[index])
-		result.Evidence = result.Evidence.With(SignalGlobalProximity, proximities[index])
-		result.Evidence = result.Evidence.With(SignalOrderedProximity, ordered[index])
+		if measured[index] {
+			result.Evidence = result.Evidence.With(SignalTermCoverage, coverages[index])
+			result.Evidence = result.Evidence.With(SignalGlobalProximity, proximities[index])
+			result.Evidence = result.Evidence.With(SignalOrderedProximity, ordered[index])
+		}
 		result = WithDiversityRelevance(result, keys[index])
 		reranked = append(reranked, result)
 	}

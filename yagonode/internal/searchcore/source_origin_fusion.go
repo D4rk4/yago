@@ -78,7 +78,16 @@ func selectedFederatedOrigin(
 		}
 		return local
 	}
-	local.Evidence = local.Evidence.Overlay(fused)
+	evidence := local.Evidence.Overlay(fused)
+	for _, signal := range []RankingSignal{
+		SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity, SignalUnorderedProximity,
+	} {
+		evidence.known &^= uint64(1) << signal
+		if value, known := local.Evidence.Value(signal); known {
+			evidence = evidence.With(signal, value)
+		}
+	}
+	local.Evidence = evidence
 	return local
 }
 
