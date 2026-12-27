@@ -45,13 +45,23 @@ const (
 )
 
 type Request struct {
-	Query          string
-	SubmittedQuery string
-	Terms          []string
-	ExcludedTerms  []string
-	Phrases        []string
-	Source         Source
-	Limit          int
+	Query             string
+	SubmittedQuery    string
+	Terms             []string
+	ExcludedTerms     []string
+	Phrases           []string
+	RequiredPhrases   []string
+	ExcludedPhrases   []string
+	RequiredLiterals  []string
+	RequiredAdjacent  []string
+	ExcludedLiterals  []string
+	ExcludedInURL     []string
+	ExcludedTLD       []string
+	ExcludedFileTypes []string
+	ExcludedLanguages []string
+	ExcludedAuthors   []string
+	Source            Source
+	Limit             int
 	// Fuzzy asks the local index for approximate (edit-distance) term matching;
 	// the zero-result recovery retry sets it, remote fan-out ignores it.
 	Fuzzy bool

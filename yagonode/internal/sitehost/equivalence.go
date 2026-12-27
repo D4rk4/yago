@@ -1,6 +1,27 @@
 package sitehost
 
-import "strings"
+import (
+	"strings"
+
+	"golang.org/x/net/idna"
+)
+
+func Under(host, constraint string) bool {
+	host = domainName(host)
+	constraint = domainName(strings.TrimLeft(constraint, "."))
+
+	return host != "" && constraint != "" &&
+		(host == constraint || strings.HasSuffix(host, "."+constraint))
+}
+
+func domainName(value string) string {
+	value = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
+	if ascii, err := idna.Lookup.ToASCII(value); err == nil {
+		return ascii
+	}
+
+	return value
+}
 
 func Matches(host string, constraint string) bool {
 	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")

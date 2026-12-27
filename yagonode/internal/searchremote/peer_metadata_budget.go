@@ -12,6 +12,7 @@ import (
 const (
 	remoteMetadataURLByteLimit      = 8 << 10
 	remoteMetadataTitleByteLimit    = 2 << 10
+	remoteMetadataAuthorByteLimit   = 2 << 10
 	remoteMetadataLanguageByteLimit = 64
 )
 
@@ -39,6 +40,20 @@ func decodedMetadataPropertyWithinBudget(
 	}
 
 	return value, nil
+}
+
+func decodedPeerAuthorWithinBudget(
+	ctx context.Context,
+	row yagomodel.URIMetadataRow,
+	budget *remoteQueryBudget,
+) string {
+	authorBudget := remoteQueryBudget{decodedBytesRemaining: budget.decodedAuthorBytesRemaining}
+	author, _ := decodedMetadataPropertyWithinBudget(
+		ctx, row, yagomodel.URLMetaAuthor, remoteMetadataAuthorByteLimit, &authorBudget,
+	)
+	budget.decodedAuthorBytesRemaining = authorBudget.decodedBytesRemaining
+
+	return author
 }
 
 func boundedRowLanguage(

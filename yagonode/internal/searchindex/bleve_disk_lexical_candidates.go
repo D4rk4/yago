@@ -17,7 +17,7 @@ func (b *BleveDiskIndex) searchLexicalCandidateHitPage(
 	size int,
 ) (*bleve.SearchResult, error) {
 	query := bleveSearchQuery(req, b.multilingual, b.analyzerScope)
-	if b.analyzerScope && !req.Explain {
+	if b.analyzerScope && !req.Explain && len(req.JoinedAlternatives) == 0 {
 		query = bleveLexicalCandidateScoringQuery{bleve.NewConjunctionQuery(
 			query,
 			newBleveLexicalCandidateSnapshotQuery(req, b.multilingual),

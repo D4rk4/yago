@@ -29,8 +29,7 @@ func (s *stableSearcher) extendWindow(
 	entry *session,
 	req searchcore.Request,
 ) error {
-	for req.Offset < entry.total &&
-		min(requestedLookaheadEnd(req), entry.total) > len(entry.results) {
+	for entry.needsWindowExtension(req) {
 		targetDepth := requestedSearchDepth(req)
 		if targetDepth <= entry.searchDepth {
 			targetDepth = min(maxSessionDepth, entry.searchDepth+sessionDepth)
@@ -60,15 +59,17 @@ func (s *stableSearcher) extendWindow(
 		entry.results = appendUnseen(entry.results, resp.Results, retrievalDepth(targetDepth))
 		entry.searchDepth = targetDepth
 		entry.failures = mergedSessionFailures(entry.failures, resp.PartialFailures)
-		if len(resp.PartialFailures) == 0 &&
+		if len(resp.PartialFailures) == 0 && !resp.Availability.TotalLowerBound &&
 			(resp.TotalResults <= len(resp.Results) || len(entry.results) == previousLength) {
 			entry.total = len(entry.results)
+			entry.totalLowerBound = false
 			entry.exhausted = true
 			entry.failures = nil
 
 			return nil
 		}
 		entry.total = max(entry.total, len(entry.results), advertisedTotal(resp))
+		entry.totalLowerBound = entry.totalLowerBound || resp.Availability.TotalLowerBound
 		entry.exhausted = false
 		if len(resp.PartialFailures) > 0 || len(entry.results) == previousLength {
 			return nil
@@ -76,6 +77,12 @@ func (s *stableSearcher) extendWindow(
 	}
 
 	return nil
+}
+
+func (entry *session) needsWindowExtension(req searchcore.Request) bool {
+	return (req.Offset < entry.total || entry.totalLowerBound) &&
+		(requestedLookaheadEnd(req) > len(entry.results) && entry.totalLowerBound ||
+			min(requestedLookaheadEnd(req), entry.total) > len(entry.results))
 }
 
 func FirstWindowRetrievalDepth() int {

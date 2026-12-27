@@ -41,6 +41,7 @@ func providerRequestCacheIdentity(outboundText string, req searchcore.Request) s
 	)
 	fields = append(fields,
 		outboundText,
+		searchcore.QueryConditionIdentity(req),
 		string(req.Verify),
 		strconv.FormatBool(req.SafeSearch),
 		req.InURL,

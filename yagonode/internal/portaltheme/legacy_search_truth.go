@@ -30,9 +30,10 @@ const currentSearchWindowFragment = `{{#if results.incomplete}}` +
 	`{{#if results.peersFailed}} {{results.peersFailed}} identified peer response(s) failed.{{/if}}` +
 	`</p>{{/if}}
   <p class="meta" role="status">` +
-	`{{#if results.totalResults}}Up to {{formatNumber results.totalResults}} ` +
+	`{{#if results.totalResults}}{{#if results.totalLowerBound}}At least{{else}}Up to{{/if}} {{formatNumber results.totalResults}} ` +
 	`{{pluralize results.totalResults "result" "results"}} available in this search window` +
-	`{{else}}{{#if results.incomplete}}No results are currently available{{else}}0 results{{/if}}{{/if}} ` +
+	`{{else}}{{#if results.incomplete}}No results are currently available{{else}}` +
+	`{{#if results.totalLowerBound}}No confirmed results are available{{else}}0 results{{/if}}{{/if}}{{/if}} ` +
 	`for “{{results.query}}”{{#if elapsed}} ({{elapsed}}){{/if}}.` +
 	`{{#if results.results}} On this page: {{results.localCount}} from this node · ` +
 	`{{results.peerCount}} from peers · {{results.webCount}} from the web.{{/if}}</p>`
@@ -43,19 +44,38 @@ const currentSearchWindowFragment = `{{#if results.incomplete}}` +
 const (
 	legacyNothingFoundFragment = `{{#if results.unconfirmedPage}}{{else}}` +
 		`<p class="meta" role="status">Nothing found.</p>{{/if}}`
-	currentNothingFoundFragment = `{{#if results.unconfirmedPage}}{{else}}` +
+	incompleteNothingFoundFragment = `{{#if results.unconfirmedPage}}{{else}}` +
 		`{{#if results.incomplete}}{{else}}` +
 		`<p class="meta" role="status">Nothing found.</p>{{/if}}{{/if}}`
+	currentNothingFoundFragment = `{{#if results.unconfirmedPage}}{{else}}` +
+		`{{#if results.incomplete}}{{else}}{{#if results.totalLowerBound}}{{else}}` +
+		`<p class="meta" role="status">Nothing found.</p>{{/if}}{{/if}}{{/if}}`
 )
 
 func repairLegacySearchTruth(body string) string {
 	body = strings.ReplaceAll(body, legacyNothingFoundFragment, currentNothingFoundFragment)
+	body = strings.ReplaceAll(body, incompleteNothingFoundFragment, currentNothingFoundFragment)
+	body = strings.ReplaceAll(
+		body,
+		`{{else}}{{#if results.incomplete}}No results are currently available{{else}}0 results{{/if}}{{/if}}`,
+		`{{else}}{{#if results.incomplete}}No results are currently available{{else}}`+
+			`{{#if results.totalLowerBound}}No confirmed results are available{{else}}0 results{{/if}}{{/if}}{{/if}}`,
+	)
 	body = strings.ReplaceAll(
 		body,
 		legacyIncompleteSuggestionFragment,
 		currentIncompleteSuggestionFragment,
 	)
 	body = strings.ReplaceAll(body, legacySearchWindowFragment, currentSearchWindowFragment)
+	body = strings.ReplaceAll(
+		body,
+		`{{#if results.totalResults}}Up to {{formatNumber results.totalResults}}`,
+		`{{#if results.totalResults}}{{#if results.totalLowerBound}}At least{{else}}Up to{{/if}} {{formatNumber results.totalResults}}`,
+	)
+	body = strings.ReplaceAll(body,
+		`<li><code>"quoted phrase"</code> — prefer results where the words appear adjacently</li>`,
+		`<li><code>"quoted phrase"</code> — require the words in this order</li>`,
+	)
 
 	return strings.ReplaceAll(
 		body,

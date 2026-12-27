@@ -21,7 +21,14 @@ func resultsMatchingConstraints(req searchcore.Request, results []Result) []Resu
 }
 
 func resultMatchesConstraints(req searchcore.Request, result Result) bool {
-	if !searchcore.ResultSatisfiesDomainConstraints(req, searchcore.Result{URL: result.URL}) {
+	visible := searchcore.Result{URL: result.URL, Title: result.Title, Snippet: result.Snippet}
+	return searchcore.ResultSatisfiesVisibleConditions(req, visible) &&
+		resultMatchesMetadataConstraints(req, result)
+}
+
+func resultMatchesMetadataConstraints(req searchcore.Request, result Result) bool {
+	visible := searchcore.Result{URL: result.URL, Title: result.Title, Snippet: result.Snippet}
+	if !searchcore.ResultSatisfiesDomainConstraints(req, visible) {
 		return false
 	}
 	if len(req.ExcludedTerms) > 0 && searchcore.ResultMentionsTerms(searchcore.Result{

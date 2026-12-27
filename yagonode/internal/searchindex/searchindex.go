@@ -35,6 +35,18 @@ type SearchRequest struct {
 	HyphenatedIdentifier queryidentifier.Hyphenated
 	ExcludeTerms         []string
 	Phrases              []string
+	RequiredPhrases      []string
+	ExcludedPhrases      []string
+	RequiredLiterals     []string
+	RequiredAdjacent     []string
+	ExcludedLiterals     []string
+	ExcludedInURL        []string
+	ExcludedTLD          []string
+	ExcludedFileTypes    []string
+	ExcludedLanguages    []string
+	ExcludedAuthors      []string
+	JoinedAlternatives   []string
+	RequiredShortTerms   []string
 	MaxResults           int
 	IncludeRaw           bool
 	SafeSearch           bool
@@ -95,9 +107,11 @@ type SearchRequest struct {
 
 type SearchResultSet struct {
 	// Facets carries the facet groups when the request asked for them.
-	Facets  []FacetGroup
-	Results []SearchResult
-	Total   int
+	Facets          []FacetGroup
+	Results         []SearchResult
+	Total           int
+	TotalLowerBound bool
+	Partial         bool
 }
 
 type SearchResult struct {

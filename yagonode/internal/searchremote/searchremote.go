@@ -894,7 +894,7 @@ func searchResultsWithEvidenceWithinBudget(
 	ctx context.Context,
 	input evidenceSearchResults,
 ) ([]searchcore.Result, error) {
-	return searchResultsWithNegotiatedEvidenceWithinBudget(ctx, negotiatedSearchResults{
+	results, err := searchResultsWithNegotiatedEvidenceWithinBudget(ctx, negotiatedSearchResults{
 		request:         input.request,
 		rows:            input.rows,
 		evidence:        input.evidence,
@@ -902,6 +902,14 @@ func searchResultsWithEvidenceWithinBudget(
 		scorer:          input.scorer,
 		budget:          input.budget,
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("decode peer authors: %w", err)
+	}
+
+	return results, nil
 }
 
 func queryMatchEvidenceTerms(request searchcore.Request) []string {
@@ -928,7 +936,7 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 	rows := cappedPeerRows(input.rows, input.request.Offset+input.request.Limit)
 	results := make([]searchcore.Result, 0, len(rows))
 	for i, row := range rows {
-		result, err := searchResultWithinBudget(ctx, input.request, row, input.budget)
+		result, err := searchResultForRequestWithinBudget(ctx, input.request, row, input.budget)
 		if err != nil {
 			return nil, err
 		}
@@ -954,7 +962,6 @@ func searchResultsWithNegotiatedEvidenceWithinBudget(
 		)
 		results = append(results, result)
 	}
-
 	return rankRemoteResults(languageFiltered(input.request, results)), nil
 }
 
@@ -962,10 +969,26 @@ func searchResult(
 	ctx context.Context,
 	row yagomodel.URIMetadataRow,
 ) (searchcore.Result, error) {
-	return searchResultWithinBudget(ctx, searchcore.Request{}, row, newRemoteQueryBudget())
+	return searchResultWithinBudget(ctx, row, newRemoteQueryBudget())
 }
 
 func searchResultWithinBudget(
+	ctx context.Context,
+	row yagomodel.URIMetadataRow,
+	budget *remoteQueryBudget,
+) (searchcore.Result, error) {
+	result, err := searchResultForRequestWithinBudget(ctx, searchcore.Request{}, row, budget)
+	if err != nil {
+		return searchcore.Result{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return searchcore.Result{}, fmt.Errorf("decode peer author: %w", err)
+	}
+
+	return result, nil
+}
+
+func searchResultForRequestWithinBudget(
 	ctx context.Context,
 	req searchcore.Request,
 	row yagomodel.URIMetadataRow,
@@ -986,11 +1009,7 @@ func searchResultWithinBudget(
 		return searchcore.Result{}, err
 	}
 	title, err := decodedMetadataPropertyWithinBudget(
-		ctx,
-		row,
-		yagomodel.URLMetaColDescription,
-		remoteMetadataTitleByteLimit,
-		budget,
+		ctx, row, yagomodel.URLMetaColDescription, remoteMetadataTitleByteLimit, budget,
 	)
 	if err != nil {
 		return searchcore.Result{}, err
@@ -1019,6 +1038,7 @@ func searchResultWithinBudget(
 		Date:          peerRowDate(row, time.Now()),
 		ContentDomain: req.ContentDomain,
 		Language:      language,
+		Author:        decodedPeerAuthorWithinBudget(ctx, row, budget),
 	}, nil
 }
 

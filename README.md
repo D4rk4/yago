@@ -74,6 +74,22 @@ together, so upgrade a node and its crawlers to the same release.
   query and its filters, and `safe_search=true` admits only rows with
   provider-filter evidence. Human-facing pages label these results `web`, and
   discovered URLs can optionally seed the crawler.
+- Put a phrase in quotes to require its words in order in one field. Use
+  `-"quoted phrase"` to exclude that phrase. The words must be adjacent, but
+  punctuation between them is allowed. Local search also preserves significant
+  short words and joined symbols. Some lowercase one-character words inside a
+  longer query remain optional and do not change its ranking.
+- `-site:example.org` excludes that domain and its subdomains. A positive
+  `site:example.org` selects the exact host and its `www.` counterpart only.
+  Negative `inurl:`, `tld:`, `filetype:`, `language:`, and `author:` filters
+  exclude matching values. Unknown language does not match a language exclusion.
+- Peer and web results must show required phrases in the title or snippet.
+  When peer page checks are enabled, fetched page text can also confirm a phrase.
+  A negative phrase rejects a visible match. A retained row does not prove that
+  the phrase is absent from an unchecked page body.
+- A lower-bound result total means that at least that many results were
+  confirmed. A normal lookahead is not a search failure. A phrase with only
+  stop words can scan the whole index and can reach the search budget.
 - To find a standalone identifier with two mixed alphanumeric parts, keep the dash between them. Local search requires the identifier in one indexed field. Separate the parts with a space to search for them independently.
 - During typo recovery, a shard skips the remaining terms of an analyzer branch if a required term has no possible match.
 - When a web engine supplies no verified rows, another eligible engine can start before local search finishes.

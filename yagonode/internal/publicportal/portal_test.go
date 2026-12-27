@@ -108,6 +108,31 @@ func TestPortalRendersResultsWithProvenance(t *testing.T) {
 	}
 }
 
+func TestPortalLabelsLowerBoundWithoutFailure(t *testing.T) {
+	source := &fakeSource{results: SearchResults{
+		Query: "amber lantern", TotalResults: 11,
+		Availability: SearchAvailability{TotalLowerBound: true, Materialized: 10},
+		Results:      []SearchResult{{Title: "Amber lantern", URL: "https://example.test/one"}},
+	}}
+	status, body := get(t, New(source, false), "/?q=amber+lantern")
+	if status != http.StatusOK || !strings.Contains(body, "At least 11 result(s)") ||
+		strings.Contains(body, "Up to 11") || strings.Contains(body, "sources were unavailable") {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}
+
+func TestPortalDoesNotClaimLowerBoundZeroIsEmpty(t *testing.T) {
+	source := &fakeSource{results: SearchResults{
+		Query: "amber", Availability: SearchAvailability{TotalLowerBound: true},
+	}}
+	status, body := get(t, New(source, false), "/?q=amber")
+	if status != http.StatusOK || !strings.Contains(body, "No confirmed results are available") ||
+		strings.Contains(body, "Nothing found.") || strings.Contains(body, "0 result(s)") ||
+		strings.Contains(body, "sources were unavailable") {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}
+
 func TestPortalEmptyResults(t *testing.T) {
 	t.Parallel()
 

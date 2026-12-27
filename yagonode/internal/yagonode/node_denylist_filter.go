@@ -60,10 +60,7 @@ func filterDenylistedResponse(
 	}
 
 	resp.Results = kept
-	resp.TotalResults -= removed
-	if resp.TotalResults < 0 {
-		resp.TotalResults = 0
-	}
+	resp.TotalResults = max(0, resp.TotalResults-removed)
 
 	return resp
 }

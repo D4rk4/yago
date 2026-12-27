@@ -1,10 +1,62 @@
 package searchsession
 
 import (
+	"context"
+	"fmt"
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
+
+type lowerBoundSearcher struct {
+	calls int
+}
+
+func (s *lowerBoundSearcher) Search(
+	_ context.Context,
+	req searchcore.Request,
+) (searchcore.Response, error) {
+	s.calls++
+	count := min(120, req.Limit)
+	results := make([]searchcore.Result, count)
+	for index := range results {
+		results[index].URL = fmt.Sprintf("https://example.test/%03d", index)
+	}
+	lowerBound := count < 120
+	return searchcore.Response{
+		Results: results, TotalResults: count,
+		Availability: searchcore.ResultAvailability{TotalLowerBound: lowerBound},
+	}, nil
+}
+
+func TestStableWindowExtendsLowerBoundAndProvesLastPage(t *testing.T) {
+	inner := &lowerBoundSearcher{}
+	searcher := NewStableWindow(inner)
+	request := searchcore.Request{Query: `"amber lantern"`, Limit: 10}
+	first, err := searcher.Search(t.Context(), request)
+	if err != nil || first.TotalResults != 51 || !first.Availability.TotalLowerBound ||
+		first.Availability.Exhausted ||
+		len(first.PartialFailures) != 0 {
+		t.Fatalf("first = %#v, error = %v", first, err)
+	}
+	request.Offset = first.TotalResults
+	middle, err := searcher.Search(t.Context(), request)
+	if err != nil || len(middle.Results) != 10 ||
+		middle.Results[0].URL != "https://example.test/051" ||
+		middle.TotalResults != 101 ||
+		!middle.Availability.TotalLowerBound ||
+		middle.Availability.Exhausted {
+		t.Fatalf("middle = %#v, error = %v", middle, err)
+	}
+	request.Offset = 110
+	last, err := searcher.Search(t.Context(), request)
+	if err != nil || len(last.Results) != 10 || last.TotalResults != 120 ||
+		last.Availability.TotalLowerBound ||
+		!last.Availability.Exhausted ||
+		inner.calls != 3 {
+		t.Fatalf("last = %#v, calls = %d, error = %v", last, inner.calls, err)
+	}
+}
 
 func TestStableWindowReportsMaterializedLookahead(t *testing.T) {
 	t.Parallel()

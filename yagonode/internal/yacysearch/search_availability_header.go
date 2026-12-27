@@ -19,6 +19,9 @@ const (
 // wants to distinguish "nothing matched" from "nothing answered" reads the
 // header; every existing caller sees exactly what it saw before.
 func markUnprovenZero(w http.ResponseWriter, resp searchcore.Response) {
+	if resp.Availability.TotalLowerBound {
+		w.Header().Set("X-Yago-Total-Relation", "lower-bound")
+	}
 	if !resp.UnprovenZero() {
 		return
 	}

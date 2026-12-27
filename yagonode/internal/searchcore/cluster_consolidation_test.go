@@ -120,6 +120,41 @@ func TestConsolidateClustersResolvesConflictingHintsDeterministically(t *testing
 	}
 }
 
+func TestFinalizeRankingPreservesTotalRelation(t *testing.T) {
+	results := []Result{
+		{URL: "https://a.example", ClusterID: "cluster"},
+		{URL: "https://b.example", ClusterID: "cluster"},
+		{URL: "https://independent.example"},
+	}
+	for _, tc := range []struct {
+		name         string
+		results      []Result
+		request      Request
+		lowerBound   bool
+		wantRows     int
+		unprovenZero bool
+	}{
+		{"cluster removed", results, Request{Limit: 10}, false, 2, false},
+		{"none removed", results[:1], Request{Limit: 10}, false, 1, false},
+		{"all paged away", results, Request{Limit: 10, Offset: 9}, false, 0, false},
+		{"condition retains relation", results, Request{Limit: 10, RequiredPhrases: []string{"amber lantern"}}, true, 2, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := Response{
+				Results: tc.results, TotalResults: 5000,
+				Availability: ResultAvailability{Exhausted: true, TotalLowerBound: tc.lowerBound},
+			}
+			response := FinalizeRanking(input, tc.request)
+			if response.TotalResults != input.TotalResults ||
+				len(response.Results) != tc.wantRows ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				response.UnprovenZero() != tc.unprovenZero {
+				t.Fatalf("response = %#v, unproven zero = %t", response, response.UnprovenZero())
+			}
+		})
+	}
+}
+
 func TestDiversifyResultsConsolidatesStoredClustersFirst(t *testing.T) {
 	results := []Result{
 		{URL: "https://a.example", ClusterID: "cluster", RepresentativeURL: "https://b.example"},

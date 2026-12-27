@@ -53,6 +53,44 @@ func TestSafeSearchFiltersUnknownImageAndCanBeDisabled(t *testing.T) {
 	}
 }
 
+func TestSafeSearchPreservesTotalRelation(t *testing.T) {
+	safe := Result{URL: "safe", SafetyRating: SafetyGeneral}
+	explicit := Result{URL: "explicit", SafetyRating: SafetyExplicit}
+	for _, tc := range []struct {
+		name         string
+		results      []Result
+		request      Request
+		lowerBound   bool
+		wantTotal    int
+		unprovenZero bool
+	}{
+		{"some removed", []Result{safe, explicit}, Request{SafeSearch: true}, false, 1, false},
+		{"none removed", []Result{safe}, Request{SafeSearch: true}, false, 4, false},
+		{"all removed", []Result{explicit}, Request{SafeSearch: true}, false, 0, false},
+		{"condition retains relation", []Result{safe, explicit}, Request{SafeSearch: true, RequiredPhrases: []string{"amber lantern"}}, true, 1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := Response{
+				Results: tc.results, TotalResults: 4,
+				Availability: ResultAvailability{Exhausted: true, TotalLowerBound: tc.lowerBound},
+			}
+			response, err := NewSafeSearchSearcher(
+				stubSearcher{response: input},
+			).Search(t.Context(), tc.request)
+			if err != nil || response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				response.UnprovenZero() != tc.unprovenZero {
+				t.Fatalf(
+					"response = %#v, unproven zero = %t, error = %v",
+					response,
+					response.UnprovenZero(),
+					err,
+				)
+			}
+		})
+	}
+}
+
 func TestSafeSearchPropagatesInnerError(t *testing.T) {
 	if _, err := NewSafeSearchSearcher(stubSearcher{err: errors.New("failed")}).Search(
 		t.Context(),

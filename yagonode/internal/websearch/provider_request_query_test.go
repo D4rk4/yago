@@ -248,6 +248,36 @@ func TestProviderCacheSeparatesRequestVerificationModes(t *testing.T) {
 	}
 }
 
+func TestProviderCacheIdentitySeparatesQueryConditions(t *testing.T) {
+	base := searchcore.Request{Terms: []string{"amber", "lantern"}}
+	for name, change := range map[string]func(*searchcore.Request){
+		"required phrase":   func(req *searchcore.Request) { req.RequiredPhrases = []string{"amber lantern"} },
+		"excluded phrase":   func(req *searchcore.Request) { req.ExcludedPhrases = []string{"amber lantern"} },
+		"required literal":  func(req *searchcore.Request) { req.RequiredLiterals = []string{"c#"} },
+		"required adjacent": func(req *searchcore.Request) { req.RequiredAdjacent = []string{"usb-c"} },
+		"excluded literal":  func(req *searchcore.Request) { req.ExcludedLiterals = []string{"c++"} },
+		"excluded URL":      func(req *searchcore.Request) { req.ExcludedInURL = []string{"forum"} },
+		"excluded TLD":      func(req *searchcore.Request) { req.ExcludedTLD = []string{"test"} },
+		"excluded type":     func(req *searchcore.Request) { req.ExcludedFileTypes = []string{"pdf"} },
+		"excluded language": func(req *searchcore.Request) { req.ExcludedLanguages = []string{"ru"} },
+		"excluded author":   func(req *searchcore.Request) { req.ExcludedAuthors = []string{"writer"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := base
+			change(&changed)
+			if providerRequestCacheIdentity(
+				"query",
+				base,
+			) == providerRequestCacheIdentity(
+				"query",
+				changed,
+			) {
+				t.Fatal("condition did not change provider identity")
+			}
+		})
+	}
+}
+
 func TestProviderCacheIdentityKeepsConstraintListBoundaries(t *testing.T) {
 	first := providerRequestCacheIdentity("query", searchcore.Request{
 		Terms: []string{"alpha"}, ExcludedTerms: []string{"beta"},

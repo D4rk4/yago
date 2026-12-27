@@ -6,11 +6,10 @@ import (
 )
 
 func cloneResultSet(set SearchResultSet) SearchResultSet {
-	return SearchResultSet{
-		Facets:  cloneFacetGroups(set.Facets),
-		Results: cloneSearchResults(set.Results),
-		Total:   set.Total,
-	}
+	set.Facets = cloneFacetGroups(set.Facets)
+	set.Results = cloneSearchResults(set.Results)
+
+	return set
 }
 
 func cloneFacetGroups(groups []FacetGroup) []FacetGroup {

@@ -59,7 +59,7 @@ func (s localSearcher) Search(
 	weights := s.currentRankingWeights()
 	indexReq := s.indexRequestWithWeights(req, weights)
 	resultSet, candidateErr := s.searchCandidates(ctx, indexReq)
-	if candidateErr != nil && len(resultSet.Results) == 0 {
+	if candidateErr != nil && len(resultSet.Results) == 0 && !resultSet.Partial {
 		return searchcore.Response{}, fmt.Errorf("search index: %w", candidateErr)
 	}
 
@@ -71,6 +71,7 @@ func (s localSearcher) Search(
 	response := searchcore.Response{
 		Request:      req,
 		TotalResults: resultSet.Total,
+		Availability: searchcore.ResultAvailability{TotalLowerBound: resultSet.TotalLowerBound},
 		Results:      offsetResults(results, req.Offset, requestLimit(req)),
 		Facets:       coreFacets(resultSet.Facets),
 	}
@@ -108,12 +109,30 @@ func (s localSearcher) indexRequestWithWeights(
 	if query == "" {
 		query = strings.Join(req.Terms, " ")
 	}
+	short := searchcore.RequiredShortConditions(
+		req.SubmittedText(),
+		req.Terms,
+		req.RequiredLiterals,
+	)
+	terms := candidateTerms(req.Terms, short, req.RequiredAdjacent, req.RequiredLiterals)
 
 	return searchindex.SearchRequest{
 		Query:                query,
 		HyphenatedIdentifier: queryidentifier.ParseHyphenated(req.SubmittedText()),
 		ExcludeTerms:         append([]string(nil), req.ExcludedTerms...),
 		Phrases:              append([]string(nil), req.Phrases...),
+		RequiredPhrases:      append([]string(nil), req.RequiredPhrases...),
+		ExcludedPhrases:      append([]string(nil), req.ExcludedPhrases...),
+		RequiredLiterals:     append([]string(nil), req.RequiredLiterals...),
+		RequiredAdjacent:     append([]string(nil), req.RequiredAdjacent...),
+		ExcludedLiterals:     append([]string(nil), req.ExcludedLiterals...),
+		ExcludedInURL:        append([]string(nil), req.ExcludedInURL...),
+		ExcludedTLD:          append([]string(nil), req.ExcludedTLD...),
+		ExcludedFileTypes:    append([]string(nil), req.ExcludedFileTypes...),
+		ExcludedLanguages:    append([]string(nil), req.ExcludedLanguages...),
+		ExcludedAuthors:      append([]string(nil), req.ExcludedAuthors...),
+		JoinedAlternatives:   dottedAlternatives(req.SubmittedText()),
+		RequiredShortTerms:   short,
 		MaxResults:           req.Offset + requestLimit(req),
 		SiteHost:             req.SiteHost,
 		IncludeDomain:        append([]string(nil), req.IncludeDomains...),
@@ -126,7 +145,7 @@ func (s localSearcher) indexRequestWithWeights(
 		IncludePositions:     req.Explain || req.RankingFeatures || req.Near,
 		Fuzzy:                req.Fuzzy,
 		Author:               req.Author,
-		Terms:                append([]string(nil), req.Terms...),
+		Terms:                terms,
 		ExpansionTerms:       append([]string(nil), req.ExpansionTerms...),
 		Near:                 req.Near,
 		WithFacets:           req.WithFacets,

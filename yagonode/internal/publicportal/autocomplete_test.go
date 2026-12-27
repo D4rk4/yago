@@ -42,7 +42,7 @@ func TestPortalRendersOperatorHelp(t *testing.T) {
 	_, body := get(t, New(&fakeSource{}, false), "/")
 	for _, want := range []string{
 		"Search operators", `"quoted phrase"`,
-		"prefer results where the words appear adjacently",
+		"require the words in this order",
 		"site:example.org", "filetype:pdf", "/date", "-word",
 	} {
 		if !strings.Contains(body, want) {

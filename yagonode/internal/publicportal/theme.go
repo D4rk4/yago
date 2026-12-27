@@ -60,6 +60,7 @@ func (d portalData) themeView() map[string]any {
 		"results": map[string]any{
 			"query":                 d.Results.Query,
 			"totalResults":          d.Results.TotalResults,
+			"totalLowerBound":       d.Results.Availability.TotalLowerBound,
 			"localCount":            d.Results.LocalCount,
 			"peerCount":             d.Results.PeerCount,
 			"webCount":              d.Results.WebCount,

@@ -3,13 +3,19 @@ package publicportal
 import "net/http"
 
 type portalSearchWindow struct {
-	Query     string
-	Dom       string
-	Page      int
-	Offset    int
-	Shown     int
-	Available int
-	Exhausted bool
+	Query      string
+	Dom        string
+	Page       int
+	Offset     int
+	Shown      int
+	Available  int
+	Exhausted  bool
+	LowerBound bool
+}
+
+func portalHasNextPage(window portalSearchWindow, available int) bool {
+	return (window.Offset+window.Shown < available ||
+		window.LowerBound && window.Shown == portalPageSize) && window.Page < portalMaxPage
 }
 
 func redirectPortalSearchWindow(

@@ -38,6 +38,13 @@ func searchAvailabilityEndpointCases() []searchAvailabilityEndpointCase {
 			status:   http.StatusOK,
 		},
 		{
+			name: "open lower bound without source failure",
+			response: searchcore.Response{
+				Availability: searchcore.ResultAvailability{TotalLowerBound: true},
+			},
+			status: http.StatusOK,
+		},
+		{
 			name: "incomplete miss",
 			response: searchcore.Response{PartialFailures: []searchcore.PartialFailure{{
 				Source: searchcore.PartialFailureSourceLocalSearch,

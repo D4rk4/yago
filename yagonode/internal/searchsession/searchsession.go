@@ -31,20 +31,21 @@ const (
 var clock = time.Now
 
 type session struct {
-	extension   chan struct{}
-	visible     atomic.Pointer[sessionWindow]
-	key         string
-	results     []searchcore.Result
-	failures    []searchcore.PartialFailure
-	total       int
-	exhausted   bool
-	searchDepth int
-	recovered   string
-	didYouMean  string
-	facets      []searchcore.FacetGroup
-	expires     time.Time
-	element     *list.Element
-	retained    int
+	extension       chan struct{}
+	visible         atomic.Pointer[sessionWindow]
+	key             string
+	results         []searchcore.Result
+	failures        []searchcore.PartialFailure
+	total           int
+	totalLowerBound bool
+	exhausted       bool
+	searchDepth     int
+	recovered       string
+	didYouMean      string
+	facets          []searchcore.FacetGroup
+	expires         time.Time
+	element         *list.Element
+	retained        int
 }
 
 type stableSearcher struct {
@@ -177,23 +178,25 @@ func (s *stableSearcher) store(key string, resp searchcore.Response, searchDepth
 	// unsettled, so it must not keep a complete answer from being marked
 	// exhausted -- an unexhausted session is itself enough to make every empty
 	// page read as an answer the node cannot vouch for.
-	exhausted := resp.LostSourceFailures() == 0 && resp.TotalResults <= len(resp.Results)
+	exhausted := resp.LostSourceFailures() == 0 && !resp.Availability.TotalLowerBound &&
+		resp.TotalResults <= len(resp.Results)
 	total := advertisedTotal(resp)
 	if exhausted {
 		total = len(resp.Results)
 	}
 	entry := &session{
-		extension:   make(chan struct{}, 1),
-		key:         key,
-		results:     resp.Results,
-		failures:    cloneSessionFailures(resp.PartialFailures),
-		total:       total,
-		exhausted:   exhausted,
-		searchDepth: searchDepth,
-		recovered:   strings.Clone(resp.Recovered),
-		didYouMean:  strings.Clone(resp.DidYouMean),
-		facets:      cloneSessionFacets(resp.Facets),
-		expires:     now.Add(s.retention()),
+		extension:       make(chan struct{}, 1),
+		key:             key,
+		results:         resp.Results,
+		failures:        cloneSessionFailures(resp.PartialFailures),
+		total:           total,
+		totalLowerBound: resp.Availability.TotalLowerBound,
+		exhausted:       exhausted,
+		searchDepth:     searchDepth,
+		recovered:       strings.Clone(resp.Recovered),
+		didYouMean:      strings.Clone(resp.DidYouMean),
+		facets:          cloneSessionFacets(resp.Facets),
+		expires:         now.Add(s.retention()),
 	}
 	entry.retained = retainedSessionBytes(entry)
 	entry.replaceVisibleWindowLocked()

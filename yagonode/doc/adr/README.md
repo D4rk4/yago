@@ -123,5 +123,6 @@ version from `PATH`.
 | [0102](0102-request-pages-from-stored-links.md) | Request pages from stored links | Accepted |
 | [0103](0103-combine-the-transactions-of-one-ingested-page.md) | Combine the transactions of one ingested page | Accepted |
 | [0104](0104-preserve-useful-crawl-text.md) | Preserve useful crawl text | Accepted |
+| [0105](0105-preserve-user-query-conditions.md) | Preserve user query conditions | Accepted |
 | [0106](0106-align-model-evaluation-with-serving.md) | Align model evaluation with serving | Accepted |
 | [0109](0109-scale-domain-authority-graph.md) | Scale the domain authority graph | Accepted |

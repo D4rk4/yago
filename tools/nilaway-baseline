@@ -70,10 +70,10 @@ yagonode/internal/rankingtrain/evaluation.go:52:4
 yagonode/internal/searchindex/bleve_disk_complete_search.go:214:7
 yagonode/internal/searchindex/facet_frequency_synopsis.go:76:30
 yagonode/internal/searchindex/raw_requirement_positions.go:60:14
-yagonode/internal/searchindex/stored_hit_evidence.go:345:15
+yagonode/internal/searchindex/stored_hit_evidence.go:346:15
 yagonode/internal/searchindex/stored_requirement_evidence.go:208:27
 yagonode/internal/searchindex/stored_requirement_evidence.go:208:6
-yagonode/internal/searchremote/peer_response_budget.go:111:41
+yagonode/internal/searchremote/peer_response_budget.go:114:41
 yagonode/internal/snippetmark/query_matches.go:151:33
 yagonode/internal/spellcheck/symspell.go:182:10
 yagonode/internal/websearch/web_seed_admission.go:95:3

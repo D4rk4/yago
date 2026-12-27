@@ -30,26 +30,7 @@ func NewFederatedSearcher(local Searcher, remote Searcher) Searcher {
 
 func (s federatedSearcher) Search(ctx context.Context, req Request) (Response, error) {
 	if req.Source != SourceGlobal || s.remote == nil {
-		resp, err := s.local.Search(ctx, req)
-		if err != nil {
-			resp = federatedBranchFailure(
-				resp,
-				PartialFailureSourceLocalSearch,
-				federatedLocalSearchFailed,
-				err,
-			)
-			resp.Request = req
-			if len(resp.Results) > 0 {
-				return resp, nil
-			}
-			if cause := context.Cause(ctx); cause != nil {
-				return resp, fmt.Errorf("federated search: %w", cause)
-			}
-
-			return resp, errFederatedSearchUnavailable
-		}
-
-		return resp, nil
+		return s.searchLocal(ctx, req)
 	}
 
 	window := requestWindow(req)
@@ -88,10 +69,28 @@ func (s federatedSearcher) Search(ctx context.Context, req Request) (Response, e
 		remoteResp.Results,
 	)
 
-	response := Response{
-		Request: req,
-		TotalResults: federatedBranchTotal(localResp, localErr) +
+	total := federatedBranchTotal(
+		localResp,
+		localErr,
+	) + federatedBranchTotal(
+		remoteResp,
+		remote.err,
+	)
+	lowerBound := localResp.Availability.TotalLowerBound || remoteResp.Availability.TotalLowerBound
+	if lowerBound {
+		total = max(
+			len(merged),
+			federatedBranchTotal(localResp, localErr),
 			federatedBranchTotal(remoteResp, remote.err),
+		)
+		if HasVisibleQueryConditions(req) {
+			total = federatedBranchTotal(localResp, localErr)
+		}
+	}
+	response := Response{
+		Request:         req,
+		TotalResults:    total,
+		Availability:    ResultAvailability{TotalLowerBound: lowerBound},
 		Results:         offsetResults(merged, req.Offset, rankingResultLimit(req)),
 		PartialFailures: append(localResp.PartialFailures, remoteResp.PartialFailures...),
 		Facets:          localResp.Facets,
@@ -107,6 +106,28 @@ func (s federatedSearcher) Search(ctx context.Context, req Request) (Response, e
 	}
 
 	return response, nil
+}
+
+func (s federatedSearcher) searchLocal(ctx context.Context, req Request) (Response, error) {
+	resp, err := s.local.Search(ctx, req)
+	if err == nil {
+		return resp, nil
+	}
+	resp = federatedBranchFailure(
+		resp,
+		PartialFailureSourceLocalSearch,
+		federatedLocalSearchFailed,
+		err,
+	)
+	resp.Request = req
+	if len(resp.Results) > 0 {
+		return resp, nil
+	}
+	if cause := context.Cause(ctx); cause != nil {
+		return resp, fmt.Errorf("federated search: %w", cause)
+	}
+
+	return resp, errFederatedSearchUnavailable
 }
 
 func requestWindow(req Request) Request {

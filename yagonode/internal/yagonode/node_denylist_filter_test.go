@@ -162,6 +162,47 @@ func TestDenylistFilterFloorsTotalResults(t *testing.T) {
 	}
 }
 
+func TestDenylistFilterPreservesTotalRelation(t *testing.T) {
+	store := openDenylistStore(t, map[urldenylist.Kind][]string{
+		urldenylist.KindDomain: {"blocked.example"},
+	})
+	for _, tc := range []struct {
+		name         string
+		urls         []string
+		request      searchcore.Request
+		lowerBound   bool
+		wantTotal    int
+		unprovenZero bool
+	}{
+		{"some removed", []string{"https://blocked.example/", "https://ok.example/"}, searchcore.Request{}, false, 3, false},
+		{"none removed", []string{"https://ok.example/"}, searchcore.Request{}, false, 4, false},
+		{"all removed", []string{"https://blocked.example/"}, searchcore.Request{}, false, 3, false},
+		{"condition retains relation", []string{"https://blocked.example/", "https://ok.example/"}, searchcore.Request{RequiredPhrases: []string{"amber lantern"}}, true, 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := resultsResponse(4, tc.urls...)
+			input.Availability = searchcore.ResultAvailability{
+				Exhausted:       true,
+				TotalLowerBound: tc.lowerBound,
+			}
+			response, err := withDenylistFilter(
+				&fakeSearcher{resp: input},
+				store,
+			).Search(t.Context(), tc.request)
+			if err != nil || response.TotalResults != tc.wantTotal ||
+				response.Availability.TotalLowerBound != tc.lowerBound ||
+				response.UnprovenZero() != tc.unprovenZero {
+				t.Fatalf(
+					"response = %#v, unproven zero = %t, error = %v",
+					response,
+					response.UnprovenZero(),
+					err,
+				)
+			}
+		})
+	}
+}
+
 func TestDeniedPeerPagesAreNotFetched(t *testing.T) {
 	rows := make([]searchcore.Result, 0, 11)
 	for number := range 10 {

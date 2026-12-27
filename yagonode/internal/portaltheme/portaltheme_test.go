@@ -72,6 +72,29 @@ func openTheme(t *testing.T) (*portaltheme.Theme, *captureSink) {
 	return theme, sink
 }
 
+func TestDefaultResultsThemeDoesNotClaimLowerBoundZeroIsEmpty(t *testing.T) {
+	theme, _ := openTheme(t)
+	if err := theme.SetEnabled(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := theme.SaveDocument(
+		t.Context(),
+		portaltheme.PageResults,
+		portaltheme.DefaultBody(portaltheme.PageResults),
+	); err != nil {
+		t.Fatal(err)
+	}
+	body, ok := theme.Render(t.Context(), portaltheme.PageResults, map[string]any{
+		"submitted": true,
+		"results":   map[string]any{"query": "amber", "totalLowerBound": true},
+	})
+	if !ok || !strings.Contains(body, "No confirmed results are available") ||
+		strings.Contains(body, "Nothing found.") || strings.Contains(body, "0 results") ||
+		strings.Contains(body, "sources were unavailable") {
+		t.Fatalf("rendered=%t body=%s", ok, body)
+	}
+}
+
 func TestThemeStartsDisabledAndFallsBack(t *testing.T) {
 	theme, _ := openTheme(t)
 
@@ -383,7 +406,7 @@ func assertDefaultSearchPage(t *testing.T, theme *portaltheme.Theme) {
 		`<div class="brand"><b>ya</b>go</div>`,
 		"Search operators",
 		`"quoted phrase"`,
-		"prefer results where the words appear adjacently",
+		"require the words in this order",
 		`<div class="home">`,
 	})
 }

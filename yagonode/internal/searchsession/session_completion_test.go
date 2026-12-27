@@ -10,7 +10,8 @@ import (
 )
 
 type completedDeadlineSearcher struct {
-	cancel context.CancelCauseFunc
+	cancel     context.CancelCauseFunc
+	lowerBound bool
 }
 
 func (s completedDeadlineSearcher) Search(
@@ -21,12 +22,31 @@ func (s completedDeadlineSearcher) Search(
 
 	return searchcore.Response{
 		TotalResults: 3,
+		Availability: searchcore.ResultAvailability{TotalLowerBound: s.lowerBound},
 		Results: []searchcore.Result{
 			{URL: "https://example.org/first"},
 			{URL: "https://example.org/second"},
 			{URL: "https://example.org/third"},
 		},
 	}, nil
+}
+
+func TestStableWindowPreservesLowerBoundAtDeadline(t *testing.T) {
+	for _, lowerBound := range []bool{false, true} {
+		ctx, cancel := context.WithCancelCause(t.Context())
+		stable := NewStableWindow(completedDeadlineSearcher{cancel: cancel, lowerBound: lowerBound})
+		request := searchcore.Request{Query: "synthetic", Offset: 1, Limit: 1}
+		response, err := stable.Search(ctx, request)
+		cancel(nil)
+		if !errors.Is(err, context.DeadlineExceeded) ||
+			response.Availability.TotalLowerBound != lowerBound {
+			t.Fatalf("lower bound %t: response=%+v error=%v", lowerBound, response, err)
+		}
+		if len(response.Results) != 1 || response.TotalResults != 3 ||
+			response.Availability.Exhausted {
+			t.Fatalf("lower bound %t: response=%+v", lowerBound, response)
+		}
+	}
 }
 
 func TestStableWindowRetainsCompletedPageAtDeadlineWithoutCaching(t *testing.T) {

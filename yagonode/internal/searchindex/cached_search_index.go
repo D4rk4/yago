@@ -164,6 +164,9 @@ func (c *CachedSearchIndex) invalidate() {
 }
 
 func (c *CachedSearchIndex) store(key string, generation uint64, results SearchResultSet) {
+	if results.Partial {
+		return
+	}
 	probe := &cachedSearchEntry{generation: generation, key: key, results: results}
 	probe.retained = retainedSearchEntryBytes(probe)
 	c.mu.Lock()

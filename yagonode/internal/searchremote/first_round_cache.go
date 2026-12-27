@@ -48,7 +48,9 @@ func firstRoundKey(
 	evidenceBinding.request(&request)
 
 	return strings.Join(
-		append([]string{request.Form().Encode()}, evidenceBinding.rankingRequirements...),
+		append(
+			[]string{request.Form().Encode(), searchcore.QueryConditionIdentity(req)},
+			evidenceBinding.rankingRequirements...),
 		"\n",
 	)
 }

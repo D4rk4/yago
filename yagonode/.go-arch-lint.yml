@@ -309,6 +309,10 @@ vendors:
     in:
       - golang.org/x/net
       - golang.org/x/net/**
+  xtext:
+    in:
+      - golang.org/x/text
+      - golang.org/x/text/**
 
 deps:
   vault:
@@ -621,11 +625,15 @@ deps:
       - searchcore
       - querymatch
       - stopwords
+      - filetypeclass
+      - sitehost
     canUse:
       - xnet
   querymatch:
     mayDependOn:
       - querymatch
+    canUse:
+      - xtext
   queryidentifier:
     mayDependOn:
       - queryidentifier
@@ -670,6 +678,7 @@ deps:
       - readpriority
   searchindex:
     mayDependOn:
+      - querymatch
       - operationerror
       - searchindex
       - sitehost
@@ -941,6 +950,9 @@ deps:
   siteicon:
     mayDependOn:
       - siteicon
+  sitehost:
+    canUse:
+      - xnet
   searchsession:
     mayDependOn:
       - searchsession

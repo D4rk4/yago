@@ -15,6 +15,7 @@ import (
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/queryidentifier"
+	"github.com/D4rk4/yago/yagonode/internal/querymatch"
 )
 
 const analyzedTokenCacheEntries = 4096
@@ -772,46 +773,7 @@ func storedLocationCoordinate(coordinate int) uint64 {
 }
 
 func rangeStoredTokens(text string) func(func(int, int) bool) {
-	return func(yield func(int, int) bool) {
-		start := -1
-		for index, character := range text {
-			wordCharacter := unicode.IsLetter(character) || unicode.IsNumber(character) ||
-				unicode.IsMark(character) || storedApostropheContinuesWord(
-				text,
-				index,
-				character,
-				start,
-			)
-			if wordCharacter {
-				if start < 0 {
-					start = index
-				}
-				continue
-			}
-			if start >= 0 && !yield(start, index) {
-				return
-			}
-			start = -1
-		}
-		if start >= 0 {
-			yield(start, len(text))
-		}
-	}
-}
-
-func storedApostropheContinuesWord(
-	text string,
-	index int,
-	character rune,
-	start int,
-) bool {
-	if start < 0 || (character != '\'' && character != '’' && character != '＇') {
-		return false
-	}
-	_, width := utf8.DecodeRuneInString(text[index:])
-	next, _ := utf8.DecodeRuneInString(text[index+width:])
-
-	return unicode.IsLetter(next) || unicode.IsNumber(next) || unicode.IsMark(next)
+	return querymatch.SurfaceTokens(text)
 }
 
 func (m *storedEvidenceMatcher) match(token string) storedTokenEvidence {

@@ -7,7 +7,8 @@ import (
 
 func portalSearchAvailability(response searchcore.Response) publicportal.SearchAvailability {
 	return publicportal.SearchAvailability{
-		Materialized: response.Availability.Materialized,
-		Exhausted:    response.Availability.Exhausted,
+		Materialized:    response.Availability.Materialized,
+		Exhausted:       response.Availability.Exhausted,
+		TotalLowerBound: response.Availability.TotalLowerBound,
 	}
 }

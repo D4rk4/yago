@@ -40,7 +40,7 @@ const defaultSearchForm = `    <div class="brand"><b>ya</b>go</div>
     <details class="ophelp">
       <summary>Search operators</summary>
       <ul>
-<li><code>"quoted phrase"</code> — prefer results where the words appear adjacently</li>
+<li><code>"quoted phrase"</code> — require the words in this order</li>
 <li><code>-word</code> — exclude a word</li>
 <li><code>site:example.org</code> — one host only</li>
 <li><code>inurl:blog</code> — URL must contain text</li>
@@ -171,7 +171,7 @@ const defaultResultsBody = `<!doctype html>
   {{/if}}
   {{/if}}
   {{#if results.incomplete}}<p class="meta" role="status">Some enabled search sources were unavailable; {{#if results.results}}this result window may be incomplete.{{else}}no complete result set is available. Please try again.{{/if}}{{#if results.federationUnavailable}} Peer federation was unavailable for part of this search.{{/if}}{{#if results.peersFailed}} {{results.peersFailed}} identified peer response(s) failed.{{/if}}</p>{{/if}}
-  <p class="meta" role="status">{{#if results.totalResults}}Up to {{formatNumber results.totalResults}} {{pluralize results.totalResults "result" "results"}} available in this search window{{else}}{{#if results.incomplete}}No results are currently available{{else}}0 results{{/if}}{{/if}} for “{{results.query}}”{{#if elapsed}} ({{elapsed}}){{/if}}.{{#if results.results}} On this page: {{results.localCount}} from this node · {{results.peerCount}} from peers · {{results.webCount}} from the web.{{/if}}</p>
+  <p class="meta" role="status">{{#if results.totalResults}}{{#if results.totalLowerBound}}At least{{else}}Up to{{/if}} {{formatNumber results.totalResults}} {{pluralize results.totalResults "result" "results"}} available in this search window{{else}}{{#if results.incomplete}}No results are currently available{{else}}{{#if results.totalLowerBound}}No confirmed results are available{{else}}0 results{{/if}}{{/if}}{{/if}} for “{{results.query}}”{{#if elapsed}} ({{elapsed}}){{/if}}.{{#if results.results}} On this page: {{results.localCount}} from this node · {{results.peerCount}} from peers · {{results.webCount}} from the web.{{/if}}</p>
   {{#if results.unconfirmedPage}}<p class="meta" role="status">This page is beyond the confirmed result window. Retry the search or return to a previous page.</p>{{/if}}
   {{#if results.facets}}<div class="serp-grid"><aside class="facets" aria-label="Filter results">
   <details open>
@@ -212,7 +212,7 @@ const defaultResultsBody = `<!doctype html>
     {{#if reasons}}<details><summary>Why this result?</summary><ul>{{#each reasons}}<li>{{this}}</li>{{/each}}</ul></details>{{/if}}
   </li>
   {{else}}
-  {{#if results.unconfirmedPage}}{{else}}{{#if results.incomplete}}{{else}}<p class="meta" role="status">Nothing found.</p>{{/if}}{{/if}}
+  {{#if results.unconfirmedPage}}{{else}}{{#if results.incomplete}}{{else}}{{#if results.totalLowerBound}}{{else}}<p class="meta" role="status">Nothing found.</p>{{/if}}{{/if}}{{/if}}
   {{/each}}
   {{#if results.results}}</ul>{{/if}}
   {{/if}}

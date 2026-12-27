@@ -13,10 +13,18 @@ func NormalizeTextQuery(raw string) string {
 		if modifier.addModifier(token) {
 			continue
 		}
-		tokens[index] = normalizeQueryTokenDashes(token)
+		tokens[index] = normalizeQueryConditionDashes(token)
 	}
 
 	return strings.Join(tokens, " ")
+}
+
+func normalizeQueryConditionDashes(token string) string {
+	var condition ParsedQuery
+	if condition.addQueryConditions(token) && len(condition.ExcludedLiterals) > 0 {
+		return token
+	}
+	return normalizeQueryTokenDashes(token)
 }
 
 func normalizeQueryTokenDashes(token string) string {

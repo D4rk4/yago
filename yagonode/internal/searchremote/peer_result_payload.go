@@ -1,6 +1,7 @@
 package searchremote
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -112,9 +113,7 @@ func remoteResultWithMissingDisplay(
 	result searchcore.Result,
 	supplement searchcore.Result,
 ) searchcore.Result {
-	if result.Title == "" {
-		result.Title = supplement.Title
-	}
+	result.Title = cmp.Or(result.Title, supplement.Title)
 	if result.URL == "" {
 		result.URL = supplement.URL
 	}
@@ -136,6 +135,7 @@ func remoteResultWithMissingDisplay(
 	if result.Language == "" {
 		result.Language = supplement.Language
 	}
+	result.Author = cmp.Or(result.Author, supplement.Author)
 	if result.Date == "" {
 		result.Date = supplement.Date
 	}

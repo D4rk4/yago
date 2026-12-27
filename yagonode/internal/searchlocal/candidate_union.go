@@ -35,10 +35,9 @@ func (s localSearcher) searchCandidates(
 	if err != nil {
 		return searchindex.SearchResultSet{}, fmt.Errorf("strict candidates: %w", err)
 	}
-	if minimum == 0 || strictCandidateWindowFilled(strict, originalLimit, req.WithFacets) {
+	if candidateBranchComplete(strict, minimum, originalLimit, req.WithFacets) {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
-
-		return finishCandidateEvidence(ctx, evidence, deferredEvidence, req, strict)
+		return finishCandidateBranch(ctx, evidence, deferredEvidence, strictRequest, strict)
 	}
 
 	relaxedRequest := req
@@ -55,10 +54,43 @@ func (s localSearcher) searchCandidates(
 	}
 
 	set := fuseCandidateSets(strict, relaxed, originalLimit)
-	req.MinimumTermMatches = minimum
-	req.Relaxed = true
+	set = markPartialCandidateUnion(set, relaxed.Partial)
 
-	return finishCandidateEvidence(ctx, evidence, deferredEvidence, req, set)
+	return finishCandidateBranch(ctx, evidence, deferredEvidence, relaxedRequest, set)
+}
+
+func candidateBranchComplete(
+	strict searchindex.SearchResultSet,
+	minimum, limit int,
+	facets bool,
+) bool {
+	return strict.Partial || minimum == 0 || strictCandidateWindowFilled(strict, limit, facets)
+}
+
+func markPartialCandidateUnion(
+	set searchindex.SearchResultSet,
+	partial bool,
+) searchindex.SearchResultSet {
+	if partial {
+		set.Total = len(set.Results)
+		set.TotalLowerBound = true
+		set.Partial = true
+	}
+	return set
+}
+
+func finishCandidateBranch(
+	ctx context.Context,
+	evidence searchindex.SearchEvidenceSource,
+	deferred bool,
+	req searchindex.SearchRequest,
+	set searchindex.SearchResultSet,
+) (searchindex.SearchResultSet, error) {
+	retained, err := finishCandidateEvidence(ctx, evidence, deferred, req, set)
+	if set.Partial {
+		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, err)
+	}
+	return retained, err
 }
 
 func finishCandidateEvidence(
@@ -162,9 +194,10 @@ func fuseCandidateSets(
 	}
 
 	return searchindex.SearchResultSet{
-		Results: results,
-		Total:   max(relaxed.Total, len(results)),
-		Facets:  relaxed.Facets,
+		Results:         results,
+		Total:           max(relaxed.Total, len(results)),
+		TotalLowerBound: strict.TotalLowerBound || relaxed.TotalLowerBound,
+		Facets:          relaxed.Facets,
 	}
 }
 

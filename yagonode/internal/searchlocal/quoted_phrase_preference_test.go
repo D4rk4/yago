@@ -48,7 +48,7 @@ func TestPublicQuotedPhraseChangesLocalRanking(t *testing.T) {
 	if err != nil {
 		t.Fatalf("quoted Search: %v", err)
 	}
-	if len(unquotedResponse.Results) != 2 || len(quotedResponse.Results) != 2 {
+	if len(unquotedResponse.Results) != 2 || len(quotedResponse.Results) != 1 {
 		t.Fatalf(
 			"unquoted=%#v quoted=%#v",
 			unquotedResponse.Results,
@@ -60,7 +60,7 @@ func TestPublicQuotedPhraseChangesLocalRanking(t *testing.T) {
 		t.Fatalf(
 			"unquoted order=%q quoted order=%q",
 			[]string{unquotedResponse.Results[0].URL, unquotedResponse.Results[1].URL},
-			[]string{quotedResponse.Results[0].URL, quotedResponse.Results[1].URL},
+			[]string{quotedResponse.Results[0].URL},
 		)
 	}
 }
