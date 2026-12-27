@@ -29,7 +29,13 @@ func TestHTMLLowerBoundFullPageOffersNext(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
 				"http://node.test/yacysearch.html?query=amber&maximumRecords=10", nil)
-			htmlEndpoint{search: search, suggestions: newRecentQueries()}.ServeHTTP(recorder, request)
+			htmlEndpoint{
+				search:      search,
+				suggestions: newRecentQueries(),
+			}.ServeHTTP(
+				recorder,
+				request,
+			)
 			if got := strings.Contains(recorder.Body.String(), `rel="next"`); got != test.wantNext {
 				t.Fatalf("next link = %t, want %t", got, test.wantNext)
 			}

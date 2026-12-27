@@ -394,10 +394,6 @@ func parsePortalPage(raw string) int {
 	return page
 }
 
-// newPagination decides which navigation links to show for the current page. A
-// next link appears only while there are more results than the current window
-// covers and the page cap has not been reached; a previous link appears past the
-// first page.
 func newPagination(window portalSearchWindow) pagination {
 	available := window.Available
 	if window.Shown > 0 {
@@ -414,8 +410,7 @@ func newPagination(window portalSearchWindow) pagination {
 	nav := pagination{
 		Page:    window.Page,
 		HasPrev: window.Page > 1,
-		HasNext: (window.Offset+window.Shown < available ||
-			window.LowerBound && window.Shown == portalPageSize) && window.Page < portalMaxPage,
+		HasNext: portalHasNextPage(window, available),
 	}
 	if nav.HasPrev {
 		nav.PrevURL = portalPageURL(window.Query, window.Dom, previousPage)

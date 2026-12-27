@@ -385,12 +385,16 @@ func applyHTMLPagination(
 		page.HasPrev = true
 		page.PrevURL = htmlPageURL(base, params, limit, prev)
 	}
-	if offset+len(resp.Results) < resp.TotalResults ||
-		resp.Availability.TotalLowerBound && len(resp.Results) == limit {
+	if htmlHasNextPage(resp, offset, limit) {
 		page.HasNext = true
 		page.NextURL = htmlPageURL(base, params, limit, offset+limit)
 	}
 	page.PageLinks = htmlNumberedPages(base, params, resp, page.Page, limit)
+}
+
+func htmlHasNextPage(resp searchcore.Response, offset, limit int) bool {
+	return offset+len(resp.Results) < resp.TotalResults ||
+		resp.Availability.TotalLowerBound && len(resp.Results) == limit
 }
 
 // htmlNumberedPages builds up to htmlPagerWindow numbered links around the

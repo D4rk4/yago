@@ -53,7 +53,11 @@ func TestStoredTextConditions(t *testing.T) {
 		{"excluded joined present", SearchRequest{ExcludedLiterals: []string{"a/b"}}, false},
 		{"excluded joined absent", SearchRequest{ExcludedLiterals: []string{"a&c"}}, true},
 		{"excluded symbol distinct", SearchRequest{ExcludedLiterals: []string{"c++"}}, true},
-		{"excluded exact version distinct", SearchRequest{ExcludedLiterals: []string{"1.2.3"}}, true},
+		{
+			"excluded exact version distinct",
+			SearchRequest{ExcludedLiterals: []string{"1.2.3"}},
+			true,
+		},
 		{
 			"excluded symbol case insensitive",
 			SearchRequest{ExcludedLiterals: []string{"C#"}},
@@ -171,7 +175,8 @@ func TestDiskTextConditionBudgetReturnsConfirmedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if complete.Partial || !complete.TotalLowerBound || len(complete.Results) != 4 || complete.Total != 4 {
+	if complete.Partial || !complete.TotalLowerBound || len(complete.Results) != 4 ||
+		complete.Total != 4 {
 		t.Fatalf("complete = %#v", complete)
 	}
 }

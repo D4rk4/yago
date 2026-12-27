@@ -92,7 +92,11 @@ func (scan *textConditionScan) result() SearchResultSet {
 		}
 	}
 	if scan.lookahead {
-		return SearchResultSet{Results: scan.results, Total: len(scan.results), TotalLowerBound: true}
+		return SearchResultSet{
+			Results:         scan.results,
+			Total:           len(scan.results),
+			TotalLowerBound: true,
+		}
 	}
 	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
 }

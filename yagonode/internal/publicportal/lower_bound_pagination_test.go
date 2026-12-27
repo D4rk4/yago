@@ -9,7 +9,10 @@ import (
 func TestPortalLowerBoundFullPageOffersNext(t *testing.T) {
 	results := make([]SearchResult, portalPageSize)
 	for index := range results {
-		results[index] = SearchResult{Title: fmt.Sprintf("result-%d", index), URL: fmt.Sprintf("https://example.test/%d", index)}
+		results[index] = SearchResult{
+			Title: fmt.Sprintf("result-%d", index),
+			URL:   fmt.Sprintf("https://example.test/%d", index),
+		}
 	}
 	for _, test := range []struct {
 		name       string
@@ -24,8 +27,14 @@ func TestPortalLowerBoundFullPageOffersNext(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			source := &fakeSource{results: SearchResults{
-				Query: "amber", TotalResults: len(test.results), Results: test.results,
-				Availability: SearchAvailability{Materialized: len(test.results), Exhausted: test.exhausted, TotalLowerBound: test.lowerBound},
+				Query:        "amber",
+				TotalResults: len(test.results),
+				Results:      test.results,
+				Availability: SearchAvailability{
+					Materialized:    len(test.results),
+					Exhausted:       test.exhausted,
+					TotalLowerBound: test.lowerBound,
+				},
 			}}
 			_, body := get(t, New(source, false), "/?q=amber")
 			if got := strings.Contains(body, `rel="next"`); got != test.wantNext {

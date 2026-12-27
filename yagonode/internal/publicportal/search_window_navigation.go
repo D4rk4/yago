@@ -13,6 +13,11 @@ type portalSearchWindow struct {
 	LowerBound bool
 }
 
+func portalHasNextPage(window portalSearchWindow, available int) bool {
+	return (window.Offset+window.Shown < available ||
+		window.LowerBound && window.Shown == portalPageSize) && window.Page < portalMaxPage
+}
+
 func redirectPortalSearchWindow(
 	w http.ResponseWriter,
 	r *http.Request,
