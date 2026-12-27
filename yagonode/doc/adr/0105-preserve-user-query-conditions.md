@@ -46,8 +46,13 @@ Use the existing index to retrieve candidates. Verify required and excluded
 conditions against stored text before admission. Preserve the conditions in
 relaxed and fuzzy retrieval. Keep expansion terms optional. Without facets,
 stop after the requested rows and one confirmed lookahead row. Mark the total
-as a lower bound. This stop is not a failure. A budget end returns confirmed
-rows with partial coverage and a lower-bound total.
+as a lower bound. This stop is not a failure. If the caller has a deadline,
+the scan budget is the smaller of five seconds and three quarters of the
+remaining time. Without a caller deadline, the scan budget is five seconds.
+A budget end returns confirmed rows with partial coverage and a lower-bound
+total. A caller cancellation or document read failure remains an error. An
+empty conditional window that remains open does not prove that no matches
+exist. Ordinary queries keep their previous total calculations.
 
 Send peer-compatible words and apply user conditions after peer retrieval.
 A peer row must show a required phrase in its title or snippet when page checks

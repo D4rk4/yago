@@ -28,6 +28,7 @@ a negative condition is absent from an unchecked body. A confirmed page can
 produce a snippet from a different passage.
 
 A lower-bound total states the minimum number of confirmed matches. Normal
-lookahead is not a search failure. A stop-word-only phrase can scan the whole
+lookahead is not a search failure. An empty conditional window that remains open
+does not prove that no matches exist. A stop-word-only phrase can scan the whole
 index and reach the search budget. Existing indexes do not need a rebuild for
 these conditions.

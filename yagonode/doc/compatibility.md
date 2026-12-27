@@ -114,8 +114,10 @@ A normal bounded lookahead can report a lower-bound total without a failure.
 The portal labels that count as at least the reported value. YaCy JSON, RSS,
 and HTML use the `X-Yago-Total-Relation: lower-bound` header for this case.
 A stop-word-only phrase can scan the full local index. A search budget end
-marks the confirmed results as partial. Existing indexes remain usable without
-a rebuild for these conditions.
+marks the confirmed results as partial. An empty conditional window that remains
+open does not prove that no matches exist. Ordinary queries keep their previous
+total calculations. Existing indexes remain usable without a rebuild for these
+conditions.
 
 | Surface | Path | Methods | Status | Behavior |
 | --- | --- | --- | --- | --- |
