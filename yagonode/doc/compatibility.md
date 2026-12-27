@@ -86,12 +86,14 @@ Exclusions treat the bare and `www.` forms as equivalent. Tavily
 `exclude_domains` uses the same exclusion rule and merges with `-site:`.
 An exclusion wins when it overlaps an inclusion.
 
-A closed quoted phrase requires its words in order in one field. Punctuation
-between adjacent words is allowed. A negative quoted phrase excludes the whole
-phrase, not each word. A phrase cannot cross field boundaries. An unclosed
-positive quote does not create a required phrase. An unclosed negative quote
-excludes the remaining ordinary words. A negative joined token excludes its
-whole joined form, not its individual words.
+Straight single and double quotes delimit phrases. Typographic quotes separate
+ordinary words. A single-quoted group with one word remains ordinary. A closed
+phrase requires its words in order in one field. Punctuation between adjacent
+words is allowed. A negative quoted phrase excludes the whole phrase, not each
+word. A phrase cannot cross field boundaries. An unclosed positive quote does
+not create a required phrase. An unclosed negative quote excludes the remaining
+ordinary words. A negative joined word excludes its adjacent words, not each
+word separately. Dotted numbers and symbol literals use exact matching.
 
 Negative `inurl:`, `tld:`, `filetype:`, `language:`, and `author:` modifiers
 exclude matching values. Unknown language does not match a language exclusion.
@@ -111,8 +113,10 @@ rejects a row. A kept row does not prove that the condition is absent from an
 unchecked page body.
 
 A normal bounded lookahead can report a lower-bound total without a failure.
-The portal labels that count as at least the reported value. YaCy JSON, RSS,
-and HTML use the `X-Yago-Total-Relation: lower-bound` header for this case.
+The total counts matching documents before duplicate consolidation. The portal
+labels that count as at least the reported value. A full portal or YaCy HTML
+page with a lower-bound total offers the next page. YaCy JSON, RSS, and HTML
+use the `X-Yago-Total-Relation: lower-bound` header for this case.
 A stop-word-only phrase can scan the full local index. A search budget end
 marks the confirmed results as partial. An empty conditional window that remains
 open does not prove that no matches exist. Ordinary queries keep their previous

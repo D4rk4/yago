@@ -7,12 +7,14 @@ optional and is disabled by default.
 
 ## Search conditions
 
-Put a phrase in quotes to require its words in order in one field. Use a minus
-before a quoted phrase to exclude that phrase. Punctuation between adjacent
-words is allowed. A negative joined token excludes the complete condition, not
-its separate words. A sole one-character word remains searchable. Some
-lowercase one-character words inside longer queries remain optional and do not
-change ranking.
+Put a phrase in straight single or double quotes to require its words in order
+in one field. Typographic quotes separate ordinary words. A single-quoted group
+with one word remains ordinary. Use a minus before a quoted phrase to exclude
+that phrase. Punctuation between adjacent words is allowed. A negative joined
+word excludes its adjacent words, not each word separately. Dotted numbers and
+symbol literals use exact matching. A sole one-character word remains
+searchable. Some lowercase one-character words inside longer queries remain
+optional and do not change ranking.
 
 A positive `site:` selects the exact host and its `www.` form. A negative
 `-site:` excludes the host family, including subdomains. Bare and `www.` forms
@@ -27,8 +29,9 @@ page checks can also confirm them from page text. A kept row does not prove that
 a negative condition is absent from an unchecked body. A confirmed page can
 produce a snippet from a different passage.
 
-A lower-bound total states the minimum number of confirmed matches. Normal
-lookahead is not a search failure. An empty conditional window that remains open
-does not prove that no matches exist. A stop-word-only phrase can scan the whole
-index and reach the search budget. Existing indexes do not need a rebuild for
-these conditions.
+A lower-bound total states the minimum number of confirmed matching documents
+before duplicate consolidation. Normal lookahead is not a search failure. A full
+page with a lower-bound total offers the next page. An empty conditional window
+that remains open does not prove that no matches exist. A stop-word-only phrase
+can scan the whole index and reach the search budget. Existing indexes do not
+need a rebuild for these conditions.

@@ -20,17 +20,21 @@ use word hashes and do not index one-character words with longer query words.
 
 ## Decision
 
-Keep user conditions separate from the peer word selection. Require a closed
-positive quoted phrase in one field value. Exclude a closed negative phrase as a
-whole. Match ordered adjacent words with Unicode normalization and case folding.
-Allow punctuation between those words. Do not join text across field values.
-An unclosed positive quote is not a phrase. An unclosed negative quote excludes
-the remaining ordinary words.
+Keep user conditions separate from the peer word selection. Only straight single
+and double quotes delimit phrases. Typographic quotes separate ordinary words.
+Require a closed positive phrase in one field value. A single-quoted group with
+one word remains ordinary. Exclude a closed negative phrase as a whole. Match
+ordered adjacent words with Unicode normalization and case folding. Allow
+punctuation between those words. Do not join text across field values. An
+unclosed positive quote is not a phrase. An unclosed negative quote excludes the
+remaining ordinary words. An excluded joined word without an exact literal
+shape also excludes its words when they are adjacent.
 
 Preserve significant one-character words, numbers, and joined token forms.
 A sole one-character word remains searchable. An initial uppercase letter is
 required when the existing multilingual stop-word set does not include it.
-A bare word does not match only its `#` or `+` form. Some lowercase
+A required short word needs presence, not adjacency, so `model 4` can match
+`model 5 with 4 GB`. A bare word does not match only its `#` or `+` form. Some lowercase
 one-character words inside longer queries remain optional. They do not change
 ranking. An experiment added those words to the optional expansion path. It did
 not improve recall on 600 queries. It reduced English NDCG@10 for one query.
@@ -52,7 +56,9 @@ remaining time. Without a caller deadline, the scan budget is five seconds.
 A budget end returns confirmed rows with partial coverage and a lower-bound
 total. A caller cancellation or document read failure remains an error. An
 empty conditional window that remains open does not prove that no matches
-exist. Ordinary queries keep their previous total calculations.
+exist. The memory index materializes these requests and gives an exact total
+without the disk scan bound. Totals count matching documents before duplicate
+consolidation. Ordinary queries keep their previous total calculations.
 
 Send peer-compatible words and apply user conditions after peer retrieval.
 A peer row must show a required phrase in its title or snippet when page checks
@@ -77,9 +83,11 @@ the YaCy JSON and RSS body shapes unchanged.
 
 ## Consequences
 
-Existing indexes remain usable without a schema change. Phrase checks can read
-full stored documents. A stop-word-only phrase can scan the complete index.
-The search budget can therefore end before the scan completes.
+Existing indexes remain usable without a schema change. Some precomposed and
+decomposed forms remain separate in candidate analysis, and their equivalence
+requires a new index mapping. Phrase checks can read full stored documents. A
+stop-word-only phrase can scan the complete index. The search budget can
+therefore end before the scan completes.
 
 On 20,000 synthetic disk documents, a frequent phrase returned ten rows after
 11 document loads. Its p50 was 11.336 ms and its p95 was 30.470 ms. The
