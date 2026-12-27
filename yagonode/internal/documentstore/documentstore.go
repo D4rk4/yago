@@ -8,7 +8,9 @@ import (
 )
 
 type Document struct {
-	ExtractionGeneration        uint64 `json:",omitempty"`
+	ExtractionGeneration        uint64   `json:",omitempty"`
+	Origin                      string   `json:",omitempty"`
+	PeerIdentities              []string `json:",omitempty"`
 	CanonicalURL                string
 	NormalizedURL               string
 	Title                       string
@@ -138,7 +140,7 @@ type Receipt struct {
 	CommittedDocuments []Document
 }
 
-func Open(v *vault.Vault) (DocumentDirectory, DocumentReceiver, error) {
+func Open(v *vault.Vault) (DocumentDirectory, DocumentLineageReceiver, error) {
 	legacyDocuments, orderedDocuments, documentLocations, documentAdmissions, err := registerDocumentCollections(
 		v,
 	)

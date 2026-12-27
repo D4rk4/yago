@@ -29,6 +29,7 @@ func orderedPeerSearchResults(results []peerSearchResult) []peerSearchResult {
 func fusePeerRankings(peerRankings [][]searchcore.Result) []searchcore.Result {
 	fused := searchcore.FuseByReciprocalRank(peerRankings...)
 	fused = retainStrongestRemotePayloads(fused, peerRankings)
+	fused = retainPeerIdentities(fused, peerRankings)
 	for index := range fused {
 		fused[index].Evidence = fused[index].Evidence.With(
 			searchcore.SignalPeerReputation,
@@ -50,6 +51,7 @@ func fuseWeightedPeerRankings(
 	}
 	fused := searchcore.FuseByReciprocalRank(peerRankings...)
 	fused = retainStrongestRemotePayloads(fused, peerRankings)
+	fused = retainPeerIdentities(fused, peerRankings)
 	weightedScores := make(map[string]float64, len(fused))
 	weightedSupport := make(map[string]float64, len(fused))
 	reputationNumerators := make(map[string]float64, len(fused))

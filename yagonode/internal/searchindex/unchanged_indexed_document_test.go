@@ -67,6 +67,7 @@ func observeDocumentShard(index *BleveDiskIndex, id string) *observedDocumentSha
 
 func TestUnchangedIndexedDocumentSurvivesReopen(t *testing.T) {
 	document := batchDoc("https://example.org/stable", "original")
+	document.FetchedAt = time.Unix(1, 0)
 	directory := newFakeDocumentDirectory(document)
 	path := t.TempDir()
 	index, err := NewBleveDiskIndex(t.Context(), path, directory, nil)

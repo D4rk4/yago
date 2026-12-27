@@ -120,11 +120,27 @@ and `timezoneOffset` remain accepted compatibility fields without an RWI-layer
 signal.
 
 Validated remote result metadata can enter the operator-controlled asynchronous
-document/full-text cache without overwriting local crawls. Unlike Java YaCy,
-the node does not persist the response's attached RWI into its local exchange
-vault because that row lacks durable peer provenance and expiry. It also does
-not use peer `references` as ranking or expansion input; accepting those hints
-would let an unverified peer alter query semantics without another evidence
+document/full-text cache without overwriting an existing document. A cached copy
+keeps at most 64 stable supplier identities, each at most 256 bytes. A copy
+without a stable supplier has unknown origin. A later successful page download
+replaces the copy and clears its suppliers. A copy without a fetch time remains
+eligible for crawl seeding.
+
+Federation gives a cached copy and its live suppliers one combined vote when all
+stored suppliers returned the result. It uses the larger list contribution.
+A stored supplier absent from the live row gives the local list an independent
+vote. A downloaded page also has an independent vote. A live peer row supplies
+the text ahead of a cached copy. A first-seen bound selects the stored copy.
+A downloaded page supplies the text ahead of a peer row. Morphology passes
+count distinct identified peers once each without changing result scores.
+An old record with a fetch time is a page. An old record without a fetch time
+has unknown origin and keeps its local text. A new crawl delivery is a page
+even when its fetch time is absent.
+
+Unlike Java YaCy, the node does not persist the response's attached RWI into its
+local exchange vault. That row lacks durable peer provenance and expiry. The
+node does not use peer `references` as ranking or expansion input. Those hints
+could let an unverified peer change query semantics without another evidence
 boundary.
 
 Inbound compact seeds remain wire-compatible but are decoded under fixed limits:

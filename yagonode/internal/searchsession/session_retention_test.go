@@ -17,6 +17,8 @@ func TestRetainedSessionBytesAccountsCompletePayload(t *testing.T) {
 	matches[0] = searchcore.QueryMatch{Start: 0, End: 1}
 	results := make([]searchcore.Result, 1, 2)
 	results[0] = searchcore.Result{
+		Origin:             "peer",
+		PeerIdentities:     []string{"hash:AAAAAAAAAAAA"},
 		DocumentID:         "x",
 		Analyzer:           "x",
 		Title:              "x",
@@ -58,7 +60,7 @@ func TestRetainedSessionBytesAccountsCompletePayload(t *testing.T) {
 	want := int(retainedSessionWidth + retainedListElementWidth)
 	want += 3
 	want += cap(results) * int(retainedResultWidth)
-	want += 21
+	want += 21 + len("peer") + len("hash:AAAAAAAAAAAA") + int(retainedStringWidth)
 	want += cap(images)*int(retainedResultImageWidth) + 2
 	want += cap(matches) * int(retainedQueryMatchWidth)
 	want += cap(matches) * int(retainedQueryMatchWidth)

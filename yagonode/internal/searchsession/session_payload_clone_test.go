@@ -45,12 +45,12 @@ func TestStableWindowDetachesAndIsolatesCompletePayload(t *testing.T) {
 		Results: []searchcore.Result{{
 			Title:            short,
 			URL:              "https://example.test/",
+			Origin:           "peer",
+			PeerIdentities:   []string{"hash:AAAAAAAAAAAA"},
 			Images:           []searchcore.ResultImage{{URL: "image", Alt: "alt"}},
 			QueryMatches:     []searchcore.QueryMatch{{Start: 1, End: 2}},
 			BodyQueryMatches: []searchcore.QueryMatch{{Start: 3, End: 4}},
-			FieldScores: map[string]float64{
-				"body": 1,
-			},
+			FieldScores:      map[string]float64{"body": 1},
 			FieldTermPositions: map[string]map[string][]int{
 				"body": {"term": {1, 2}},
 			},
@@ -78,6 +78,7 @@ func TestStableWindowDetachesAndIsolatesCompletePayload(t *testing.T) {
 		t.Fatalf("detached session/bytes = %#v/%d", entry, entry.retained)
 	}
 	first.Results[0].Title = "changed"
+	first.Results[0].PeerIdentities[0] = "hash:BBBBBBBBBBBB"
 	first.Results[0].Images[0].URL = "changed"
 	first.Results[0].QueryMatches[0].Start = 9
 	first.Results[0].BodyQueryMatches[0].Start = 9
@@ -85,6 +86,7 @@ func TestStableWindowDetachesAndIsolatesCompletePayload(t *testing.T) {
 	first.Results[0].FieldTermPositions["body"]["term"][0] = 9
 	first.PartialFailures[0].Reason = "changed"
 	first.Facets[0].Terms[0].Term = "changed"
+	inner.response.Results[0].PeerIdentities[0] = "hash:CCCCCCCCCCCC"
 	inner.response.Results[0].Images[0].Alt = "changed"
 	inner.response.Results[0].QueryMatches[0].End = 9
 	inner.response.Results[0].BodyQueryMatches[0].End = 9
@@ -95,9 +97,11 @@ func TestStableWindowDetachesAndIsolatesCompletePayload(t *testing.T) {
 
 	cached := entry.respond(req)
 	result := cached.Results[0]
-	if result.Title != short || result.Images[0] != (searchcore.ResultImage{
-		URL: "image", Alt: "alt",
-	}) || result.QueryMatches[0] != (searchcore.QueryMatch{Start: 1, End: 2}) ||
+	if result.Title != short || result.Origin != "peer" ||
+		len(result.PeerIdentities) != 1 || result.PeerIdentities[0] != "hash:AAAAAAAAAAAA" ||
+		result.Images[0] != (searchcore.ResultImage{
+			URL: "image", Alt: "alt",
+		}) || result.QueryMatches[0] != (searchcore.QueryMatch{Start: 1, End: 2}) ||
 		result.BodyQueryMatches[0] != (searchcore.QueryMatch{Start: 3, End: 4}) ||
 		result.FieldScores["body"] != 1 ||
 		result.FieldTermPositions["body"]["term"][0] != 1 ||

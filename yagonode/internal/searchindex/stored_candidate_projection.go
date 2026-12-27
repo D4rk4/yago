@@ -32,6 +32,8 @@ const (
 )
 
 type storedCandidateProjection struct {
+	Origin                 string                               `json:"o,omitempty"`
+	PeerIdentities         []string                             `json:"pi,omitempty"`
 	Title                  string                               `json:"t,omitempty"`
 	Snippet                string                               `json:"s,omitempty"`
 	ClusterID              string                               `json:"c,omitempty"`
@@ -114,8 +116,9 @@ func newStoredCandidateProjection(doc documentstore.Document) storedCandidatePro
 		doc.ContentType,
 		maximumStoredCandidateContentTypeBytes,
 	)
-
 	return storedCandidateProjection{
+		Origin:                 storedCandidateOrigin(doc, contentType),
+		PeerIdentities:         append([]string(nil), doc.PeerIdentities...),
 		Title:                  title,
 		Snippet:                lead,
 		ClusterID:              boundedStoredCandidateClusterID(doc.ClusterID),
@@ -139,6 +142,21 @@ func newStoredCandidateProjection(doc documentstore.Document) storedCandidatePro
 		HasImages:              len(doc.Images) > 0,
 		Images:                 boundedStoredCandidateImages(doc.Images),
 	}
+}
+
+func storedCandidateOrigin(document documentstore.Document, contentType string) string {
+	origin := documentstore.DocumentOrigin(document)
+	if origin == documentstore.ContentOriginPage && contentType != "" {
+		return ""
+	}
+	return origin
+}
+
+func (p storedCandidateProjection) documentOrigin() string {
+	if p.Origin == "" && p.ContentType != "" {
+		return documentstore.ContentOriginPage
+	}
+	return p.Origin
 }
 
 func boundedStoredCandidateString(value string, maximumBytes int) (string, bool) {
@@ -227,6 +245,8 @@ func (p storedCandidateProjection) document(hitID string) documentstore.Document
 	}
 
 	return documentstore.Document{
+		Origin:            p.documentOrigin(),
+		PeerIdentities:    append([]string(nil), p.PeerIdentities...),
 		NormalizedURL:     hitID,
 		Title:             p.Title,
 		ExtractedText:     p.Snippet,

@@ -142,6 +142,15 @@ type fakeDocReceiver struct {
 	received []documentstore.Document
 }
 
+func (*fakeDocReceiver) ReserveDocumentLineages(
+	context.Context,
+	[]string,
+) (documentstore.DocumentLineageReservation, error) {
+	return nil, nil
+}
+
+func (*fakeDocReceiver) ReleaseDocumentLineages(documentstore.DocumentLineageReservation) {}
+
 func (f *fakeDocReceiver) Receive(
 	_ context.Context,
 	docs []documentstore.Document,

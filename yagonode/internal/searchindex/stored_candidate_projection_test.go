@@ -84,6 +84,7 @@ func TestBleveDiskCandidateSearchUsesOnlyStoredProjection(t *testing.T) {
 	}
 	got := result.Results[0]
 	if got.URL != eligible.NormalizedURL || got.Title != eligible.Title ||
+		got.Origin != documentstore.ContentOriginPage ||
 		got.RawContent != "" || got.Size != len(body) || got.Quality != 0.75 ||
 		got.Author != "Ada Lovelace" || got.PublishedDate != published ||
 		len(got.Images) != maximumStoredCandidateImages {

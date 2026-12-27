@@ -186,8 +186,10 @@ func retainStrongestRemotePayloads(
 }
 
 func fuseRemoteVariantRankings(rankings [][]searchcore.Result) []searchcore.Result {
-	return retainStrongestRemotePayloads(
-		searchcore.FuseByReciprocalRank(rankings...),
+	fused := retainStrongestRemotePayloads(
+		searchcore.FuseRankingPasses(rankings...),
 		rankings,
 	)
+	fused = retainVariantPeerSupport(fused, rankings)
+	return retainPeerIdentities(fused, rankings)
 }

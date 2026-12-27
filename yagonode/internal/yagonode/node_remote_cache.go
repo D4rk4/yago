@@ -2,6 +2,7 @@ package yagonode
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
@@ -24,7 +25,7 @@ type remoteResultStore interface {
 // full page is never clobbered by a lighter remote stub (YaCy commit 796770e).
 type remoteIndexCache struct {
 	directory documentstore.DocumentDirectory
-	receiver  documentstore.DocumentReceiver
+	receiver  documentstore.DocumentLineageReceiver
 	index     searchindex.SearchIndex
 	now       func() time.Time
 	admission growthAdmission
@@ -48,6 +49,16 @@ func newRemoteIndexCache(
 }
 
 func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result) {
+	results = reservableRemoteResults(results)
+	reservation, ok := c.reserveRemoteLineages(ctx, results)
+	if !ok {
+		return
+	}
+	defer c.receiver.ReleaseDocumentLineages(reservation)
+	c.storeReserved(ctx, results)
+}
+
+func (c remoteIndexCache) storeReserved(ctx context.Context, results []searchcore.Result) {
 	docs := c.uncachedRemoteDocuments(ctx, results)
 	if len(docs) == 0 {
 		return
@@ -59,6 +70,9 @@ func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result
 	if err != nil || receipt.Busy {
 		return
 	}
+	if receipt.CommittedDocuments != nil {
+		docs = receipt.CommittedDocuments
+	}
 	c.indexCachedDocuments(ctx, docs)
 }
 
@@ -67,12 +81,14 @@ func (c remoteIndexCache) store(ctx context.Context, results []searchcore.Result
 // findable by the words the peer already indexed; the store bounds the text.
 func remoteResultDocument(result searchcore.Result, now time.Time) documentstore.Document {
 	return documentstore.Document{
-		CanonicalURL:  result.URL,
-		NormalizedURL: result.URL,
-		Title:         result.Title,
-		ExtractedText: result.Snippet,
-		Language:      result.Language,
-		IndexedAt:     now,
+		Origin:         remoteResultOrigin(result),
+		PeerIdentities: slices.Clone(result.PeerIdentities),
+		CanonicalURL:   result.URL,
+		NormalizedURL:  result.URL,
+		Title:          result.Title,
+		ExtractedText:  result.Snippet,
+		Language:       result.Language,
+		IndexedAt:      now,
 	}
 }
 

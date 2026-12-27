@@ -369,6 +369,7 @@ func normalizedDocument(doc Document) Document {
 	}
 	doc.ExtractedText = boundedText(doc.ExtractedText)
 	doc.ContentSafety = normalizedContentSafetyEvidence(doc.ContentSafety)
+	doc = normalizedDocumentOrigin(doc)
 	doc.Headings = append([]string(nil), doc.Headings...)
 	doc.Outlinks = append([]string(nil), doc.Outlinks...)
 	doc.Inlinks = append([]AnchorText(nil), doc.Inlinks...)

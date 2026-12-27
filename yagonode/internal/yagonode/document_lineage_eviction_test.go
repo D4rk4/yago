@@ -506,7 +506,7 @@ func TestNewDocumentLineageEvictorRequiresDocumentDeletion(t *testing.T) {
 	documents := &lineageDocumentScript{docs: map[string]documentstore.Document{}}
 	got := newDocumentLineageEvictor(nodeStorage{
 		documentDirectory: documents,
-		documentReceiver:  documents,
+		documentReceiver:  &fakeDocReceiver{},
 	})
 	if got == nil {
 		t.Fatal("document lineage evictor missing")

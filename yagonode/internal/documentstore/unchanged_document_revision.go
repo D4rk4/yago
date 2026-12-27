@@ -31,6 +31,7 @@ func classifiedDocumentRevision(
 	case !found:
 		revision.kind = documentRevisionFirst
 	case sameDurableDocument(previous, incoming):
+		revision.document.Origin = previous.Origin
 		revision.document.FetchedAt = previous.FetchedAt
 		revision.document.IndexedAt = previous.IndexedAt
 		revision.kind = documentRevisionUnchanged
@@ -42,7 +43,8 @@ func classifiedDocumentRevision(
 }
 
 func sameDurableDocument(previous Document, incoming Document) bool {
-	return previous.ContentHash == incoming.ContentHash &&
+	return sameDocumentOrigin(previous, incoming) &&
+		previous.ContentHash == incoming.ContentHash &&
 		previous.ExtractionGeneration == incoming.ExtractionGeneration &&
 		previous.CanonicalURL == incoming.CanonicalURL &&
 		previous.NormalizedURL == incoming.NormalizedURL &&
@@ -53,10 +55,7 @@ func sameDurableDocument(previous Document, incoming Document) bool {
 		previous.Language == incoming.Language &&
 		previous.ContentType == incoming.ContentType &&
 		previous.FetchStatus == incoming.FetchStatus &&
-		previous.PublishedAt.Equal(incoming.PublishedAt) &&
-		previous.ModifiedAt.Equal(incoming.ModifiedAt) &&
-		previous.FirstSeenAt.Equal(incoming.FirstSeenAt) &&
-		previous.ContentChangedAt.Equal(incoming.ContentChangedAt) &&
+		sameDocumentDates(previous, incoming) &&
 		previous.DateConfidence == incoming.DateConfidence &&
 		previous.DateSource == incoming.DateSource &&
 		previous.ClusterID == incoming.ClusterID &&
@@ -69,4 +68,11 @@ func sameDurableDocument(previous Document, incoming Document) bool {
 		slices.Equal(previous.OutboundAnchors, incoming.OutboundAnchors) &&
 		slices.Equal(previous.Images, incoming.Images) &&
 		maps.Equal(previous.Metadata, incoming.Metadata)
+}
+
+func sameDocumentDates(previous, incoming Document) bool {
+	return previous.PublishedAt.Equal(incoming.PublishedAt) &&
+		previous.ModifiedAt.Equal(incoming.ModifiedAt) &&
+		previous.FirstSeenAt.Equal(incoming.FirstSeenAt) &&
+		previous.ContentChangedAt.Equal(incoming.ContentChangedAt)
 }

@@ -15,6 +15,8 @@ func TestRetainedSearchEntryBytesAccountsCompletePayload(t *testing.T) {
 	images[0] = ResultImage{URL: "x", Alt: "x"}
 	results := make([]SearchResult, 1, 2)
 	results[0] = SearchResult{
+		Origin:             "peer",
+		PeerIdentities:     []string{"hash:AAAAAAAAAAAA"},
 		DocumentID:         "x",
 		ClusterID:          "x",
 		RepresentativeURL:  "x",
@@ -45,7 +47,7 @@ func TestRetainedSearchEntryBytesAccountsCompletePayload(t *testing.T) {
 	want := int(retainedSearchEntryWidth + retainedSearchListElementWidth)
 	want++
 	want += cap(results) * int(retainedSearchResultWidth)
-	want += 14
+	want += 14 + len("peer") + len("hash:AAAAAAAAAAAA") + int(retainedSearchStringWidth)
 	want += cap(images)*int(retainedSearchImageWidth) + 2
 	want += cap(matches) * int(retainedSearchQueryMatchWidth)
 	want += retainedSearchMapBytes + retainedSearchMapEntryBytes + 1

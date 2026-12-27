@@ -216,6 +216,8 @@ func TestCachedSearchIndexPreservesFacetsAndNestedMutationIsolation(t *testing.T
 		}},
 		Results: []SearchResult{{
 			URL:                         "https://example.org/",
+			Origin:                      "peer",
+			PeerIdentities:              []string{"hash:AAAAAAAAAAAA"},
 			EvidenceRequirementOrdinals: []int{0, 2},
 			BodyQueryMatches:            []TextQueryMatch{{Start: 2, End: 4}},
 			FieldScores:                 map[string]float64{"body": 1.5},
@@ -467,6 +469,7 @@ func mutateCachedResult(set SearchResultSet) {
 	set.Facets[0].Name = "changed"
 	set.Facets[0].Terms[0] = FacetTerm{Term: "changed", Count: 99}
 	set.Results[0].URL = "https://changed.example/"
+	set.Results[0].PeerIdentities[0] = "hash:BBBBBBBBBBBB"
 	set.Results[0].BodyQueryMatches[0].Start = 99
 	set.Results[0].EvidenceRequirementOrdinals[0] = 99
 	set.Results[0].FieldScores["body"] = 99
@@ -485,7 +488,8 @@ func assertOriginalCachedResult(t *testing.T, set SearchResultSet) {
 		t.Fatalf("facets = %#v", set.Facets)
 	}
 	result := set.Results[0]
-	if result.URL != "https://example.org/" ||
+	if result.URL != "https://example.org/" || result.Origin != "peer" ||
+		!reflect.DeepEqual(result.PeerIdentities, []string{"hash:AAAAAAAAAAAA"}) ||
 		!reflect.DeepEqual(result.EvidenceRequirementOrdinals, []int{0, 2}) ||
 		!reflect.DeepEqual(result.BodyQueryMatches, []TextQueryMatch{{Start: 2, End: 4}}) ||
 		result.FieldScores["body"] != 1.5 ||
