@@ -1,10 +1,38 @@
 package websearch
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 )
+
+type joinedExclusionProvider struct {
+	query string
+}
+
+func (provider *joinedExclusionProvider) Search(_ context.Context, query string, _ int) ([]Result, error) {
+	provider.query = query
+	if strings.Contains(query, "-real -time") {
+		return nil, nil
+	}
+	return []Result{
+		{URL: "https://example.test/nonadjacent", Title: "amber real guide time"},
+		{URL: "https://example.test/joined", Title: "amber real-time guide"},
+		{URL: "https://example.test/adjacent", Title: "amber real time guide"},
+	}, nil
+}
+
+func TestWebNegativeJoinedTokenKeepsNonadjacentWords(t *testing.T) {
+	provider := &joinedExclusionProvider{}
+	request := searchcore.RequestWithParsedQuery(searchcore.Request{Query: "amber -real-time", Limit: 10})
+	response, err := NewParallelSearcher(&stubSearcher{}, provider, enabled).Search(t.Context(), request)
+	if err != nil || provider.query != "amber -real-time" || len(response.Results) != 1 ||
+		response.Results[0].URL != "https://example.test/nonadjacent" {
+		t.Fatalf("query = %q, results = %+v, error = %v", provider.query, response.Results, err)
+	}
+}
 
 func TestWebProviderPreservesNegativeJoinedTokens(t *testing.T) {
 	for _, test := range []struct {
