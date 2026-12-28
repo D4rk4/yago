@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -173,46 +172,22 @@ func benchmarkSyntheticPath() string {
 	)
 }
 
-func benchmarkInputIdentity(t *testing.T, answers benchmarkAnswers) string {
+func benchmarkInputIdentity(
+	t *testing.T,
+	set searchbenchmark.JudgedSet,
+	answers benchmarkAnswers,
+) string {
 	t.Helper()
-	corpus := os.Getenv("YAGO_SEARCH_BENCHMARK_CORPUS")
-	queries := os.Getenv("YAGO_SEARCH_BENCHMARK_QUERIES")
-	if corpus == "" && queries == "" {
-		corpus, queries = benchmarkSyntheticPath(), benchmarkSyntheticPath()
-	}
-	if corpus == "" || queries == "" {
-		t.Fatal("both benchmark input paths are required")
-	}
-	hashes := make([]byte, 0, 3*sha256.Size)
-	for _, path := range []string{corpus, queries} {
-		hashes = append(hashes, benchmarkInputFileHash(t, path)...)
-	}
-	if path := os.Getenv("YAGO_SEARCH_BENCHMARK_ANSWERS"); path != "" {
-		hashes = append(hashes, benchmarkInputFileHash(t, path)...)
-	} else {
-		data, err := json.Marshal(answers)
-		if err != nil {
-			t.Fatal("encode recorded answers")
-		}
-		sum := sha256.Sum256(data)
-		hashes = append(hashes, sum[:]...)
-	}
-	sum := sha256.Sum256(hashes)
-	return hex.EncodeToString(sum[:])
-}
-
-func benchmarkInputFileHash(t *testing.T, path string) []byte {
-	t.Helper()
-	file, err := os.Open(path)
+	data, err := json.Marshal(set)
 	if err != nil {
-		t.Fatal("open benchmark input")
+		t.Fatal("encode benchmark set")
 	}
-	defer func() { _ = file.Close() }()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		t.Fatal("read benchmark input")
+	recorded, err := json.Marshal(answers)
+	if err != nil {
+		t.Fatal("encode recorded answers")
 	}
-	return hash.Sum(nil)
+	sum := sha256.Sum256(append(data, recorded...))
+	return hex.EncodeToString(sum[:])
 }
 
 func loadBenchmarkSet(t *testing.T) searchbenchmark.JudgedSet {
@@ -542,7 +517,7 @@ func TestSearchBenchmarkRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	answers := loadBenchmarkAnswers(t, set)
-	identity := benchmarkInputIdentity(t, answers)
+	identity := benchmarkInputIdentity(t, set, answers)
 	rows := runBenchmark(t, set, answers)
 	for index := range rows {
 		rows[index].JudgmentSummary = &summary

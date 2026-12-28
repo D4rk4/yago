@@ -33,8 +33,9 @@ type benchmarkAnswer struct {
 type benchmarkAnswers map[string]benchmarkAnswer
 
 type benchmarkRecordedSources struct {
-	answers benchmarkAnswers
-	present atomic.Pointer[string]
+	answers      benchmarkAnswers
+	present      atomic.Pointer[string]
+	peerOneDelay time.Duration
 }
 
 func (sources *benchmarkRecordedSources) answer() (benchmarkAnswer, error) {
@@ -82,6 +83,58 @@ func benchmarkSeed(t *testing.T, number int) yagomodel.Seed {
 	}
 }
 
+func benchmarkPeerWait(ctx context.Context, duration time.Duration) error {
+	timer := time.NewTimer(duration)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("recorded peer wait: %w", ctx.Err())
+	}
+}
+
+func benchmarkPeerReply(
+	answer benchmarkAnswer,
+	peer int,
+	docs map[string]searchbenchmark.Document,
+) (*http.Response, error) {
+	var resources []yagomodel.URIMetadataRow
+	evidence := map[yagomodel.Hash]yagoproto.QueryMatchEvidence{}
+	for _, rawURL := range answer.Peers[peer-1] {
+		doc := docs[rawURL]
+		hash, err := yagomodel.HashURL(doc.URL)
+		if err != nil {
+			return nil, fmt.Errorf("hash recorded peer document: %w", err)
+		}
+		properties := map[string]string{
+			yagomodel.URLMetaHash:           hash.String(),
+			yagomodel.URLMetaURL:            yagomodel.EncodeBase64WireForm(doc.URL),
+			yagomodel.URLMetaColDescription: yagomodel.EncodeBase64WireForm(doc.Title),
+			yagomodel.URLMetaWordReference: yagomodel.Encode(
+				[]byte(
+					yagomodel.WordReferencePropertyForm(
+						yagomodel.RWIPosting{
+							Properties: map[string]string{yagomodel.ColURLHash: hash.String()},
+						},
+					),
+				),
+			),
+		}
+		resources = append(resources, yagomodel.URIMetadataRow{Properties: properties})
+		if item, found := answer.Evidence[peer-1][rawURL]; found {
+			evidence[hash.Hash()] = item
+		}
+	}
+	response := yagoproto.SearchResponse{
+		JoinCount:        len(resources),
+		Count:            len(resources),
+		Resources:        resources,
+		ResourceEvidence: evidence,
+	}
+	return benchmarkResponse(response.Encode().Encode()), nil
+}
+
 func newBenchmarkPeerSearch(
 	t *testing.T,
 	sources *benchmarkRecordedSources,
@@ -100,8 +153,10 @@ func newBenchmarkPeerSearch(
 		port, _ := strconv.Atoi(request.URL.Port())
 		peer := port - 18000
 		if peer == 4 {
-			<-request.Context().Done()
-			return nil, request.Context().Err()
+			if err := benchmarkPeerWait(request.Context(), 25*time.Millisecond); err != nil {
+				return nil, err
+			}
+			return nil, context.DeadlineExceeded
 		}
 		if peer == 5 {
 			return nil, errors.New("recorded peer failure")
@@ -109,40 +164,13 @@ func newBenchmarkPeerSearch(
 		if peer < 1 || peer > 3 {
 			return nil, errors.New("unknown recorded peer")
 		}
-		var resources []yagomodel.URIMetadataRow
-		evidence := map[yagomodel.Hash]yagoproto.QueryMatchEvidence{}
-		for _, rawURL := range answer.Peers[peer-1] {
-			doc := docs[rawURL]
-			hash, err := yagomodel.HashURL(doc.URL)
-			if err != nil {
-				return nil, fmt.Errorf("hash recorded peer document: %w", err)
-			}
-			properties := map[string]string{
-				yagomodel.URLMetaHash:           hash.String(),
-				yagomodel.URLMetaURL:            yagomodel.EncodeBase64WireForm(doc.URL),
-				yagomodel.URLMetaColDescription: yagomodel.EncodeBase64WireForm(doc.Title),
-				yagomodel.URLMetaWordReference: yagomodel.Encode(
-					[]byte(
-						yagomodel.WordReferencePropertyForm(
-							yagomodel.RWIPosting{
-								Properties: map[string]string{yagomodel.ColURLHash: hash.String()},
-							},
-						),
-					),
-				),
-			}
-			resources = append(resources, yagomodel.URIMetadataRow{Properties: properties})
-			if item, found := answer.Evidence[peer-1][rawURL]; found {
-				evidence[hash.Hash()] = item
-			}
+		if peer != 1 || sources.peerOneDelay <= 0 {
+			return benchmarkPeerReply(answer, peer, docs)
 		}
-		response := yagoproto.SearchResponse{
-			JoinCount:        len(resources),
-			Count:            len(resources),
-			Resources:        resources,
-			ResourceEvidence: evidence,
+		if err := benchmarkPeerWait(request.Context(), sources.peerOneDelay); err != nil {
+			return nil, err
 		}
-		return benchmarkResponse(response.Encode().Encode()), nil
+		return benchmarkPeerReply(answer, peer, docs)
 	})
 	peers := benchmarkPeers{}
 	for number := 1; number <= 5; number++ {
@@ -156,8 +184,8 @@ func newBenchmarkPeerSearch(
 			MaxPeers:          5,
 			Redundancy:        5,
 			Concurrency:       5,
-			PerPeerTimeout:    25 * time.Millisecond,
-			OverallTimeout:    250 * time.Millisecond,
+			PerPeerTimeout:    2 * time.Second,
+			OverallTimeout:    4 * time.Second,
 			RandomTargetIndex: func(int) (int, error) { return 0, nil },
 			SelfSeed:          func(context.Context) yagomodel.Seed { return benchmarkSeed(t, 0) },
 		},

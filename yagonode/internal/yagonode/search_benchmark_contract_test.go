@@ -1065,6 +1065,70 @@ func TestSearchBenchmarkPublicSources(t *testing.T) {
 	checkBenchmarkSourceResults(t, runBenchmark(t, set, answers), role)
 }
 
+func TestSearchBenchmarkPeerWait(t *testing.T) {
+	if err := benchmarkPeerWait(t.Context(), 0); err != nil {
+		t.Fatalf("completed peer wait: %v", err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := benchmarkPeerWait(canceled, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled peer wait = %v", err)
+	}
+	expired, stop := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer stop()
+	if err := benchmarkPeerWait(expired, time.Hour); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("expired peer wait = %v", err)
+	}
+}
+
+func TestSearchBenchmarkDelayedHealthyPeer(t *testing.T) {
+	role := benchmarkSourceDocuments(t)
+	identity := benchmarkIdentity("delayed")
+	sources := &benchmarkRecordedSources{
+		answers:      benchmarkAnswers{identity: {Peers: [3][]string{{role[0].URL}}}},
+		peerOneDelay: 60 * time.Millisecond,
+	}
+	sources.present.Store(&identity)
+	remote := newBenchmarkPeerSearch(
+		t,
+		sources,
+		map[string]searchbenchmark.Document{role[0].URL: role[0]},
+	)
+	response, err := remote.Search(t.Context(), searchcore.Request{
+		Query: "amber fixture", Terms: []string{"amber", "fixture"},
+		Source: searchcore.SourceGlobal, Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(response.Results, func(result searchcore.Result) bool {
+		return result.URL == role[0].URL
+	}) {
+		t.Errorf("healthy peer row missing after 60 ms")
+	}
+	for number, cause := range map[int]searchcore.FailureCause{
+		4: searchcore.FailureCauseDeadline,
+		5: searchcore.FailureCauseBackend,
+	} {
+		peer := benchmarkSeed(t, number).Hash.String()
+		if !slices.ContainsFunc(
+			response.PartialFailures,
+			func(failure searchcore.PartialFailure) bool {
+				return failure.Source == peer &&
+					failure.Diagnostic.Stage == searchcore.FailureStageRemotePeer &&
+					failure.Diagnostic.Cause == cause
+			},
+		) {
+			t.Errorf(
+				"peer %d failure = %#v, want cause %v",
+				number,
+				response.PartialFailures,
+				cause,
+			)
+		}
+	}
+}
+
 func benchmarkSourceDocuments(t *testing.T) [4]searchbenchmark.Document {
 	t.Helper()
 	passage := "amber fixture " + loadBenchmarkSet(t).Documents[0].Text
@@ -1394,29 +1458,69 @@ func TestSearchBenchmarkInputIdentityPairing(t *testing.T) {
 	}
 }
 
-func TestSearchBenchmarkInputProvenance(t *testing.T) {
-	paths, inputs := benchmarkProvenanceFiles(t)
-	original := benchmarkVerifyProvenanceRun(t, inputs)
-	for index := range paths {
-		previous := inputs[index]
-		inputs[index] = append([]byte{' '}, previous...)
-		if err := os.WriteFile(paths[index], inputs[index], 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if changed := benchmarkVerifyProvenanceRun(t, inputs); changed == original {
-			t.Errorf("input %d did not change identity", index)
-		}
-		inputs[index] = previous
-		if err := os.WriteFile(paths[index], inputs[index], 0o600); err != nil {
-			t.Fatal(err)
-		}
+func TestSearchBenchmarkParsedInputIdentity(t *testing.T) {
+	set := benchmarkSummaryFixture()
+	answers := benchmarkAnswers{benchmarkIdentity("one"): {Web: []string{set.Documents[0].URL}}}
+	encodedSet, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if restored := benchmarkVerifyProvenanceRun(t, inputs); restored != original {
-		t.Error("restored inputs changed identity")
+	encodedAnswers, err := json.Marshal(answers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(append(encodedSet, encodedAnswers...))
+	original := benchmarkInputIdentity(t, set, answers)
+	if original != hex.EncodeToString(sum[:]) {
+		t.Errorf("identity does not hash the encoded inputs")
+	}
+	if got := benchmarkInputIdentity(t, set, answers); got != original {
+		t.Errorf("equal inputs changed identity: %s != %s", got, original)
+	}
+	set.Documents[0].Text = "changed document"
+	if benchmarkInputIdentity(t, set, answers) == original {
+		t.Error("document text did not change identity")
+	}
+	set.Documents[0].Text = ""
+	set.Queries[0].Query = "changed query"
+	if benchmarkInputIdentity(t, set, answers) == original {
+		t.Error("query did not change identity")
+	}
+	set.Queries[0].Query = "amber compass"
+	set.Queries[0].Judgments[set.Documents[0].URL] = 2
+	if benchmarkInputIdentity(t, set, answers) == original {
+		t.Error("label did not change identity")
+	}
+	set.Queries[0].Judgments[set.Documents[0].URL] = 1
+	answers[benchmarkIdentity("one")] = benchmarkAnswer{
+		Web: []string{"https://other.example.test/"},
+	}
+	if benchmarkInputIdentity(t, set, answers) == original {
+		t.Error("recorded answer did not change identity")
+	}
+	answers[benchmarkIdentity("one")] = benchmarkAnswer{Web: []string{set.Documents[0].URL}}
+	if got := benchmarkInputIdentity(t, set, answers); got != original {
+		t.Errorf("restored inputs changed identity: %s != %s", got, original)
 	}
 }
 
-func benchmarkVerifyProvenanceRun(t *testing.T, inputs [][]byte) string {
+func TestSearchBenchmarkInputProvenance(t *testing.T) {
+	benchmarkProvenanceFiles(t)
+	set := loadBenchmarkSet(t)
+	answers := loadBenchmarkAnswers(t, set)
+	encodedSet, err := json.Marshal(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encodedAnswers, err := json.Marshal(answers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(append(encodedSet, encodedAnswers...))
+	benchmarkVerifyProvenanceRun(t, hex.EncodeToString(sum[:]))
+}
+
+func benchmarkVerifyProvenanceRun(t *testing.T, want string) {
 	t.Helper()
 	before := time.Now().UTC().Format(time.DateOnly)
 	TestSearchBenchmarkRun(t)
@@ -1429,13 +1533,6 @@ func benchmarkVerifyProvenanceRun(t *testing.T, inputs [][]byte) string {
 	if err := json.Unmarshal(data, &rows); err != nil || len(rows) != 3 {
 		t.Fatalf("rows = %d, error = %v", len(rows), err)
 	}
-	var hashes []byte
-	for _, input := range inputs {
-		sum := sha256.Sum256(input)
-		hashes = append(hashes, sum[:]...)
-	}
-	combined := sha256.Sum256(hashes)
-	want := hex.EncodeToString(combined[:])
 	for _, row := range rows {
 		if row["run_date"] != before && row["run_date"] != after {
 			t.Errorf("run date = %v, want %s or %s", row["run_date"], before, after)
@@ -1444,40 +1541,9 @@ func benchmarkVerifyProvenanceRun(t *testing.T, inputs [][]byte) string {
 			t.Errorf("input identity = %v, want %s", row["input_identity"], want)
 		}
 	}
-	return want
 }
 
-func TestSearchBenchmarkSyntheticInputIdentity(t *testing.T) {
-	t.Setenv("YAGO_SEARCH_BENCHMARK_CORPUS", "")
-	t.Setenv("YAGO_SEARCH_BENCHMARK_QUERIES", "")
-	t.Setenv("YAGO_SEARCH_BENCHMARK_ANSWERS", "")
-	answers := benchmarkAnswers{"one": {Web: []string{"https://one.example.test/"}}}
-	fixture, err := os.ReadFile(benchmarkSyntheticPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	encoded, err := json.Marshal(answers)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fixtureHash, answersHash := sha256.Sum256(fixture), sha256.Sum256(encoded)
-	hashes := append(append(slices.Clone(fixtureHash[:]), fixtureHash[:]...), answersHash[:]...)
-	combined := sha256.Sum256(hashes)
-	want := hex.EncodeToString(combined[:])
-	if got := benchmarkInputIdentity(t, answers); got != want {
-		t.Fatalf("synthetic input identity = %s, want %s", got, want)
-	}
-	answers["one"] = benchmarkAnswer{Web: []string{"https://two.example.test/"}}
-	if got := benchmarkInputIdentity(t, answers); got == want {
-		t.Error("changed in-memory answer did not change identity")
-	}
-	answers["one"] = benchmarkAnswer{Web: []string{"https://one.example.test/"}}
-	if got := benchmarkInputIdentity(t, answers); got != want {
-		t.Error("restored in-memory answer changed identity")
-	}
-}
-
-func benchmarkProvenanceFiles(t *testing.T) ([]string, [][]byte) {
+func benchmarkProvenanceFiles(t *testing.T) {
 	t.Helper()
 	set := benchmarkSummaryFixture()
 	set.Documents[0].Text = loadBenchmarkSet(t).Documents[0].Text
@@ -1509,5 +1575,4 @@ func benchmarkProvenanceFiles(t *testing.T) ([]string, [][]byte) {
 	t.Setenv("YAGO_SEARCH_BENCHMARK_QUERIES", paths[1])
 	t.Setenv("YAGO_SEARCH_BENCHMARK_ANSWERS", paths[2])
 	t.Setenv("YAGO_SEARCH_BENCHMARK_OUTPUT", filepath.Join(directory, "rows"))
-	return paths, inputs
 }

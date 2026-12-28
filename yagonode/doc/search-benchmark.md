@@ -45,11 +45,12 @@ evidence. The web provider returns the stored passage as its snippet. One
 recorded answer file must serve both versions. A missing query or corpus URL
 stops the run.
 
-Peer 4 exceeds the 25 ms peer limit. Peer 5 fails. These peers can cause
-`lost_source` when a query contacts them. Some queries do not contact peers.
-The peer timeout can increase swarm latency. An empty recorded web answer is an
-empty HTML page. The provider parser reports that page as a lost source. It cannot
-distinguish an honest empty web answer from an unavailable source. The runner
+Peer 4 waits 25 ms and returns a deadline failure. Peer 5 fails. Each peer has a
+2-second limit. The complete peer search has a 4-second limit. These peers can
+cause `lost_source` when a query contacts them. Some queries do not contact peers.
+The silent peer can increase swarm latency. An empty recorded web answer is an
+empty HTML page. The provider parser reports that page as a lost source. It
+cannot distinguish an honest empty web answer from an unavailable source. The runner
 records whether the web answer was empty for each query. The comparison separates
 source-loss shares for empty and nonempty recorded web answers. The runner
 creates a new public assembly, peer search, and search cache per query and
@@ -98,15 +99,13 @@ YAGO_SEARCH_BENCHMARK_COMPARISON=/outside/comparison.json \
 For the synthetic set, unset `YAGO_SEARCH_BENCHMARK_CORPUS` and
 `YAGO_SEARCH_BENCHMARK_QUERIES` before recording and running. A normal test run
 also records the synthetic answers in memory for the smoke test. Each row has a
-UTC run date and one input identity. The identity is SHA-256 over the binary
-SHA-256 values of the corpus, query, and recorded answer inputs, in that order.
-For the synthetic set, the same fixture file supplies the corpus and query inputs.
-When answers are recorded in memory, their compact JSON supplies the answer input.
-The comparison refuses missing or invalid dates and input identities. It refuses
-pairs with dates more than one calendar day apart or different input identities.
-Adjacent UTC dates can span almost 48 hours. Keep the inputs unchanged during
-each run. The date guard limits clock variation. It does not make the freshness
-score independent of time.
+UTC run date and one input identity. The identity describes the parsed corpus,
+queries, and recorded answers. It is SHA-256 over their compact JSON encodings.
+The judged set encoding comes first, followed by the answer encoding. The
+comparison refuses missing or invalid dates and input identities. It refuses pairs
+with dates more than one calendar day apart or different input identities. Adjacent
+UTC dates can span almost 48 hours. The date guard limits clock variation. It does
+not make the freshness score independent of time.
 
 The run output includes human judgment counts by class, missing counts, and shared
 judged-document counts across splits. The comparison repeats those counts. It
