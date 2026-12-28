@@ -42,23 +42,24 @@ const (
 )
 
 type BleveDiskIndex struct {
-	mu                  sync.RWMutex
-	mutationMu          sync.Mutex
-	unconfirmedWrites   unconfirmedIndexWrites
-	updatedAtMu         sync.RWMutex
-	shards              []bleve.Index
-	alias               bleve.Index
-	documents           documentstore.DocumentDirectory
-	documentPresence    documentstore.DocumentPresence
-	updatedAt           time.Time
-	closed              bool
-	multilingual        bool
-	analyzerScope       bool
-	storedCandidates    bool
-	searchReadAdmission chan struct{}
-	filterUpgradeCancel context.CancelFunc
-	filterUpgradeDone   chan struct{}
-	now                 func() time.Time
+	mu                   sync.RWMutex
+	mutationMu           sync.Mutex
+	unconfirmedWrites    unconfirmedIndexWrites
+	updatedAtMu          sync.RWMutex
+	shards               []bleve.Index
+	alias                bleve.Index
+	documents            documentstore.DocumentDirectory
+	documentPresence     documentstore.DocumentPresence
+	updatedAt            time.Time
+	closed               bool
+	multilingual         bool
+	analyzerScope        bool
+	storedCandidates     bool
+	searchReadAdmission  chan struct{}
+	largeSearchAdmission chan struct{}
+	filterUpgradeCancel  context.CancelFunc
+	filterUpgradeDone    chan struct{}
+	now                  func() time.Time
 	indexChangeVersion
 }
 
