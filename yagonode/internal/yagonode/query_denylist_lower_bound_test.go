@@ -30,7 +30,7 @@ func (docs lowerBoundDocuments) Count(context.Context) (int, error) {
 
 func TestDenylistKeepsOpenZeroForTextCondition(t *testing.T) {
 	documents := lowerBoundDocuments{}
-	for index := range 102 {
+	for index := range 300 {
 		doc := documentstore.Document{
 			NormalizedURL: fmt.Sprintf("https://blocked.example/%03d", index),
 			Title:         "amber lantern",
