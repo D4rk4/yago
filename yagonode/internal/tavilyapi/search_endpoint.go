@@ -640,7 +640,7 @@ func (e searchEndpoint) responseResult(
 	}
 	if found {
 		result.Title, content = selectedResponseText(req, coreReq, result, doc)
-		if doc.ExtractedText != "" {
+		if doc.ExtractedText != "" && storedTextSatisfiesQuery(coreReq, doc) {
 			raw, err = rawDocumentResultContent(req, doc)
 			if err != nil {
 				return SearchResult{}, nil, false, err

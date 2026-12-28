@@ -132,7 +132,7 @@ func searchEvidenceResult(
 	if err != nil {
 		return SearchResult{}, false, fmt.Errorf("load search evidence document: %w", err)
 	}
-	if !found {
+	if !found || !documentSatisfiesTextConditions(doc, req) {
 		return SearchResult{}, false, nil
 	}
 	evidenceRequest := req

@@ -70,3 +70,19 @@ func TestVisibleConditionsRequireEvidence(t *testing.T) {
 		})
 	}
 }
+
+func TestVisibleExclusionReadsTheTitleAndTheSnippet(t *testing.T) {
+	req := RequestWithParsedQuery(Request{Query: `amber -"blue lantern"`})
+	for _, test := range []struct {
+		result Result
+		want   bool
+	}{
+		{Result{Title: "amber", Snippet: "blue lantern"}, true},
+		{Result{Title: "blue lantern", Snippet: "amber"}, true},
+		{Result{Title: "amber blue", Snippet: "lantern"}, false},
+	} {
+		if got := ResultHasVisibleExclusion(req, test.result); got != test.want {
+			t.Fatalf("exclusion of %+v = %t, want %t", test.result, got, test.want)
+		}
+	}
+}

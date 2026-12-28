@@ -114,6 +114,12 @@ their visible title and snippet. A visible negative phrase or joined token
 rejects a row. A kept row does not prove that the condition is absent from an
 unchecked page body.
 
+A stored page can change after a search accepted its result row. The node then
+checks the current page text against the query conditions before it uses the
+text. If the text does not satisfy them, a cached row keeps its earlier title
+and snippet. The Tavily-compatible response then gives no raw content for this
+row. A new search does not return the page.
+
 A normal bounded lookahead can report a lower-bound total without a failure.
 The total counts matching documents before duplicate consolidation. The portal
 labels that count as at least the reported value. A full portal or YaCy HTML
