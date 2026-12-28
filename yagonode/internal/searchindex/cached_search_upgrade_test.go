@@ -144,6 +144,24 @@ func TestCachedSearchUpgradeSeparatesInFlightGenerations(t *testing.T) {
 	}
 }
 
+func TestCachedSearchUpgradeAfterWrapperWriteInvalidatesEntry(t *testing.T) {
+	index, request := cachedUpgradeFixture(t, 1)
+	cache := NewCachedSearchIndex(index, 4)
+	document := batchDoc("https://cache-test.invalid/other", "other content")
+	if err := cache.Index(t.Context(), document); err != nil {
+		t.Fatal(err)
+	}
+	before, err := cache.Search(t.Context(), request)
+	if err != nil || before.Total != 0 {
+		t.Fatalf("before upgrade result=%+v error=%v", before, err)
+	}
+	upgradeCachedFixture(t, index.BleveDiskIndex)
+	after, err := cache.Search(t.Context(), request)
+	if err != nil || after.Total != 1 || index.searches.Load() != 2 {
+		t.Fatalf("after upgrade result=%+v searches=%d error=%v", after, index.searches.Load(), err)
+	}
+}
+
 func TestCachedSearchUnversionedIndexKeepsExistingInvalidation(t *testing.T) {
 	index := &countingIndex{results: SearchResultSet{Total: 1}}
 	cache := NewCachedSearchIndex(index, 4)

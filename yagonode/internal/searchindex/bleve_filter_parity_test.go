@@ -121,6 +121,35 @@ func filterCandidateParityRequests() map[string]SearchRequest {
 	}
 }
 
+func TestBleveFilterDateBuildsOneSidedRanges(t *testing.T) {
+	bound := time.Date(2024, 6, 15, 12, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		since time.Time
+		until time.Time
+		lower bool
+		upper bool
+	}{
+		"unbounded": {},
+		"lower":     {since: bound, lower: true},
+		"upper":     {until: bound, upper: true},
+		"both":      {since: bound, until: bound, lower: true, upper: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := bleveFilterDate("date", tc.since, tc.until, time.Time{}, time.Time{})
+			if !tc.lower && !tc.upper {
+				if candidate != nil {
+					t.Fatalf("unbounded candidate=%v", candidate)
+				}
+				return
+			}
+			query, ok := candidate.(*blevequery.NumericRangeQuery)
+			if !ok || (query.Min != nil) != tc.lower || (query.Max != nil) != tc.upper {
+				t.Fatalf("range=%#v, lower=%t upper=%t", candidate, tc.lower, tc.upper)
+			}
+		})
+	}
+}
+
 func TestBleveFilterDateCandidatesKeepUnknownPublication(t *testing.T) {
 	document := documentstore.Document{
 		NormalizedURL: "https://unknown.invalid/page",
