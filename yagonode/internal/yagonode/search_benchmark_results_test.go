@@ -22,6 +22,8 @@ type benchmarkFailure struct {
 }
 
 type benchmarkResult struct {
+	RunDate          string                           `json:"run_date"`
+	InputIdentity    string                           `json:"input_identity"`
 	ID               string                           `json:"id"`
 	Query            string                           `json:"query_identity"`
 	Labels           string                           `json:"label_identity"`

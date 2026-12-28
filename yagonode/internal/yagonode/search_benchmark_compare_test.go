@@ -1,6 +1,7 @@
 package yagonode
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
 	"github.com/D4rk4/yago/yagonode/test/fixtures/searchbenchmark"
@@ -136,11 +138,25 @@ func benchmarkSummariesEqual(left, right *searchbenchmark.JudgmentSummary) bool 
 }
 
 func benchmarkRowsPair(row, other benchmarkResult) bool {
-	return row.Query == other.Query && row.Labels == other.Labels && row.Origin == other.Origin &&
+	return benchmarkProvenancePairs(row, other) &&
+		row.Query == other.Query && row.Labels == other.Labels && row.Origin == other.Origin &&
 		row.Language == other.Language && row.Split == other.Split && slices.Equal(row.Classes, other.Classes) &&
 		row.RecordedWebEmpty == other.RecordedWebEmpty &&
 		row.Judgment.Navigational == other.Judgment.Navigational &&
 		maps.Equal(row.Judgment.RelevantClusters, other.Judgment.RelevantClusters)
+}
+
+func benchmarkProvenancePairs(left, right benchmarkResult) bool {
+	first, err := time.Parse(time.DateOnly, left.RunDate)
+	if err != nil {
+		return false
+	}
+	second, err := time.Parse(time.DateOnly, right.RunDate)
+	if err != nil || first.Sub(second) > 24*time.Hour || second.Sub(first) > 24*time.Hour {
+		return false
+	}
+	identity, err := hex.DecodeString(left.InputIdentity)
+	return err == nil && len(identity) == 32 && left.InputIdentity == right.InputIdentity
 }
 
 func benchmarkCompareGroup(key benchmarkGroup, pairs []benchmarkPair) (benchmarkTable, error) {

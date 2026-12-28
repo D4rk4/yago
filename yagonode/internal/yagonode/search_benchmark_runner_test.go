@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -160,6 +161,60 @@ func benchmarkAdmissionRule(source searchbenchmark.Document) string {
 	return rule
 }
 
+func benchmarkSyntheticPath() string {
+	return filepath.Join(
+		"..",
+		"..",
+		"test",
+		"fixtures",
+		"searchbenchmark",
+		"testdata",
+		"synthetic.json",
+	)
+}
+
+func benchmarkInputIdentity(t *testing.T, answers benchmarkAnswers) string {
+	t.Helper()
+	corpus := os.Getenv("YAGO_SEARCH_BENCHMARK_CORPUS")
+	queries := os.Getenv("YAGO_SEARCH_BENCHMARK_QUERIES")
+	if corpus == "" && queries == "" {
+		corpus, queries = benchmarkSyntheticPath(), benchmarkSyntheticPath()
+	}
+	if corpus == "" || queries == "" {
+		t.Fatal("both benchmark input paths are required")
+	}
+	hashes := make([]byte, 0, 3*sha256.Size)
+	for _, path := range []string{corpus, queries} {
+		hashes = append(hashes, benchmarkInputFileHash(t, path)...)
+	}
+	if path := os.Getenv("YAGO_SEARCH_BENCHMARK_ANSWERS"); path != "" {
+		hashes = append(hashes, benchmarkInputFileHash(t, path)...)
+	} else {
+		data, err := json.Marshal(answers)
+		if err != nil {
+			t.Fatal("encode recorded answers")
+		}
+		sum := sha256.Sum256(data)
+		hashes = append(hashes, sum[:]...)
+	}
+	sum := sha256.Sum256(hashes)
+	return hex.EncodeToString(sum[:])
+}
+
+func benchmarkInputFileHash(t *testing.T, path string) []byte {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal("open benchmark input")
+	}
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		t.Fatal("read benchmark input")
+	}
+	return hash.Sum(nil)
+}
+
 func loadBenchmarkSet(t *testing.T) searchbenchmark.JudgedSet {
 	t.Helper()
 	corpus, queries := os.Getenv(
@@ -168,17 +223,7 @@ func loadBenchmarkSet(t *testing.T) searchbenchmark.JudgedSet {
 		"YAGO_SEARCH_BENCHMARK_QUERIES",
 	)
 	if corpus == "" && queries == "" {
-		data, err := os.ReadFile(
-			filepath.Join(
-				"..",
-				"..",
-				"test",
-				"fixtures",
-				"searchbenchmark",
-				"testdata",
-				"synthetic.json",
-			),
-		)
+		data, err := os.ReadFile(benchmarkSyntheticPath())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -357,6 +402,7 @@ func (public benchmarkPublic) query(
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
 	row := benchmarkMakeResult(query, scope, first, public.docs)
+	row.RunDate = started.UTC().Format(time.DateOnly)
 	if public.sources != nil {
 		answer, err := public.sources.answer()
 		if err != nil {
@@ -495,9 +541,12 @@ func TestSearchBenchmarkRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := runBenchmark(t, set, loadBenchmarkAnswers(t, set))
+	answers := loadBenchmarkAnswers(t, set)
+	identity := benchmarkInputIdentity(t, answers)
+	rows := runBenchmark(t, set, answers)
 	for index := range rows {
 		rows[index].JudgmentSummary = &summary
+		rows[index].InputIdentity = identity
 	}
 	data, err := json.MarshalIndent(rows, "", "  ")
 	if err != nil {

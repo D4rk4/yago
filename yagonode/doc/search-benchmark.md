@@ -66,10 +66,11 @@ did not measure the effect on returned evidence.
 ## Record, run, and compare
 
 Run these commands from the node module directory. Use the same input files and
-recorded answer file for both versions. Replace the paths with external paths.
-The variables apply only to these test commands. They are not node settings.
-The runner source must exist in both checkouts. A baseline can need an adapter
-for version-specific search fields.
+recorded answer file for both versions. Run both versions within one day. The
+freshness score uses the host clock. Replace the paths with external paths. The
+variables apply only to these test commands. They are not node settings. The
+runner source must exist in both checkouts. A baseline can need an adapter for
+version-specific search fields.
 
 ```sh
 export GOMAXPROCS=4
@@ -96,11 +97,22 @@ YAGO_SEARCH_BENCHMARK_COMPARISON=/outside/comparison.json \
 
 For the synthetic set, unset `YAGO_SEARCH_BENCHMARK_CORPUS` and
 `YAGO_SEARCH_BENCHMARK_QUERIES` before recording and running. A normal test run
-also records the synthetic answers in memory for the smoke test. The run output
-includes human judgment counts by class, missing counts, and shared judged-document
-counts across splits. The comparison repeats those counts. It refuses missing
-pairs and different query identities, evaluated judgments, web flags, or summaries.
-If you combine blocks, assign the validated full-set summary to each row first.
+also records the synthetic answers in memory for the smoke test. Each row has a
+UTC run date and one input identity. The identity is SHA-256 over the binary
+SHA-256 values of the corpus, query, and recorded answer inputs, in that order.
+For the synthetic set, the same fixture file supplies the corpus and query inputs.
+When answers are recorded in memory, their compact JSON supplies the answer input.
+The comparison refuses missing or invalid dates and input identities. It refuses
+pairs with dates more than one calendar day apart or different input identities.
+Adjacent UTC dates can span almost 48 hours. Keep the inputs unchanged during
+each run. The date guard limits clock variation. It does not make the freshness
+score independent of time.
+
+The run output includes human judgment counts by class, missing counts, and shared
+judged-document counts across splits. The comparison repeats those counts. It
+refuses missing pairs and different query identities, evaluated judgments, web
+flags, or summaries. If you combine blocks, assign the validated full-set summary
+to each row first. Keep each block's date and input identity with its rows.
 
 ## Columns
 
@@ -177,6 +189,8 @@ copy its queries, passages, or identifiers into the repository.
 Each version computes content-quality evidence with its own intake analyzer.
 The runner supplies that version's default ranking weights to the public search
 assembly and local searcher. It does not model a changed operator ranking profile.
+The synthetic and MIRACL corpora have no link evidence. The comparison does not
+measure host authority (P1.6).
 
 The synthetic set is small and the latency run is not isolated from other host
 work. Its percentiles do not predict production latency. The page walk can

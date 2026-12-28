@@ -2,6 +2,8 @@ package yagonode
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -294,6 +296,12 @@ func TestSearchBenchmarkReportsJudgmentSummary(t *testing.T) {
 	}
 }
 
+func benchmarkTestProvenance(row benchmarkResult) benchmarkResult {
+	row.RunDate = "2026-12-28"
+	row.InputIdentity = strings.Repeat("a", 64)
+	return row
+}
+
 func TestSearchBenchmarkComparisonRequiresOneJudgmentSummary(t *testing.T) {
 	first := &searchbenchmark.JudgmentSummary{
 		HumanByClass: map[string]int{
@@ -321,6 +329,7 @@ func TestSearchBenchmarkComparisonRequiresOneJudgmentSummary(t *testing.T) {
 		Origin:          "human",
 		JudgmentSummary: second,
 	}
+	one, two = benchmarkTestProvenance(one), benchmarkTestProvenance(two)
 	if _, err := compareBenchmarkResults(
 		[]benchmarkResult{one, two},
 		[]benchmarkResult{one, two},
@@ -361,6 +370,7 @@ func TestSearchBenchmarkComparisonArithmetic(t *testing.T) {
 		IntakeTotal:    2,
 		IntakeAdmitted: 1,
 	}
+	baseline = benchmarkTestProvenance(baseline)
 	candidate := baseline
 	candidate.Results = []benchmarkCandidate{{ID: "a"}, {ID: "b"}}
 	candidate.DeepResults = candidate.Results
@@ -404,6 +414,7 @@ func TestSearchBenchmarkComparisonRefusesUnpairedRows(t *testing.T) {
 		Classes:  []string{"short"},
 		Language: "en",
 	}
+	row = benchmarkTestProvenance(row)
 	if _, err := compareBenchmarkResults([]benchmarkResult{row}, nil); err == nil {
 		t.Fatal("missing candidate row was accepted")
 	}
@@ -426,6 +437,7 @@ func TestSearchBenchmarkUnknownResultLabels(t *testing.T) {
 		Status:  200,
 		Results: []benchmarkCandidate{{ID: "known", Content: "hash", Spam: true}, {ID: "unknown"}},
 	}
+	row = benchmarkTestProvenance(row)
 	tables, err := compareBenchmarkResults([]benchmarkResult{row}, []benchmarkResult{row})
 	if err != nil {
 		t.Fatal(err)
@@ -596,6 +608,7 @@ func TestSearchBenchmarkFailedRequestsAreMeasured(t *testing.T) {
 		Language: "en", Status: http.StatusServiceUnavailable,
 		Judgment: searcheval.CanonicalJudgment{RelevantClusters: map[string]int{"positive": 1}},
 	}
+	row = benchmarkTestProvenance(row)
 	tables, err := compareBenchmarkResults([]benchmarkResult{row}, []benchmarkResult{row})
 	if err != nil {
 		t.Fatal(err)
@@ -694,6 +707,7 @@ func TestSearchBenchmarkFirstPageIsIndependent(t *testing.T) {
 		summary.Failed != 1 || summary.WalkFailed != 1 || summary.Empty != 0 {
 		t.Fatalf("failed walk metrics = %#v, %v", summary, err)
 	}
+	row = benchmarkTestProvenance(row)
 	tables, err := compareBenchmarkResults([]benchmarkResult{row}, []benchmarkResult{row})
 	if err != nil || tables[0].PairedRecallQueries != 1 ||
 		*tables[0].RecallInterval != [2]float64{0, 0} {
@@ -707,6 +721,7 @@ func TestSearchBenchmarkAllGroupsAndJudgments(t *testing.T) {
 		Language: "en", Status: http.StatusOK,
 		Judgment: searcheval.CanonicalJudgment{RelevantClusters: map[string]int{"positive": 1}},
 	}
+	row = benchmarkTestProvenance(row)
 	tables, err := compareBenchmarkResults([]benchmarkResult{row}, []benchmarkResult{row})
 	if err != nil || len(tables) != 4 {
 		t.Fatalf("groups = %d, error = %v", len(tables), err)
@@ -1304,4 +1319,195 @@ func TestSearchBenchmarkRecordedPeersReturnSnippets(t *testing.T) {
 		payload.Channels[0].Items[0].Description != want {
 		t.Fatalf("recorded snippet missing from public answer: %s", response.Body.String())
 	}
+}
+
+func benchmarkProvenanceRow(t *testing.T, date, identity string) benchmarkResult {
+	t.Helper()
+	data := fmt.Sprintf(
+		`{"id":"one","scope":"local","origin":"synthetic","language":"en","status":200,"run_date":%q,"input_identity":%q}`,
+		date,
+		identity,
+	)
+	var row benchmarkResult
+	if err := json.Unmarshal([]byte(data), &row); err != nil {
+		t.Fatal(err)
+	}
+	return row
+}
+
+func TestSearchBenchmarkRunDatePairing(t *testing.T) {
+	identity := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name, left, right string
+		accept            bool
+	}{
+		{"same", "2026-12-28", "2026-12-28", true},
+		{"one day later", "2026-12-28", "2026-12-29", true},
+		{"one day earlier", "2026-12-28", "2026-12-27", true},
+		{"two days later", "2026-12-28", "2026-12-30", false},
+		{"two days earlier", "2026-12-28", "2026-12-26", false},
+		{"missing", "2026-12-28", "", false},
+		{"invalid", "2026-12-28", "2026-02-30", false},
+		{"timestamp", "2026-12-28", "2026-12-28T00:00:00Z", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			left := benchmarkProvenanceRow(t, tc.left, identity)
+			right := benchmarkProvenanceRow(t, tc.right, identity)
+			for _, pair := range [][2]benchmarkResult{{left, right}, {right, left}} {
+				_, err := compareBenchmarkResults(
+					[]benchmarkResult{pair[0]},
+					[]benchmarkResult{pair[1]},
+				)
+				if (err == nil) != tc.accept {
+					t.Errorf("accepted = %t, want %t", err == nil, tc.accept)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchBenchmarkInputIdentityPairing(t *testing.T) {
+	identity := strings.Repeat("a", 64)
+	for _, tc := range []struct {
+		name, other string
+		accept      bool
+	}{
+		{"same", identity, true},
+		{"different", strings.Repeat("b", 64), false},
+		{"missing", "", false},
+		{"short", "abc", false},
+		{"nonhex", strings.Repeat("z", 64), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			left := benchmarkProvenanceRow(t, "2026-12-28", identity)
+			right := benchmarkProvenanceRow(t, "2026-12-28", tc.other)
+			for _, pair := range [][2]benchmarkResult{{left, right}, {right, left}} {
+				_, err := compareBenchmarkResults(
+					[]benchmarkResult{pair[0]},
+					[]benchmarkResult{pair[1]},
+				)
+				if (err == nil) != tc.accept {
+					t.Errorf("accepted = %t, want %t", err == nil, tc.accept)
+				}
+			}
+		})
+	}
+}
+
+func TestSearchBenchmarkInputProvenance(t *testing.T) {
+	paths, inputs := benchmarkProvenanceFiles(t)
+	original := benchmarkVerifyProvenanceRun(t, inputs)
+	for index := range paths {
+		previous := inputs[index]
+		inputs[index] = append([]byte{' '}, previous...)
+		if err := os.WriteFile(paths[index], inputs[index], 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if changed := benchmarkVerifyProvenanceRun(t, inputs); changed == original {
+			t.Errorf("input %d did not change identity", index)
+		}
+		inputs[index] = previous
+		if err := os.WriteFile(paths[index], inputs[index], 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if restored := benchmarkVerifyProvenanceRun(t, inputs); restored != original {
+		t.Error("restored inputs changed identity")
+	}
+}
+
+func benchmarkVerifyProvenanceRun(t *testing.T, inputs [][]byte) string {
+	t.Helper()
+	before := time.Now().UTC().Format(time.DateOnly)
+	TestSearchBenchmarkRun(t)
+	after := time.Now().UTC().Format(time.DateOnly)
+	data, err := os.ReadFile(os.Getenv("YAGO_SEARCH_BENCHMARK_OUTPUT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) != 3 {
+		t.Fatalf("rows = %d, error = %v", len(rows), err)
+	}
+	var hashes []byte
+	for _, input := range inputs {
+		sum := sha256.Sum256(input)
+		hashes = append(hashes, sum[:]...)
+	}
+	combined := sha256.Sum256(hashes)
+	want := hex.EncodeToString(combined[:])
+	for _, row := range rows {
+		if row["run_date"] != before && row["run_date"] != after {
+			t.Errorf("run date = %v, want %s or %s", row["run_date"], before, after)
+		}
+		if row["input_identity"] != want {
+			t.Errorf("input identity = %v, want %s", row["input_identity"], want)
+		}
+	}
+	return want
+}
+
+func TestSearchBenchmarkSyntheticInputIdentity(t *testing.T) {
+	t.Setenv("YAGO_SEARCH_BENCHMARK_CORPUS", "")
+	t.Setenv("YAGO_SEARCH_BENCHMARK_QUERIES", "")
+	t.Setenv("YAGO_SEARCH_BENCHMARK_ANSWERS", "")
+	answers := benchmarkAnswers{"one": {Web: []string{"https://one.example.test/"}}}
+	fixture, err := os.ReadFile(benchmarkSyntheticPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(answers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtureHash, answersHash := sha256.Sum256(fixture), sha256.Sum256(encoded)
+	hashes := append(append(slices.Clone(fixtureHash[:]), fixtureHash[:]...), answersHash[:]...)
+	combined := sha256.Sum256(hashes)
+	want := hex.EncodeToString(combined[:])
+	if got := benchmarkInputIdentity(t, answers); got != want {
+		t.Fatalf("synthetic input identity = %s, want %s", got, want)
+	}
+	answers["one"] = benchmarkAnswer{Web: []string{"https://two.example.test/"}}
+	if got := benchmarkInputIdentity(t, answers); got == want {
+		t.Error("changed in-memory answer did not change identity")
+	}
+	answers["one"] = benchmarkAnswer{Web: []string{"https://one.example.test/"}}
+	if got := benchmarkInputIdentity(t, answers); got != want {
+		t.Error("restored in-memory answer changed identity")
+	}
+}
+
+func benchmarkProvenanceFiles(t *testing.T) ([]string, [][]byte) {
+	t.Helper()
+	set := benchmarkSummaryFixture()
+	set.Documents[0].Text = loadBenchmarkSet(t).Documents[0].Text
+	directory := t.TempDir()
+	paths := []string{
+		filepath.Join(directory, "corpus"),
+		filepath.Join(directory, "queries"),
+		filepath.Join(directory, "answers"),
+	}
+	corpus, err := json.Marshal(set.Documents[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, err := json.Marshal(struct {
+		ID, Query, Language, Origin string
+		Judgments                   map[string]int
+	}{"one", "amber compass", "en", "human", set.Queries[0].Judgments})
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := []byte(fmt.Sprintf(`{"%s":{}}`, benchmarkIdentity("one")))
+	inputs := [][]byte{append(corpus, '\n'), append(query, '\n'), answers}
+	for index := range paths {
+		if err := os.WriteFile(paths[index], inputs[index], 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("YAGO_SEARCH_BENCHMARK_CORPUS", paths[0])
+	t.Setenv("YAGO_SEARCH_BENCHMARK_QUERIES", paths[1])
+	t.Setenv("YAGO_SEARCH_BENCHMARK_ANSWERS", paths[2])
+	t.Setenv("YAGO_SEARCH_BENCHMARK_OUTPUT", filepath.Join(directory, "rows"))
+	return paths, inputs
 }
