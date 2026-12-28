@@ -66,35 +66,33 @@ func (b *BleveDiskIndex) scanTextConditionPages(
 	scan *textConditionScan,
 ) error {
 	var searchAfter []string
-	for offset := 0; offset < matched; {
+	for offset := 0; matched > 0; {
 		if offset >= maximumHits {
 			scan.partial = true
 			break
 		}
-		pageSize := min(completeDiskSearchPageHits, matched-offset, maximumHits-offset)
+		pageSize := min(completeDiskSearchPageHits, maximumHits-offset)
 		page, err := b.textConditionPage(ctx, req, pageSize, searchAfter)
 		if err != nil {
 			_, pageErr := scan.pageError(ctx, err)
 			return pageErr
 		}
-		matched = bleveDocumentCount(page.Total)
+		pageTotal := bleveDocumentCount(page.Total)
 		if offset == 0 {
-			scan.configureFirstPage(req, matched, len(page.Hits), maximumHits)
+			scan.configureFirstPage(req, pageTotal, len(page.Hits), maximumHits)
 		}
-		if err := completeSearchPageProgress(
-			offset,
-			matched,
-			len(page.Hits),
-			pageSize,
-		); err != nil {
+		complete, err := textConditionPageProgress(offset, pageTotal, len(page.Hits), pageSize)
+		if err != nil {
 			return err
-		}
-		if len(page.Hits) == 0 {
-			break
 		}
 		done, err := b.collectTextConditionPage(ctx, req, page, scan)
 		if err != nil || done {
 			return err
+		}
+		if complete {
+			scan.rowPartial = offset > 0 && len(scan.results) < scan.maximumResults &&
+				len(scan.seen) != pageTotal
+			break
 		}
 		offset += len(page.Hits)
 		last := page.Hits[len(page.Hits)-1]
@@ -120,7 +118,16 @@ func (scan *textConditionScan) result() SearchResultSet {
 			Results:         scan.results,
 			Total:           len(scan.results),
 			TotalLowerBound: true,
-			Partial:         !scan.rowScanComplete && len(scan.results) < scan.maximumResults,
+			Partial: scan.rowPartial ||
+				!scan.rowScanComplete && len(scan.results) < scan.maximumResults,
+		}
+	}
+	if scan.rowPartial && !scan.separateCount {
+		return SearchResultSet{
+			Results:         scan.results,
+			Total:           len(scan.results),
+			TotalLowerBound: true,
+			Partial:         true,
 		}
 	}
 	if scan.lookahead {
@@ -130,7 +137,12 @@ func (scan *textConditionScan) result() SearchResultSet {
 			TotalLowerBound: true,
 		}
 	}
-	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
+	return SearchResultSet{
+		Results: scan.results,
+		Total:   scan.total,
+		Facets:  scan.facets.groups(),
+		Partial: scan.rowPartial,
+	}
 }
 
 func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
@@ -149,6 +161,7 @@ type textConditionScan struct {
 	seen              map[string]bool
 	total             int
 	partial           bool
+	rowPartial        bool
 	lookahead         bool
 	countUnfinishable bool
 	separateCount     bool

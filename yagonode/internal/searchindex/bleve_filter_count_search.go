@@ -35,12 +35,8 @@ func (b *BleveDiskIndex) countTextConditionMatches(
 			scan.partial = true
 			return nil
 		}
-		if err := textConditionFirstCountPageProgress(
-			offset,
-			matched,
-			len(page.Hits),
-			pageSize,
-		); err != nil {
+		complete, err := textConditionPageProgress(offset, matched, len(page.Hits), pageSize)
+		if err != nil {
 			return err
 		}
 		if len(page.Hits) == 0 {
@@ -58,8 +54,7 @@ func (b *BleveDiskIndex) countTextConditionMatches(
 		}
 		total += accepted
 		offset += len(page.Hits)
-		if len(page.Hits) < pageSize ||
-			(offset == len(page.Hits) && offset >= matched) {
+		if complete {
 			break
 		}
 		after = []string{page.Hits[len(page.Hits)-1].ID}
@@ -68,11 +63,14 @@ func (b *BleveDiskIndex) countTextConditionMatches(
 	return nil
 }
 
-func textConditionFirstCountPageProgress(offset, matched, hits, pageSize int) error {
-	if offset != 0 {
-		return nil
+func textConditionPageProgress(offset, matched, hits, pageSize int) (bool, error) {
+	if offset == 0 {
+		if err := completeSearchPageProgress(offset, matched, hits, pageSize); err != nil {
+			return false, err
+		}
+		return hits >= matched, nil
 	}
-	return completeSearchPageProgress(offset, matched, hits, pageSize)
+	return hits < pageSize, nil
 }
 
 func (scan *textConditionScan) countProjections(

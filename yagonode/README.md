@@ -47,3 +47,6 @@ A completed row window remains available when the count stops at a limit. The
 response then gives a lower-bound total without facet groups. A full later count
 page at the hit limit also gives a lower bound. A facet dimension with more than
 16,384 distinct labels is omitted. Other completed dimensions remain exact.
+Each scan page can observe index changes. A result can move across the score cursor
+between row pages. An unproved incomplete row window is marked partial. A separate
+completed count keeps its total and facets. The scans do not use a single-time snapshot.

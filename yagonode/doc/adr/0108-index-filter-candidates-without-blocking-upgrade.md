@@ -41,10 +41,15 @@ A completed count returns exact facet counts for each retained dimension.
 A dimension with more than 16,384 distinct labels is omitted.
 A count that stops at the hit or time budget returns a lower-bound total without facets.
 A full later page at the hit limit returns a lower bound even when the reported total equals the limit.
-A successful short later page completes the count.
+A successful short later page completes the row or count scan.
+A failed shard returns an error on every page.
+An incomplete row window is partial when the seen raw IDs differ from the last page total.
+A separate completed count retains its total and facets when the row window is partial.
+Without a separate count, a partial row window has a lower-bound total.
 A completed row window remains available when the count budget ends.
 A text-condition request without facets keeps its confirmed-lookahead behavior.
-The separate count uses a new reader for each page, not a point-in-time snapshot.
+Each page uses a new reader, not a point-in-time snapshot.
+Concurrent changes can move a result across the score cursor.
 
 ## Alternatives considered
 
@@ -59,7 +64,8 @@ Existing shards remain searchable during the paced upgrade.
 Selective filters can reduce stored-document reads before the scan budget ends.
 An incomplete shard can still require a broad residual scan.
 A full count can still reach its time or hit budget.
-The count can observe index changes between pages and is not a single-time snapshot.
+The row and count scans can observe index changes between pages.
+Neither scan is a single-time snapshot.
 
 A local rollback test used the v0.0.101 source at `d09afabe`.
 It opened an upgraded index, searched it, and wrote entries without filter postings.
