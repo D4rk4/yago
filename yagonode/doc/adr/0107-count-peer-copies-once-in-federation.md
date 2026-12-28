@@ -64,9 +64,8 @@ the stored title and text.
 Existing documents and indexes remain usable without a rebuild. A rollback to
 v0.0.101 can read records with the added JSON fields. If that version rewrites a
 record, it drops those fields. The next upgrade derives a page from its fetch
-time and treats an unfetched copy as unknown. An old page without a content
-type gets one index write at its next crawl. The P1.5 upgrade rewrites old index
-entries once.
+time and treats an unfetched copy as unknown. The filter upgrade in ADR 0108
+writes each old index entry one time.
 
 Safe search refuses a selected live peer row with an unknown safety rating.
 The earlier warm cache admitted its local copy. The new result matches a cold

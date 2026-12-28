@@ -126,5 +126,6 @@ version from `PATH`.
 | [0105](0105-preserve-user-query-conditions.md) | Preserve user query conditions | Accepted |
 | [0106](0106-align-model-evaluation-with-serving.md) | Align model evaluation with serving | Accepted |
 | [0107](0107-count-peer-copies-once-in-federation.md) | Count peer copies once in federation | Accepted |
+| [0108](0108-index-filter-candidates-without-blocking-upgrade.md) | Index filter candidates without a blocking upgrade | Accepted |
 | [0109](0109-scale-domain-authority-graph.md) | Scale the domain authority graph | Accepted |
 | [0110](0110-keep-unmeasured-candidate-evidence-unknown.md) | Keep unmeasured candidate evidence unknown | Accepted |

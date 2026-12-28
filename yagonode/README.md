@@ -52,8 +52,24 @@ negative condition is absent from an unchecked body. A confirmed page can
 produce a snippet from a different passage.
 
 A lower-bound total states the minimum number of confirmed matching documents
-before duplicate consolidation. Normal lookahead is not a search failure. A full
-page with a lower-bound total offers the next page within the 500-result window.
+before duplicate consolidation. A full row window with a lower-bound total is not
+a search failure. A full page offers the next page within the 500-result window.
 An empty conditional window that remains open does not prove that no matches
 exist. A stop-word-only phrase can scan the whole index and reach the search
-budget. Existing indexes do not need a rebuild for these conditions.
+budget. Existing indexes do not need a blocking rebuild for these conditions.
+
+The node adds filter postings to older disk indexes in the background. Search
+remains available during this upgrade. A restart continues the upgrade. The node
+keeps an unreadable document as an unversioned candidate and logs its count.
+Filtered searches can use more reads until the upgrade completes. Each upgrade
+batch that writes invalidates cached search entries.
+
+The disk search scan has a 100,000-hit limit and a five-second maximum budget.
+It first requests 256 ranked hits. When necessary, it makes one larger request.
+For more than 100,000 raw matches, the larger request contains at most 16,384 hits.
+A matching document below that window is not returned. A limit can stop the scan
+before it examines every hit. The response then gives a lower-bound total without
+facet groups. It is partial only when the returned row window is not full.
+A facet dimension with more than 16,384 distinct labels is omitted. Other
+completed dimensions remain exact. Each request reads one snapshot per shard.
+The shard snapshots and the document store do not form one global atomic snapshot.

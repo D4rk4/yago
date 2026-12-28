@@ -4,19 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/blevesearch/bleve/v2"
 	"github.com/blevesearch/bleve/v2/search"
 )
 
-func (b *BleveDiskIndex) searchTextConditionHits(
+func (b *BleveDiskIndex) searchBoundedHits(
 	ctx context.Context,
 	req SearchRequest,
 	indexedDocuments int,
 ) (SearchResultSet, []string, error) {
-	return b.searchTextConditionHitsWithin(
+	return b.searchBoundedHitsWithin(
 		ctx,
 		req,
 		indexedDocuments,
@@ -24,7 +23,7 @@ func (b *BleveDiskIndex) searchTextConditionHits(
 	)
 }
 
-func (b *BleveDiskIndex) searchTextConditionHitsWithin(
+func (b *BleveDiskIndex) searchBoundedHitsWithin(
 	ctx context.Context,
 	req SearchRequest,
 	indexedDocuments int,
@@ -34,71 +33,82 @@ func (b *BleveDiskIndex) searchTextConditionHitsWithin(
 		ctx, textConditionScanBudget(ctx, time.Now()), ErrCompleteSearchBudgetExceeded,
 	)
 	defer cancel()
-	scan := textConditionScan{
-		results: make([]SearchResult, 0, min(req.MaxResults, indexedDocuments)),
-		facets:  newFacetCollector(req.WithFacets),
-	}
-	var searchAfter []string
-	matched := indexedDocuments
-	for offset := 0; offset < matched; {
-		if offset >= maximumHits {
-			scan.partial = true
-			break
-		}
-		pageSize := min(completeDiskSearchPageHits, matched-offset, maximumHits-offset)
-		page, err := b.textConditionPage(searchContext, req, pageSize, searchAfter)
-		if err != nil {
-			done, pageErr := scan.pageError(searchContext, err)
-			if done {
-				break
-			}
-			return SearchResultSet{}, nil, pageErr
-		}
-		matched = bleveDocumentCount(page.Total)
-		if err := completeSearchPageProgress(
-			offset,
-			matched,
-			len(page.Hits),
-			pageSize,
-		); err != nil {
-			return SearchResultSet{}, nil, err
-		}
-		if len(page.Hits) == 0 {
-			break
-		}
-		done, err := b.collectTextConditionPage(searchContext, req, page, &scan)
-		if err != nil {
-			return SearchResultSet{}, nil, err
-		}
-		if done {
-			break
-		}
-		offset += len(page.Hits)
-		last := page.Hits[len(page.Hits)-1]
-		searchAfter = []string{strconv.FormatFloat(last.Score, 'g', -1, 64), last.ID}
+	scan, err := b.scanTextConditionSnapshots(searchContext, req, indexedDocuments, maximumHits)
+	if err != nil {
+		return SearchResultSet{}, nil, err
 	}
 	rescoreStoredQuotedPhrasePrefix(scan.results, req)
 	rescoreStoredProximity(scan.results, req)
-	return scan.result(), scan.orphans, nil
+	return scan.result(req.MaxResults), scan.orphans, nil
 }
 
-func (scan *textConditionScan) result() SearchResultSet {
-	if scan.partial {
-		return SearchResultSet{
-			Results:         scan.results,
-			Total:           len(scan.results),
-			TotalLowerBound: true,
-			Partial:         true,
-		}
+func (b *BleveDiskIndex) scanTextConditionSnapshots(
+	ctx context.Context,
+	req SearchRequest,
+	indexedDocuments int,
+	maximumHits int,
+) (textConditionScan, error) {
+	first := newTextConditionScan(req, indexedDocuments)
+	page, err := b.textConditionPage(ctx, req, min(completeDiskSearchPageHits, maximumHits))
+	if err != nil {
+		readErr := first.readError(ctx, err)
+		return first, readErr
 	}
-	if scan.lookahead {
-		return SearchResultSet{
-			Results:         scan.results,
-			Total:           len(scan.results),
-			TotalLowerBound: true,
-		}
+	complete := len(page.Hits) == bleveDocumentCount(page.Total)
+	needTotal := complete || textConditionNeedsTotal(req, page.Total, maximumHits)
+	if err := b.collectTextConditionPage(ctx, req, page, &first, needTotal); err != nil {
+		return first, err
 	}
-	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
+	if first.endedEarly || complete {
+		return first, nil
+	}
+	if !needTotal && len(first.results) == req.MaxResults {
+		first.endedEarly = true
+		return first, nil
+	}
+	size := maximumHits
+	if page.Total > uint64(maximumHits) {
+		size = min(maximumHits, completeDiskSearchBroadWindowHits)
+	}
+	return b.scanTextConditionSecondSnapshot(ctx, req, maximumHits, size, first)
+}
+
+func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
+	ctx context.Context,
+	req SearchRequest,
+	maximumHits int,
+	size int,
+	first textConditionScan,
+) (textConditionScan, error) {
+	release, err := admitBleveDiskSearch(ctx, b.largeSearchAdmission)
+	if err != nil {
+		readErr := first.readError(ctx, err)
+		return first, readErr
+	}
+	defer release()
+	page, err := b.textConditionPage(ctx, req, size)
+	if err != nil {
+		readErr := first.readError(ctx, err)
+		return first, readErr
+	}
+	second := newTextConditionScan(req, bleveDocumentCount(page.Total))
+	complete := len(page.Hits) == bleveDocumentCount(page.Total)
+	needTotal := textConditionNeedsTotal(req, page.Total, maximumHits)
+	if err := b.collectTextConditionPage(ctx, req, page, &second, needTotal); err != nil {
+		return second, err
+	}
+	if !complete {
+		second.endedEarly = true
+	}
+	if second.endedEarly && len(first.results) > len(second.results) {
+		first.endedEarly = true
+		return first, nil
+	}
+	return second, nil
+}
+
+func textConditionNeedsTotal(req SearchRequest, matched uint64, maximumHits int) bool {
+	return matched <= uint64(maximumHits) && (req.WithFacets || !hasRequiredTextConditions(req))
 }
 
 func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
@@ -111,12 +121,38 @@ func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
 }
 
 type textConditionScan struct {
-	results   []SearchResult
-	facets    *facetCollector
-	orphans   []string
-	total     int
-	partial   bool
-	lookahead bool
+	results    []SearchResult
+	facets     *facetCollector
+	orphans    []string
+	total      int
+	endedEarly bool
+}
+
+func newTextConditionScan(req SearchRequest, indexedDocuments int) textConditionScan {
+	return textConditionScan{
+		results: make([]SearchResult, 0, min(req.MaxResults, indexedDocuments)),
+		facets:  newFacetCollector(req.WithFacets),
+	}
+}
+
+func (scan *textConditionScan) result(maximumResults int) SearchResultSet {
+	if scan.endedEarly {
+		return SearchResultSet{
+			Results:         scan.results,
+			Total:           len(scan.results),
+			TotalLowerBound: true,
+			Partial:         len(scan.results) < maximumResults,
+		}
+	}
+	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
+}
+
+func (scan *textConditionScan) readError(ctx context.Context, err error) error {
+	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
+		scan.endedEarly = true
+		return nil
+	}
+	return err
 }
 
 func (b *BleveDiskIndex) collectTextConditionPage(
@@ -124,75 +160,113 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 	req SearchRequest,
 	page *bleve.SearchResult,
 	scan *textConditionScan,
-) (bool, error) {
-	for _, hit := range page.Hits {
-		if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
-			scan.partial = true
-			return true, nil
+	needTotal bool,
+) error {
+	for start := 0; start < len(page.Hits); start += completeDiskSearchPageHits {
+		if cause := context.Cause(ctx); cause != nil {
+			return scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
 		}
-		projection, found, err := b.loadSearchHitProjection(ctx, hit, req)
-		if err != nil {
-			return scan.pageError(ctx, fmt.Errorf("load search document: %w", err))
+		if err := b.collectTextConditionGroup(
+			ctx,
+			req,
+			page.Hits[start:],
+			scan,
+			needTotal,
+		); err != nil {
+			return scan.readError(ctx, err)
 		}
-		if !found {
-			scan.orphans = append(scan.orphans, hit.ID)
-			continue
-		}
-		if !allowsDocument(projection.document, req) {
-			continue
-		}
-		done, err := scan.collectProjection(ctx, req, hit, projection)
-		if done || err != nil {
-			return done, err
+		if scan.endedEarly {
+			return nil
 		}
 	}
-
-	return false, nil
+	return nil
 }
 
-func (scan *textConditionScan) collectProjection(
+func (b *BleveDiskIndex) collectTextConditionGroup(
+	ctx context.Context,
+	req SearchRequest,
+	remaining []*search.DocumentMatch,
+	scan *textConditionScan,
+	needTotal bool,
+) error {
+	hits := remaining[:min(completeDiskSearchPageHits, len(remaining))]
+	projections, present, err := b.textConditionPageProjections(ctx, req, hits)
+	if err != nil {
+		return err
+	}
+	for position, hit := range hits {
+		if cause := context.Cause(ctx); cause != nil {
+			return fmt.Errorf("examine search context: %w", cause)
+		}
+		var projection searchHitProjection
+		var found bool
+		if projections == nil {
+			projection, found, err = b.loadSearchHitProjection(ctx, hit, req)
+			if err != nil {
+				return fmt.Errorf("load search document: %w", err)
+			}
+		} else {
+			projection, found = projections[position], present[position]
+		}
+		if err := scan.collectHit(ctx, req, hit, projection, found); err != nil {
+			return err
+		}
+		if scan.stopsAtRowWindow(req, needTotal, position+1 < len(remaining)) {
+			return nil
+		}
+	}
+	return nil
+}
+
+func (scan *textConditionScan) stopsAtRowWindow(
+	req SearchRequest,
+	needTotal bool,
+	moreHits bool,
+) bool {
+	if needTotal || len(scan.results) != req.MaxResults || !moreHits {
+		return false
+	}
+	scan.endedEarly = true
+	return true
+}
+
+func (scan *textConditionScan) collectHit(
 	ctx context.Context,
 	req SearchRequest,
 	hit *search.DocumentMatch,
 	projection searchHitProjection,
-) (bool, error) {
+	found bool,
+) error {
+	if !found {
+		scan.orphans = append(scan.orphans, hit.ID)
+		return nil
+	}
+	if !allowsDocument(projection.document, req) {
+		return nil
+	}
 	scan.facets.observe(projection.document)
 	scan.total++
-	if scan.total > req.MaxResults && !req.WithFacets {
-		scan.lookahead = true
-		return true, nil
-	}
 	if len(scan.results) >= req.MaxResults {
-		return false, nil
+		return nil
 	}
 	mapped, err := projection.result(ctx, hit, req)
 	if err != nil {
-		return scan.pageError(ctx, err)
+		return err
 	}
 	scan.results = append(scan.results, mapped)
-	return false, nil
-}
-
-func (scan *textConditionScan) pageError(ctx context.Context, err error) (bool, error) {
-	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
-		scan.partial = true
-		return true, nil
-	}
-
-	return false, err
+	return nil
 }
 
 func (b *BleveDiskIndex) textConditionPage(
 	ctx context.Context,
 	req SearchRequest,
 	pageSize int,
-	searchAfter []string,
 ) (*bleve.SearchResult, error) {
 	query := bleveSearchQuery(req, b.multilingual, b.analyzerScope)
+	query = withBleveFilterCandidates(query, req)
 	request := bleve.NewSearchRequest(withBleveSearchDeadline(req, query))
 	request.Size = pageSize
 	request.SortBy([]string{"-_score", "_id"})
-	request.SetSearchAfter(searchAfter)
 	request.Explain = req.Explain || req.IncludeFieldScores
 	request.Fields = storedSearchFields(req, b.storedCandidates)
 	page, err := b.readSearchPage(bleveFieldScoreSearchContext(ctx, req), request)
@@ -202,6 +276,8 @@ func (b *BleveDiskIndex) textConditionPage(
 	if err := bleveSearchCompletionError(ctx, page); err != nil {
 		return nil, fmt.Errorf("search documents: %w", err)
 	}
-
+	if len(page.Hits) < min(pageSize, bleveDocumentCount(page.Total)) {
+		return nil, fmt.Errorf("search documents: %w", errIncompleteBleveSearch)
+	}
 	return page, nil
 }

@@ -7,7 +7,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
 
-func TestOldDownloadedCandidateNeedsNoIndexRewrite(t *testing.T) {
+func TestOldDownloadedCandidateNeedsOneIndexRewrite(t *testing.T) {
 	document := batchDoc("https://example.test/old-page", "old page")
 	document.ContentType = "text/html"
 	document.FetchedAt = time.Unix(1, 0)
@@ -39,22 +39,21 @@ func TestOldDownloadedCandidateNeedsNoIndexRewrite(t *testing.T) {
 	if err := shard.bleveIndexContract.Index(document.NormalizedURL, legacy); err != nil {
 		t.Fatal(err)
 	}
-	if !shardHoldsIndexedForm(shard, document.NormalizedURL, indexed) {
-		t.Fatal("unchanged old page candidate was not held")
-	}
-	if err := index.IndexBatch(
-		t.Context(),
-		[]documentstore.Document{document},
-	); err != nil ||
-		shard.writes != 0 {
-		t.Fatalf("unchanged old page index writes = %d, error = %v", shard.writes, err)
+	for _, batch := range []string{"first", "unchanged"} {
+		if err := index.IndexBatch(
+			t.Context(),
+			[]documentstore.Document{document},
+		); err != nil ||
+			shard.writes != 1 {
+			t.Fatalf("%s old page index writes = %d, error = %v", batch, shard.writes, err)
+		}
 	}
 	document.Title = "new page"
 	if err := index.IndexBatch(
 		t.Context(),
 		[]documentstore.Document{document},
 	); err != nil ||
-		shard.writes != 1 {
+		shard.writes != 2 {
 		t.Fatalf("changed page index writes = %d, error = %v", shard.writes, err)
 	}
 }

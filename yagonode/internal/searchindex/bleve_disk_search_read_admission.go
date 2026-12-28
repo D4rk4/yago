@@ -20,18 +20,22 @@ func bleveDiskSearchReadParallelism(processors int) int {
 func (b *BleveDiskIndex) admitSearchRead(
 	ctx context.Context,
 ) (func(), error) {
-	if b.searchReadAdmission == nil {
+	return admitBleveDiskSearch(ctx, b.searchReadAdmission)
+}
+
+func admitBleveDiskSearch(ctx context.Context, admission chan struct{}) (func(), error) {
+	if admission == nil {
 		return func() {}, nil
 	}
 	select {
-	case b.searchReadAdmission <- struct{}{}:
+	case admission <- struct{}{}:
 		if cause := context.Cause(ctx); cause != nil {
-			<-b.searchReadAdmission
+			<-admission
 
 			return nil, fmt.Errorf("search read admission: %w", cause)
 		}
 
-		return func() { <-b.searchReadAdmission }, nil
+		return func() { <-admission }, nil
 	case <-ctx.Done():
 		return nil, fmt.Errorf("search read admission: %w", context.Cause(ctx))
 	}

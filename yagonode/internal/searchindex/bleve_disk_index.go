@@ -42,21 +42,24 @@ const (
 )
 
 type BleveDiskIndex struct {
-	mu                  sync.RWMutex
-	mutationMu          sync.Mutex
-	unconfirmedWrites   unconfirmedIndexWrites
-	updatedAtMu         sync.RWMutex
-	shards              []bleve.Index
-	alias               bleve.Index
-	documents           documentstore.DocumentDirectory
-	documentPresence    documentstore.DocumentPresence
-	updatedAt           time.Time
-	closed              bool
-	multilingual        bool
-	analyzerScope       bool
-	storedCandidates    bool
-	searchReadAdmission chan struct{}
-	now                 func() time.Time
+	mu                   sync.RWMutex
+	mutationMu           sync.Mutex
+	unconfirmedWrites    unconfirmedIndexWrites
+	updatedAtMu          sync.RWMutex
+	shards               []bleve.Index
+	alias                bleve.Index
+	documents            documentstore.DocumentDirectory
+	documentPresence     documentstore.DocumentPresence
+	updatedAt            time.Time
+	closed               bool
+	multilingual         bool
+	analyzerScope        bool
+	storedCandidates     bool
+	searchReadAdmission  chan struct{}
+	largeSearchAdmission chan struct{}
+	filterUpgradeCancel  context.CancelFunc
+	filterUpgradeDone    chan struct{}
+	now                  func() time.Time
 	indexChangeVersion
 }
 
@@ -143,46 +146,57 @@ func NewBleveDiskIndex(
 
 	documentPresence, _ := directory.(documentstore.DocumentPresence)
 	out := &BleveDiskIndex{
-		shards:              shards,
-		alias:               newBleveDiskSearchAlias(shards),
-		documents:           directory,
-		documentPresence:    documentPresence,
-		updatedAt:           updatedAt,
-		multilingual:        supportsMultilingualAnalyzers(shards[0]),
-		analyzerScope:       supportsAnalyzerScope(shards[0]),
-		storedCandidates:    supportsStoredCandidateProjection(shards[0]),
-		searchReadAdmission: newBleveDiskSearchReadAdmission(),
-		now:                 time.Now,
-	}
-	if rebuild && stored != nil {
-		if err := out.rebuild(ctx, stored, rebuildCoordinator); err != nil {
-			closeBleveShards(shards)
-
-			return nil, err
-		}
+		shards:               shards,
+		alias:                newBleveDiskSearchAlias(shards),
+		documents:            directory,
+		documentPresence:     documentPresence,
+		updatedAt:            updatedAt,
+		multilingual:         supportsMultilingualAnalyzers(shards[0]),
+		analyzerScope:        supportsAnalyzerScope(shards[0]),
+		storedCandidates:     supportsStoredCandidateProjection(shards[0]),
+		searchReadAdmission:  newBleveDiskSearchReadAdmission(),
+		largeSearchAdmission: make(chan struct{}, 2),
+		now:                  time.Now,
 	}
 	if rebuild {
-		if err := persistBleveDiskSegmentGeneration(path); err != nil {
+		if err := out.finishRebuild(ctx, path, stored, rebuildCoordinator); err != nil {
 			closeBleveShards(shards)
 
 			return nil, err
 		}
-	}
-	if rebuild && stored != nil {
-		if err := completeBleveRebuild(path); err != nil {
-			closeBleveShards(shards)
-
-			return nil, err
-		}
-		rebuildCoordinator.complete(ctx)
 	}
 	if err := out.prepareBleveReads(ctx, path, rebuildAdmission); err != nil {
 		closeBleveShards(shards)
 
 		return nil, err
 	}
+	if stored != nil && !rebuild {
+		out.startBleveFilterUpgrade(rebuildAdmission)
+	}
 
 	return out, nil
+}
+
+func (b *BleveDiskIndex) finishRebuild(
+	ctx context.Context,
+	path string,
+	stored documentstore.StoredDocuments,
+	coordinator *bleveRebuildCoordinator,
+) error {
+	if stored != nil {
+		if err := b.rebuild(ctx, stored, coordinator); err != nil {
+			return err
+		}
+	}
+	if err := persistBleveDiskSegmentGeneration(path); err != nil || stored == nil {
+		return err
+	}
+	if err := completeBleveRebuild(path); err != nil {
+		return err
+	}
+	coordinator.complete(ctx)
+
+	return nil
 }
 
 func (b *BleveDiskIndex) Index(
@@ -204,7 +218,7 @@ func (b *BleveDiskIndex) Index(
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
-	indexed, err := bleveDocumentFromStore(doc)
+	indexed, err := newBleveFilterDocument(doc)
 	if err != nil {
 		return err
 	}
@@ -213,8 +227,12 @@ func (b *BleveDiskIndex) Index(
 	if !b.unconfirmedWrites.contains(shardNumber) && shardHoldsIndexedForm(shard, id, indexed) {
 		return nil
 	}
-	b.recordWriteAttempt()
-	err = shard.Index(id, indexed)
+	batch := shard.NewBatch()
+	if err := stageBleveFilterDocument(batch, shard, id, indexed, doc); err != nil {
+		return fmt.Errorf("stage document: %w", err)
+	}
+	defer b.recordWrite()
+	err = shard.Batch(batch)
 	b.unconfirmedWrites.record(shardNumber, err)
 	if err != nil {
 		return fmt.Errorf("index document: %w", err)
@@ -240,7 +258,7 @@ func (b *BleveDiskIndex) Delete(ctx context.Context, docID string) error {
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
-	b.recordWriteAttempt()
+	defer b.recordWrite()
 	if err := diskShard(b.shards, docID).Delete(docID); err != nil {
 		return fmt.Errorf("delete document: %w", err)
 	}
@@ -284,11 +302,8 @@ func (b *BleveDiskIndex) searchHits(
 		return SearchResultSet{}, nil, nil
 	}
 	indexedDocuments := bleveDocumentCount(count)
-	if hasRequiredTextConditions(req) {
-		return b.searchTextConditionHits(ctx, req, indexedDocuments)
-	}
-	if req.WithFacets || hasPostFilters(req) {
-		return b.searchCompleteHits(ctx, req, indexedDocuments)
+	if hasRequiredTextConditions(req) || req.WithFacets || hasPostFilters(req) {
+		return b.searchBoundedHits(ctx, req, indexedDocuments)
 	}
 
 	return b.searchRequestedHits(ctx, req, indexedDocuments)
@@ -401,6 +416,10 @@ func (b *BleveDiskIndex) lastUpdate() time.Time {
 }
 
 func (b *BleveDiskIndex) Close() error {
+	if b.filterUpgradeCancel != nil {
+		b.filterUpgradeCancel()
+		<-b.filterUpgradeDone
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {

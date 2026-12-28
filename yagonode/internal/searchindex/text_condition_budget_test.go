@@ -63,7 +63,7 @@ func TestTextConditionDeadlineRetainsRowsForEvidence(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 800*time.Millisecond)
 	defer cancel()
-	partial, _, err := index.searchTextConditionHitsWithin(ctx, request, len(documents), 10)
+	partial, _, err := index.searchBoundedHitsWithin(ctx, request, len(documents), 10)
 	if err != nil || !partial.Partial || !partial.TotalLowerBound || len(partial.Results) != 1 {
 		t.Fatalf(
 			"rows=%d partial=%t lower=%t error=%v",
@@ -118,7 +118,7 @@ func TestTextConditionStorageErrorRemainsAnError(t *testing.T) {
 		Query: "amber lantern", Terms: []string{"amber", "lantern"},
 		RequiredPhrases: []string{"amber lantern"}, MaxResults: 1,
 	}
-	_, _, err = index.searchTextConditionHitsWithin(t.Context(), request, 1, 10)
+	_, _, err = index.searchBoundedHitsWithin(t.Context(), request, 1, 10)
 	if !errors.Is(err, failure) {
 		t.Fatalf("error = %v, want storage failure", err)
 	}
@@ -142,7 +142,7 @@ func TestTextConditionCancellationRemainsAnError(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, _, err = index.searchTextConditionHitsWithin(
+	_, _, err = index.searchBoundedHitsWithin(
 		ctx,
 		SearchRequest{RequiredPhrases: []string{"amber lantern"}, MaxResults: 1},
 		1,

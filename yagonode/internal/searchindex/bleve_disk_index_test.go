@@ -11,7 +11,6 @@ import (
 
 	"github.com/blevesearch/bleve/v2"
 	"github.com/blevesearch/bleve/v2/mapping"
-	"github.com/blevesearch/bleve/v2/search"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
@@ -754,13 +753,15 @@ func TestBleveDiskFacetsCoverMoreThanOneThousandHits(t *testing.T) {
 		facetTermCounts(result.Facets, "language")["en"] != len(documents) {
 		t.Fatalf("complete facet result = %#v", result)
 	}
-	if _, _, err := index.searchCompleteHitsWithin(
+	partial, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "common", MaxResults: 1, WithFacets: true},
 		len(documents),
 		2,
-	); !errors.Is(err, ErrCompleteSearchBudgetExceeded) {
-		t.Fatalf("complete search budget error = %v", err)
+	)
+	if err != nil || len(partial.Results) != 1 || partial.Partial || !partial.TotalLowerBound ||
+		len(partial.Facets) != 0 {
+		t.Fatalf("budget result = %#v, %v", partial, err)
 	}
 }
 
@@ -779,7 +780,7 @@ func TestCompleteSearchAcceptsExactHitBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = index.Close() })
-	result, _, err := index.searchCompleteHitsWithin(
+	result, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "bounded", MaxResults: 1, WithFacets: true},
 		len(documents),
@@ -787,22 +788,6 @@ func TestCompleteSearchAcceptsExactHitBudget(t *testing.T) {
 	)
 	if err != nil || result.Total != 2 || len(result.Results) != 1 {
 		t.Fatalf("exact-budget result = %#v, %v", result, err)
-	}
-}
-
-func TestInsertCompleteHitKeepsBoundedScoreOrder(t *testing.T) {
-	candidate := func(id string, score float64) *search.DocumentMatch {
-		return &search.DocumentMatch{ID: id, Score: score}
-	}
-	results := insertCompleteHit(nil, candidate("b", 1), 2)
-	results = insertCompleteHit(results, candidate("c", 0.5), 2)
-	results = insertCompleteHit(results, candidate("a", 1), 2)
-	results = insertCompleteHit(results, candidate("d", 0.1), 2)
-	if len(results) != 2 || results[0].ID != "a" || results[1].ID != "b" {
-		t.Fatalf("bounded complete results = %#v", results)
-	}
-	if got := insertCompleteHit(results, nil, 0); got != nil {
-		t.Fatalf("zero-limit complete results = %#v", got)
 	}
 }
 
