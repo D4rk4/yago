@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/blevesearch/bleve/v2"
 
@@ -191,6 +192,132 @@ func TestTextConditionSnapshotReplacesFirstRows(t *testing.T) {
 				t.Fatalf("calls=%d rows=%d total=%d lower=%t partial=%t deleted=%t added=%t error=%v",
 					probe.calls, len(result.Results), result.Total, result.TotalLowerBound,
 					result.Partial, seen[probe.deleted], seen[documentID(added)], err)
+			}
+		})
+	}
+}
+
+type snapshotFallbackDirectory struct {
+	*fakeDocumentDirectory
+	phase  int
+	stopAt int
+	seen   int
+}
+
+func (directory *snapshotFallbackDirectory) Document(
+	ctx context.Context,
+	id string,
+) (documentstore.Document, bool, error) {
+	if directory.phase == 2 {
+		directory.seen++
+		if directory.seen == directory.stopAt {
+			<-ctx.Done()
+			return documentstore.Document{}, false, fmt.Errorf("load snapshot document: %w", ctx.Err())
+		}
+	}
+	return directory.fakeDocumentDirectory.Document(ctx, id)
+}
+
+type snapshotFallbackProbe struct {
+	bleveIndexContract
+	directory *snapshotFallbackDirectory
+	reorder   bool
+	wait      bool
+	calls     int
+}
+
+func (probe *snapshotFallbackProbe) SearchInContext(
+	ctx context.Context,
+	request *bleve.SearchRequest,
+) (*bleve.SearchResult, error) {
+	probe.calls++
+	if probe.calls == 2 && probe.wait {
+		<-ctx.Done()
+		return nil, fmt.Errorf("read search snapshot: %w", ctx.Err())
+	}
+	result, err := probe.bleveIndexContract.SearchInContext(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("read search snapshot: %w", err)
+	}
+	if probe.calls == 2 {
+		probe.directory.phase = 2
+		if probe.reorder {
+			for left, right := 0, len(result.Hits)-1; left < right; left, right = left+1, right-1 {
+				result.Hits[left], result.Hits[right] = result.Hits[right], result.Hits[left]
+			}
+		}
+	}
+	return result, nil
+}
+
+func snapshotFallbackFixture(t *testing.T, stopAt int) (*BleveDiskIndex, *snapshotFallbackProbe) {
+	t.Helper()
+	documents := make([]documentstore.Document, 300)
+	for position := range documents {
+		title := "shared observatory"
+		if position < 3 || position == len(documents)-1 {
+			title = "shared observatory compass"
+		}
+		documents[position] = documentstore.Document{
+			NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position), Title: title,
+		}
+	}
+	directory := &snapshotFallbackDirectory{
+		fakeDocumentDirectory: newFakeDocumentDirectory(documents...), stopAt: stopAt,
+	}
+	index := newFilterDiskFixture(t, directory, documents, 1)
+	probe := &snapshotFallbackProbe{bleveIndexContract: index.alias, directory: directory}
+	index.alias = probe
+	return index, probe
+}
+
+func TestTextConditionSnapshotKeepsFirstRowsWhenSecondRequestTimesOut(t *testing.T) {
+	index, probe := snapshotFallbackFixture(t, 0)
+	probe.wait = true
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	result, err := index.Search(ctx, SearchRequest{
+		Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+		MaxResults: 5, WithFacets: true,
+	})
+	if err != nil || probe.calls != 2 || len(result.Results) != 3 || result.Total != 3 ||
+		!result.Partial || !result.TotalLowerBound || len(result.Facets) != 0 {
+		t.Fatalf("calls=%d rows=%d total=%d lower=%t partial=%t error=%v", probe.calls,
+			len(result.Results), result.Total, result.TotalLowerBound, result.Partial, err)
+	}
+}
+
+func TestTextConditionSnapshotKeepsLongerIncompleteRows(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		stopAt int
+		reorder bool
+		rows int
+	}{
+		{name: "first", stopAt: 2, rows: 3},
+		{name: "second", stopAt: 300, rows: 4},
+		{name: "tie", stopAt: 4, reorder: true, rows: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			index, probe := snapshotFallbackFixture(t, tc.stopAt)
+			probe.reorder = tc.reorder
+			ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+			defer cancel()
+			result, err := index.Search(ctx, SearchRequest{
+				Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+				MaxResults: 5, WithFacets: true,
+			})
+			seen := make(map[string]bool, len(result.Results))
+			for _, row := range result.Results {
+				seen[row.DocumentID] = true
+			}
+			last := "https://snapshot-test.invalid/0299"
+			if err != nil || probe.calls != 2 || len(result.Results) != tc.rows ||
+				result.Total != tc.rows || !result.Partial || !result.TotalLowerBound ||
+				len(result.Facets) != 0 || seen[last] != (tc.name != "first") {
+				t.Fatalf("calls=%d reads=%d rows=%d total=%d lower=%t partial=%t last=%t error=%v",
+					probe.calls, probe.directory.seen, len(result.Results), result.Total,
+					result.TotalLowerBound, result.Partial, seen[last], err)
 			}
 		})
 	}
