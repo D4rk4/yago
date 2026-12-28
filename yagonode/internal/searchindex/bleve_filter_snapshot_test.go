@@ -288,53 +288,65 @@ func (probe *snapshotFallbackProbe) SearchInContext(
 		return nil, fmt.Errorf("read search snapshot: %w", err)
 	}
 	if probe.calls == 1 {
-		full := *request
-		full.Size = 300
-		result, err = probe.bleveIndexContract.SearchInContext(ctx, &full)
-		if err != nil {
-			return nil, fmt.Errorf("read fallback fixture: %w", err)
-		}
-		targets := []string{
-			"https://snapshot-test.invalid/0000",
-			"https://snapshot-test.invalid/0001",
-			"https://snapshot-test.invalid/0002",
-		}
-		ordered := make([]*search.DocumentMatch, 0, len(result.Hits))
-		for _, id := range targets {
-			for _, hit := range result.Hits {
-				if hit.ID == id {
-					ordered = append(ordered, hit)
-				}
-			}
-		}
-		for _, hit := range result.Hits {
-			if hit.ID != targets[0] && hit.ID != targets[1] && hit.ID != targets[2] &&
-				hit.ID != "https://snapshot-test.invalid/0299" {
-				ordered = append(ordered, hit)
-			}
-		}
-		result.Hits = ordered[:request.Size]
+		return probe.firstSnapshot(ctx, request)
 	}
 	if probe.calls == 2 {
 		probe.directory.phase = 2
 		if probe.reorder {
-			targets := []string{
-				"https://snapshot-test.invalid/0299",
-				"https://snapshot-test.invalid/0000",
-				"https://snapshot-test.invalid/0001",
-				"https://snapshot-test.invalid/0002",
-			}
-			for target, id := range targets {
-				for position := target; position < len(result.Hits); position++ {
-					if result.Hits[position].ID == id {
-						result.Hits[target], result.Hits[position] = result.Hits[position], result.Hits[target]
-						break
-					}
-				}
-			}
+			orderFallbackSecondSnapshot(result)
 		}
 	}
 	return result, nil
+}
+
+func (probe *snapshotFallbackProbe) firstSnapshot(
+	ctx context.Context,
+	request *bleve.SearchRequest,
+) (*bleve.SearchResult, error) {
+	full := *request
+	full.Size = 300
+	result, err := probe.bleveIndexContract.SearchInContext(ctx, &full)
+	if err != nil {
+		return nil, fmt.Errorf("read fallback fixture: %w", err)
+	}
+	targets := []string{
+		"https://snapshot-test.invalid/0000",
+		"https://snapshot-test.invalid/0001",
+		"https://snapshot-test.invalid/0002",
+	}
+	ordered := make([]*search.DocumentMatch, 0, len(result.Hits))
+	for _, id := range targets {
+		for _, hit := range result.Hits {
+			if hit.ID == id {
+				ordered = append(ordered, hit)
+			}
+		}
+	}
+	for _, hit := range result.Hits {
+		if hit.ID != targets[0] && hit.ID != targets[1] && hit.ID != targets[2] &&
+			hit.ID != "https://snapshot-test.invalid/0299" {
+			ordered = append(ordered, hit)
+		}
+	}
+	result.Hits = ordered[:request.Size]
+	return result, nil
+}
+
+func orderFallbackSecondSnapshot(result *bleve.SearchResult) {
+	targets := []string{
+		"https://snapshot-test.invalid/0299",
+		"https://snapshot-test.invalid/0000",
+		"https://snapshot-test.invalid/0001",
+		"https://snapshot-test.invalid/0002",
+	}
+	for target, id := range targets {
+		for position := target; position < len(result.Hits); position++ {
+			if result.Hits[position].ID == id {
+				result.Hits[target], result.Hits[position] = result.Hits[position], result.Hits[target]
+				break
+			}
+		}
+	}
 }
 
 func snapshotFallbackFixture(t *testing.T, stopAt int) (*BleveDiskIndex, *snapshotFallbackProbe) {
@@ -522,47 +534,44 @@ func TestTextConditionSnapshotRawBoundaries(t *testing.T) {
 	for _, shards := range []int{1, diskShardCount} {
 		for _, count := range []int{255, 256, 257, 299, 300, 301} {
 			t.Run(fmt.Sprintf("shards=%d/count=%d", shards, count), func(t *testing.T) {
-				documents := make([]documentstore.Document, count)
-				for position := range documents {
-					documents[position] = documentstore.Document{
-						NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
-						Title:         "shared observatory compass", Language: "en",
-					}
-				}
-				index := newFilterDiskFixture(
-					t,
-					newFakeDocumentDirectory(documents...),
-					documents,
-					shards,
-				)
-				probe := &snapshotBoundaryProbe{bleveIndexContract: index.alias}
-				index.alias = probe
-				result, _, err := index.searchBoundedHitsWithin(t.Context(), SearchRequest{
-					Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
-					MaxResults: count + 1, WithFacets: true,
-				}, count, 300)
-				if err != nil || len(result.Results) != min(count, 300) ||
-					result.Total != min(count, 300) ||
-					result.Partial != (count > 300) ||
-					result.TotalLowerBound != (count > 300) {
-					t.Fatalf(
-						"sizes=%v rows=%d total=%d lower=%t partial=%t error=%v",
-						probe.sizes,
-						len(
-							result.Results,
-						),
-						result.Total,
-						result.TotalLowerBound,
-						result.Partial,
-						err,
-					)
-				}
-				if count <= 256 && (len(probe.sizes) != 1 || probe.sizes[0] != 256) ||
-					count > 256 && (len(probe.sizes) != 2 || probe.sizes[1] != 300) {
-					t.Fatalf("request sizes=%v", probe.sizes)
-				}
+				checkTextConditionSnapshotBoundary(t, shards, count)
 			})
 		}
+	}
+}
+
+func checkTextConditionSnapshotBoundary(t *testing.T, shards, count int) {
+	t.Helper()
+	documents := make([]documentstore.Document, count)
+	for position := range documents {
+		documents[position] = documentstore.Document{
+			NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
+			Title:         "shared observatory compass", Language: "en",
+		}
+	}
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, shards)
+	probe := &snapshotBoundaryProbe{bleveIndexContract: index.alias}
+	index.alias = probe
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), SearchRequest{
+		Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+		MaxResults: count + 1, WithFacets: true,
+	}, count, 300)
+	if err != nil || len(result.Results) != min(count, 300) ||
+		result.Total != min(count, 300) || result.Partial != (count > 300) ||
+		result.TotalLowerBound != (count > 300) {
+		t.Fatalf(
+			"sizes=%v rows=%d total=%d lower=%t partial=%t error=%v",
+			probe.sizes,
+			len(result.Results),
+			result.Total,
+			result.TotalLowerBound,
+			result.Partial,
+			err,
+		)
+	}
+	if count <= 256 && (len(probe.sizes) != 1 || probe.sizes[0] != 256) ||
+		count > 256 && (len(probe.sizes) != 2 || probe.sizes[1] != 300) {
+		t.Fatalf("request sizes=%v", probe.sizes)
 	}
 }
 
