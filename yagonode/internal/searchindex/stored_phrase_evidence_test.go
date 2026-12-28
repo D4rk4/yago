@@ -81,7 +81,7 @@ func TestStoredPhraseEvidenceUsesCandidateRussianAnalyzer(t *testing.T) {
 }
 
 func TestStoredPhraseEvidenceKeepsUnvalidatedTailOrder(t *testing.T) {
-	candidates := make([]SearchResult, maximumSearchEvidenceResults+2)
+	candidates := make([]SearchResult, minimumSearchEvidenceCandidates+2)
 	for index := range candidates {
 		candidates[index] = SearchResult{
 			DocumentID: fmt.Sprintf("doc-%02d", index),
@@ -97,11 +97,11 @@ func TestStoredPhraseEvidenceKeepsUnvalidatedTailOrder(t *testing.T) {
 		},
 		candidates,
 		func(index int) (documentstore.Document, bool, error) {
-			if index >= maximumSearchEvidenceResults {
+			if index >= minimumSearchEvidenceCandidates {
 				t.Fatalf("loaded unvalidated tail index %d", index)
 			}
 			body := "brown fox quick lazy"
-			if index == maximumSearchEvidenceResults-1 {
+			if index == minimumSearchEvidenceCandidates-1 {
 				body = "quick brown fox lazy"
 			}
 			return documentstore.Document{ExtractedText: body, Language: "en"}, true, nil
@@ -110,14 +110,14 @@ func TestStoredPhraseEvidenceKeepsUnvalidatedTailOrder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchEvidenceResults: %v", err)
 	}
-	if results[0].DocumentID != "doc-09" {
-		t.Fatalf("validated prefix = %#v", results[:maximumSearchEvidenceResults])
+	if results[0].DocumentID != "doc-29" {
+		t.Fatalf("validated prefix = %#v", results[:minimumSearchEvidenceCandidates])
 	}
-	if results[maximumSearchEvidenceResults].DocumentID != "doc-10" ||
-		results[maximumSearchEvidenceResults+1].DocumentID != "doc-11" ||
-		results[maximumSearchEvidenceResults].Score != 1 ||
-		results[maximumSearchEvidenceResults+1].Score != 1 {
-		t.Fatalf("tail = %#v", results[maximumSearchEvidenceResults:])
+	if results[minimumSearchEvidenceCandidates].DocumentID != "doc-30" ||
+		results[minimumSearchEvidenceCandidates+1].DocumentID != "doc-31" ||
+		results[minimumSearchEvidenceCandidates].Score != 1 ||
+		results[minimumSearchEvidenceCandidates+1].Score != 1 {
+		t.Fatalf("tail = %#v", results[minimumSearchEvidenceCandidates:])
 	}
 }
 

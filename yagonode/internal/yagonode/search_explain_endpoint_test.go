@@ -115,6 +115,7 @@ func TestSearchExplainEndpointReturnsScoredResults(t *testing.T) {
 				AlphabeticFraction:   0.8,
 				UniqueTokenFraction:  0.6,
 				Proximity:            0.5,
+				EvidenceReady:        true,
 				StrictRank:           1,
 				StrictScore:          2.5,
 				Explanation:          "score 2.5",

@@ -119,6 +119,8 @@ func TestHistogramModelFormatsPreserveMissingEvidenceSemantics(t *testing.T) {
 	)
 	assertMissingHistogramDecision(t, legacy, group, -1, false)
 	assertMissingHistogramDecision(t, neutral, group, 0, true)
+	assertMissingHistogramDecision(t, legacy.WithNeutralMissingEvidence(), group, 0, true)
+	assertMissingHistogramDecision(t, neutral.WithNeutralMissingEvidence(), group, 0, true)
 	encodedLegacy, err := json.Marshal(legacy)
 	if err != nil || !strings.Contains(string(encodedLegacy), histogramLambdaMARTLegacyFormat) {
 		t.Fatalf("legacy encoding = %s, %v", encodedLegacy, err)

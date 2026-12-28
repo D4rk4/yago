@@ -139,28 +139,11 @@ func rerankLexicalProximityWithWeights(
 	coverages := make([]float64, window)
 	proximities := make([]float64, window)
 	ordered := make([]float64, window)
+	measured := make([]bool, window)
 	for i, result := range top {
-		requirements := rerankResultRequirements(req, result)
-		terms := rerankRequirementTerms(requirements)
-		gapAgreement := 0.0
-		normScore := 0.0
-		if maxScore > 0 {
-			normScore = max(0, result.Score/maxScore)
-		}
-		if len(terms) > 0 {
-			coverage, proximity, orderedValue, gapValue := lexicalDependenceComponents(
-				result,
-				terms,
-				requirements,
-			)
-			coverages[i] = coverage
-			proximities[i] = proximity
-			ordered[i] = orderedValue
-			gapAgreement = gapValue
-		}
-		lexical := (coverages[i] + proximities[i] + ordered[i]) / 3
-		lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
-		keys[i] = (1-weights.Blend)*normScore + weights.Blend*lexical
+		keys[i], coverages[i], proximities[i], ordered[i], measured[i] = lexicalEvidenceKey(
+			result, req, weights, maxScore,
+		)
 	}
 
 	order := make([]int, window)
@@ -173,14 +156,45 @@ func rerankLexicalProximityWithWeights(
 	reranked := make([]Result, 0, len(results))
 	for _, index := range order {
 		result := top[index]
-		result.Evidence = result.Evidence.With(SignalTermCoverage, coverages[index])
-		result.Evidence = result.Evidence.With(SignalGlobalProximity, proximities[index])
-		result.Evidence = result.Evidence.With(SignalOrderedProximity, ordered[index])
+		if measured[index] {
+			result.Evidence = result.Evidence.With(SignalTermCoverage, coverages[index])
+			result.Evidence = result.Evidence.With(SignalGlobalProximity, proximities[index])
+			result.Evidence = result.Evidence.With(SignalOrderedProximity, ordered[index])
+		}
 		result = WithDiversityRelevance(result, keys[index])
 		reranked = append(reranked, result)
 	}
 
 	return append(reranked, results[window:]...)
+}
+
+func lexicalEvidenceKey(
+	result Result,
+	req Request,
+	weights LexicalRankingWeights,
+	maxScore float64,
+) (float64, float64, float64, float64, bool) {
+	requirements := rerankResultRequirements(req, result)
+	terms := rerankRequirementTerms(requirements)
+	normScore := 0.0
+	if maxScore > 0 {
+		normScore = max(0, result.Score/maxScore)
+	}
+	if len(terms) == 0 {
+		return normScore, 0, 0, 0, false
+	}
+	coverage, proximity, ordered, gapAgreement := lexicalDependenceComponents(
+		result, terms, requirements,
+	)
+	lexical := (coverage + proximity + ordered) / 3
+	lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
+	blended := (1-weights.Blend)*normScore + weights.Blend*lexical
+	if !result.EvidenceReady && len(result.FieldTermPositions) == 0 &&
+		result.StoredLocally() && result.DocumentID != "" {
+		return max(normScore, blended), 0, 0, 0, false
+	}
+
+	return blended, coverage, proximity, ordered, true
 }
 
 // lexicalSignal scores a result's query-term coverage and proximity, preferring

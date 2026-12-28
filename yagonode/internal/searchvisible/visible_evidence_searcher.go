@@ -42,7 +42,7 @@ func (s visibleEvidenceSearcher) Search(
 			return completedVisibleEvidence(response)
 		}
 		result := response.Results[index]
-		if result.EvidenceReady {
+		if !needsVisibleEvidence(result) {
 			continue
 		}
 		evidence, available, err := query.Analyze(
@@ -72,6 +72,10 @@ func (s visibleEvidenceSearcher) Search(
 	}
 
 	return response, nil
+}
+
+func needsVisibleEvidence(result searchcore.Result) bool {
+	return !result.EvidenceReady && (!result.StoredLocally() || result.DocumentID == "")
 }
 
 func completedVisibleEvidence(response searchcore.Response) (searchcore.Response, error) {

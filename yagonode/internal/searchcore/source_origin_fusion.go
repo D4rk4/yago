@@ -78,7 +78,7 @@ func selectedFederatedOrigin(
 		}
 		return local
 	}
-	local.Evidence = local.Evidence.Overlay(fused)
+	local.Evidence = local.Evidence.OverlayNonText(fused)
 	return local
 }
 

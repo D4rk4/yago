@@ -17,7 +17,8 @@ import (
 
 type rankingParityIndex struct {
 	searchindex.SearchIndex
-	pools [][]string
+	pools    [][]string
+	evidence [][]searchindex.SearchResult
 }
 
 func (index *rankingParityIndex) Search(
@@ -44,6 +45,7 @@ func (index *rankingParityIndex) SearchEvidence(
 	if err != nil {
 		return response, fmt.Errorf("retrieve parity evidence: %w", err)
 	}
+	index.evidence = append(index.evidence, response)
 
 	return response, nil
 }
@@ -104,6 +106,21 @@ func rankingVisibleEvidenceParity(
 			trainingIndex.pools,
 			servingIndex.pools,
 		)
+	}
+	if !reflect.DeepEqual(trainingIndex.evidence, servingIndex.evidence) ||
+		len(trainingIndex.evidence) == 0 {
+		t.Fatal("training and serving evidence differs")
+	}
+	measured, unknown := 0, 0
+	for _, result := range trainingIndex.evidence[0] {
+		if result.EvidenceReady {
+			measured++
+		} else {
+			unknown++
+		}
+	}
+	if measured != 30 || unknown != 10 {
+		t.Fatalf("measured evidence = %d, unknown evidence = %d", measured, unknown)
 	}
 	offlineURLs, servingURLs := rankingParityURLs(offline), rankingParityURLs(page.Results)
 	offlineNDCG, servingNDCG := rankingParityNDCG(

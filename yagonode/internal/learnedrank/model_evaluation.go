@@ -27,15 +27,16 @@ func (s Snapshot) evaluateLinear(
 	candidates []rankingCandidate,
 	explain bool,
 ) ([]candidateEvaluation, error) {
+	model := s.linear.WithNeutralMissingEvidence()
 	if !explain {
-		predictions, err := s.linear.Predict(group)
+		predictions, err := model.Predict(group)
 		if err != nil {
 			return nil, fmt.Errorf("run linear LambdaRank model: %w", err)
 		}
 
 		return rankedDocumentEvaluations(predictions, len(candidates))
 	}
-	explanations, err := s.linear.Explain(group)
+	explanations, err := model.Explain(group)
 	if err != nil {
 		return nil, fmt.Errorf("explain linear LambdaRank model: %w", err)
 	}
@@ -66,15 +67,16 @@ func (s Snapshot) evaluateHistogram(
 	candidates []rankingCandidate,
 	explain bool,
 ) ([]candidateEvaluation, error) {
+	model := s.histogram.WithNeutralMissingEvidence()
 	if !explain {
-		predictions, err := s.histogram.Predict(group)
+		predictions, err := model.Predict(group)
 		if err != nil {
 			return nil, fmt.Errorf("run histogram LambdaMART model: %w", err)
 		}
 
 		return rankedDocumentEvaluations(predictions, len(candidates))
 	}
-	explanations, err := s.histogram.Explain(group)
+	explanations, err := model.Explain(group)
 	if err != nil {
 		return nil, fmt.Errorf("explain histogram LambdaMART model: %w", err)
 	}

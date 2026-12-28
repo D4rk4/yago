@@ -99,7 +99,7 @@ func (f *reciprocalRankFusion) mergeResult(key string, result Result) {
 	existingPeerSupport, hasExistingPeerSupport := f.results[index].Evidence.Value(
 		SignalPeerSupport,
 	)
-	f.results[index].Evidence = f.results[index].Evidence.Overlay(result.Evidence)
+	f.results[index].Evidence = f.results[index].Evidence.OverlayNonText(result.Evidence)
 	f.results[index].Evidence = f.results[index].Evidence.Add(SignalSourceCount, 1)
 	if result.Source == SourceRemote && hasExistingPeerSupport {
 		incomingPeerSupport, _ := result.Evidence.Value(SignalPeerSupport)

@@ -37,15 +37,48 @@ func documentProvingFrom(first int) func(int) (documentstore.Document, bool, err
 	}
 }
 
+func TestSearchEvidenceStopsAfterMinimumWhenNoRelaxedTailRemains(t *testing.T) {
+	candidates := relaxedCandidates(40)
+	for index := maximumSearchEvidenceResults; index < len(candidates); index++ {
+		candidates[index].StrictRank = index + 1
+	}
+	loads := 0
+	enriched, err := searchEvidenceResults(
+		t.Context(), relaxedEvidenceRequest(), candidates,
+		func(index int) (documentstore.Document, bool, error) {
+			loads++
+			return documentstore.Document{ExtractedText: "alpha nearby beta"}, index == 0, nil
+		},
+	)
+	if err != nil || loads != minimumSearchEvidenceCandidates || len(enriched) != 11 {
+		t.Fatalf("loads = %d, kept = %d, error = %v", loads, len(enriched), err)
+	}
+	if enriched[0].DocumentID != candidates[0].DocumentID ||
+		enriched[len(enriched)-1].DocumentID != candidates[len(candidates)-1].DocumentID {
+		t.Fatalf("unexpected first or last candidate")
+	}
+}
+
+func TestSearchEvidenceDepthStopsAtTenProvenRows(t *testing.T) {
+	candidates := relaxedCandidates(40)
+	request := relaxedEvidenceRequest()
+	if searchEvidenceDepthReached(request, candidates, 30, 9) {
+		t.Fatal("nine proven rows must not stop a remaining relaxed tail")
+	}
+	if !searchEvidenceDepthReached(request, candidates, 30, 10) {
+		t.Fatal("ten proven rows must stop a remaining relaxed tail")
+	}
+}
+
 func TestSearchEvidenceChecksFurtherGroupsUntilTenRowsAreKept(t *testing.T) {
 	for _, test := range []struct {
 		name                            string
 		candidates, proven, loads, kept int
 	}{
 		{"row at position 11", 11, 10, 11, 1},
-		{"ten rows in the first group", 100, 0, 10, 10},
-		{"tenth row in the second group", 100, 9, 20, 11},
-		{"ten rows at the end of the second group", 100, 10, 20, 10},
+		{"ten rows in the first group", 100, 0, 30, 30},
+		{"tenth row in the second group", 100, 9, 30, 21},
+		{"ten rows at the end of the second group", 100, 10, 30, 20},
 		{"row at position 50", 100, 49, 50, 1},
 		{"no row before the candidate limit", 100, 50, 50, 0},
 	} {

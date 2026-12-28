@@ -13,6 +13,18 @@ page. A first-seen bound selects the stored peer copy. A copy with unknown
 origin keeps the local text. Tavily raw content uses stored text when requested.
 Safe search refuses a live peer result with an unknown safety rating.
 
+Local search inspects up to 30 candidate documents for ranking evidence in the
+normal path. A relaxed search can inspect up to 50. The request deadline can
+stop this work sooner. A local document candidate without stored text evidence
+keeps its coverage and proximity signals unknown. Its lexical fallback key does
+not fall below its own normalized retrieval key. It is not a bound on
+full-document proximity. The extra document reads can increase search latency.
+
+Existing ranking snapshots and indexes remain readable without a rebuild.
+Serving now treats missing values as unknown for legacy models as well. A model
+trained with earlier zero-filled evidence can change its order. Retrain and
+evaluate it before promotion. See `doc/yagorank.md` for the ranking limits.
+
 ## Search conditions
 
 Put a phrase in straight single or double quotes to require its words in order
