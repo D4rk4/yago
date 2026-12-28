@@ -2,7 +2,7 @@ package searchcore
 
 import (
 	"fmt"
-	"math/rand"
+	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- seeded PRNG for a reproducible differential test, not security-sensitive
 	"reflect"
 	"testing"
 )
