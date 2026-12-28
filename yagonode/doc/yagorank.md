@@ -99,7 +99,12 @@ in groups of ten. If fewer than ten rows are proven and relaxed candidates
 remain, it can inspect further groups up to 50. The request context can stop
 inspection earlier. The node keeps proven rows and safe strict tail rows. It
 does not admit unproven relaxed rows. Required phrases and literals are checked
-before this evidence pass.
+before this evidence pass. The total and facet groups count only the admitted
+rows. They are exact only when the pass examined every relaxed match. Otherwise
+the total is a lower bound and the facet groups are absent. The pass can also
+refuse a strict row, because its page changed after the index entry. The total
+then excludes this row and becomes a lower bound without facet groups. A pass
+that ends early keeps the unexamined strict rows and gives the same relation.
 
 The lexical pass ranks at most 50 fused candidates. A local candidate without
 stored evidence uses the larger of its normalized retrieval key and its
@@ -373,9 +378,11 @@ Explicit results are removed when safe search is requested. Unknown peer and web
 results are also removed. A web row fetched under the request's strongest
 documented provider filter carries separate internal evidence and remains
 eligible; the same evidence on a local or peer row is rejected. Unknown local
-text results remain eligible, while unknown image results are removed. Tavily
-image fields require classified general evidence when `safe_search` and
-`include_images` are both enabled.
+text results remain eligible, while unknown image results are removed. A stored
+copy of a peer row keeps the peer rule: an unknown copy is removed. A copy that
+an older version stored without its origin remains eligible until the node
+downloads the page. Tavily image fields require classified general evidence when
+`safe_search` and `include_images` are both enabled.
 
 ## Operator surfaces
 

@@ -37,6 +37,12 @@ func documentProvingFrom(first int) func(int) (documentstore.Document, bool, err
 	}
 }
 
+func provenEvidence(results []SearchResult) []SearchResult {
+	return slices.DeleteFunc(slices.Clone(results), func(result SearchResult) bool {
+		return !result.EvidenceReady
+	})
+}
+
 func TestSearchEvidenceStopsAfterMinimumWhenNoRelaxedTailRemains(t *testing.T) {
 	candidates := relaxedCandidates(40)
 	for index := maximumSearchEvidenceResults; index < len(candidates); index++ {
@@ -95,8 +101,10 @@ func TestSearchEvidenceChecksFurtherGroupsUntilTenRowsAreKept(t *testing.T) {
 					return proving(index)
 				},
 			)
-			if err != nil || loads != test.loads || len(enriched) != test.kept {
-				t.Fatalf("loads = %d, kept = %d, error = %v", loads, len(enriched), err)
+			kept := len(provenEvidence(enriched))
+			if err != nil || loads != test.loads || kept != test.kept ||
+				len(enriched)-kept != test.candidates-loads {
+				t.Fatalf("loads = %d, kept = %d of %d, error = %v", loads, kept, len(enriched), err)
 			}
 		})
 	}
@@ -118,7 +126,8 @@ func TestSearchEvidenceKeepsProvenRowsWhenTheStageTimeEnds(t *testing.T) {
 			return proving(index)
 		},
 	)
-	if err != nil || len(enriched) != 5 || enriched[4].DocumentID != "doc-013" {
+	proven := provenEvidence(enriched)
+	if err != nil || len(enriched) != 91 || len(proven) != 5 || proven[4].DocumentID != "doc-013" {
 		t.Fatalf("results = %#v, error = %v", enriched, err)
 	}
 }

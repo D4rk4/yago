@@ -19,6 +19,7 @@ Add versioned filter postings for site, domain, language, file type, dates, and 
 Use these postings to select candidates before stored-document checks.
 Keep the existing exact checks as the authority for each result.
 Keep domain label boundaries, date boundaries, and unknown-value behavior unchanged.
+Compare an international host name in its ASCII form, so that its Unicode and ASCII spellings are one name.
 Use the same candidate rules for memory and disk indexes.
 
 Check each shard for the current filter version in the reader that runs the query.
@@ -26,7 +27,8 @@ Include unversioned documents as residual candidates on an incomplete shard.
 Search remains available while a background upgrade adds the new postings in place.
 The upgrade reads stored documents before it locks index mutations.
 It checks each selected index entry again before it writes or removes that entry.
-It retains unreadable or unpreparable documents as unversioned candidates and logs their count.
+It retains corrupt or unpreparable documents as unversioned candidates and logs their count.
+A storage read failure stops the upgrade with a warning, and the next start continues it.
 It processes one shard per batch, with at most 128 documents and 4 MiB of extracted text.
 One larger document can occupy a batch alone.
 After each nonempty batch, the upgrade pauses for at least 100 milliseconds or the batch duration, whichever is longer.

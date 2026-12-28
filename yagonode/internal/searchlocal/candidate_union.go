@@ -27,56 +27,64 @@ func (s localSearcher) searchCandidates(
 	if !deferredEvidence {
 		minimum = 0
 	}
-	strictRequest := req
-	if minimum > 0 && req.WithFacets {
-		strictRequest.WithFacets = false
-	}
-	strict, err := s.index.Search(ctx, strictRequest)
+	strict, err := s.index.Search(ctx, req)
 	if err != nil {
 		return searchindex.SearchResultSet{}, fmt.Errorf("strict candidates: %w", err)
 	}
-	if candidateBranchComplete(strict, minimum, originalLimit, req.WithFacets) {
+	if candidateBranchComplete(strict, minimum, originalLimit) {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
-		return finishCandidateBranch(ctx, evidence, deferredEvidence, strictRequest, strict)
+		return finishStrictBranch(ctx, evidence, deferredEvidence, req, strict)
 	}
 
 	relaxedRequest := req
 	relaxedRequest.MinimumTermMatches = minimum
 	relaxedRequest.Relaxed = true
+	relaxedRequest.WithFacets = false
 	relaxed, err := s.index.Search(ctx, relaxedRequest)
 	if err != nil {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
-		retained, evidenceErr := finishCandidateEvidence(
-			ctx, evidence, deferredEvidence, strictRequest, strict,
+		strict.TotalLowerBound = true
+		strict.Facets = nil
+		retained, evidenceErr := finishStrictBranch(
+			ctx, evidence, deferredEvidence, req, strict,
 		)
 
 		return retained, errors.Join(fmt.Errorf("relaxed candidates: %w", err), evidenceErr)
 	}
 
-	set := fuseCandidateSets(strict, relaxed, originalLimit)
-	set = markPartialCandidateUnion(set, relaxed.Partial)
-
-	return finishCandidateBranch(ctx, evidence, deferredEvidence, relaxedRequest, set)
-}
-
-func candidateBranchComplete(
-	strict searchindex.SearchResultSet,
-	minimum, limit int,
-	facets bool,
-) bool {
-	return strict.Partial || minimum == 0 || strictCandidateWindowFilled(strict, limit, facets)
-}
-
-func markPartialCandidateUnion(
-	set searchindex.SearchResultSet,
-	partial bool,
-) searchindex.SearchResultSet {
-	if partial {
-		set.Total = len(set.Results)
-		set.TotalLowerBound = true
-		set.Partial = true
+	set, err := finishCandidateBranch(
+		ctx, evidence, deferredEvidence, relaxedRequest,
+		fuseCandidateSets(strict, relaxed, originalLimit),
+	)
+	set.Total = len(set.Results)
+	if req.WithFacets && !set.TotalLowerBound {
+		set.Facets = searchindex.ResultFacets(set.Results)
 	}
-	return set
+
+	return set, err
+}
+
+func candidateBranchComplete(strict searchindex.SearchResultSet, minimum, limit int) bool {
+	return strict.Partial || minimum == 0 || strictCandidateWindowFilled(strict, limit)
+}
+
+func finishStrictBranch(
+	ctx context.Context,
+	evidence searchindex.SearchEvidenceSource,
+	deferred bool,
+	req searchindex.SearchRequest,
+	strict searchindex.SearchResultSet,
+) (searchindex.SearchResultSet, error) {
+	set, err := finishCandidateBranch(ctx, evidence, deferred, req, strict)
+	if refused := len(strict.Results) - len(set.Results); refused > 0 {
+		set.Total = max(0, set.Total-refused)
+		set.TotalLowerBound = true
+	}
+	if set.TotalLowerBound {
+		set.Facets = nil
+	}
+
+	return set, err
 }
 
 func finishCandidateBranch(
@@ -108,7 +116,9 @@ func finishCandidateEvidence(
 	if err != nil {
 		return searchindex.SearchResultSet{}, fmt.Errorf("search evidence: %w", err)
 	}
-	set.Results = validatedCandidateEvidence(results, req)
+	examined := validatedCandidateEvidence(results, req)
+	set.TotalLowerBound = set.TotalLowerBound || len(examined) < len(results) || ctx.Err() != nil
+	set.Results = examined
 
 	return set, nil
 }
@@ -189,15 +199,14 @@ func fuseCandidateSets(
 			strings.Compare(candidateIdentity(left), candidateIdentity(right)),
 		)
 	})
-	if limit >= 0 && len(results) > limit {
-		results = results[:limit]
-	}
+	window := limitCandidateResults(results, limit)
 
 	return searchindex.SearchResultSet{
-		Results:         results,
-		Total:           max(relaxed.Total, len(results)),
-		TotalLowerBound: strict.TotalLowerBound || relaxed.TotalLowerBound,
-		Facets:          relaxed.Facets,
+		Results: window,
+		Total:   len(window),
+		TotalLowerBound: strict.TotalLowerBound || relaxed.TotalLowerBound || relaxed.Partial ||
+			relaxed.Total > len(relaxed.Results) || len(window) < len(results),
+		Partial: relaxed.Partial,
 	}
 }
 

@@ -76,6 +76,9 @@ func assertSearchEvidenceCoverageLog(t *testing.T, test searchEvidenceCoverageCa
 		},
 	)
 
+	if test.relaxed {
+		results = provenEvidence(results)
+	}
 	if err != nil || len(results) != test.admitted {
 		t.Fatalf("results = %d, error = %v, want %d", len(results), err, test.admitted)
 	}

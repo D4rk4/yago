@@ -200,16 +200,12 @@ func queryTokens(raw string) []string {
 			if r == quote && queryQuoteCloses(raw, index) {
 				quote = 0
 			}
-		case (r == '"' || r == '\'') &&
-			(token.Len() == 0 || token.String() == "-" || token.String() == "+") &&
-			queryHasClosingQuote(raw, index, r):
+		case queryQuoteOpens(raw, index, token.String()):
 			quote = r
 			token.WriteRune(r)
-		case (r == '"' || r == '\'') && token.String() == "-":
+		case isQueryQuote(r) && token.String() == "-":
 			negativeUnclosed = true
-		case r == '"':
-			continue
-		case r == '\'' && token.Len() == 0:
+		case r == '"' || (r == '\'' && token.Len() == 0):
 			continue
 		case isQuerySpace(r):
 			tokens = appendToken(tokens, &token)
@@ -222,6 +218,19 @@ func queryTokens(raw string) []string {
 	}
 
 	return appendToken(tokens, &token)
+}
+
+func isQueryQuote(r rune) bool {
+	return r == '"' || r == '\''
+}
+
+func queryQuoteOpens(raw string, position int, preceding string) bool {
+	quote, _ := utf8.DecodeRuneInString(raw[position:])
+	if !isQueryQuote(quote) || (preceding != "" && preceding != "-" && preceding != "+") {
+		return false
+	}
+
+	return queryHasClosingQuote(raw, position, quote)
 }
 
 func queryHasClosingQuote(raw string, opening int, quote rune) bool {

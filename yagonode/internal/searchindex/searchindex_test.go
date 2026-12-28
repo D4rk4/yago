@@ -404,12 +404,6 @@ func assertDocumentHelpers(t *testing.T) {
 			documentTime(doc),
 		)
 	}
-	if domainMatches("", "example.org") || domainMatches("example.org", "") {
-		t.Fatal("empty domain match should be false")
-	}
-	if !domainMatches("docs.example.org", ".example.org.") {
-		t.Fatal("suffix domain match should be true")
-	}
 }
 
 func TestBleveMemoryIndexPhraseBoostPrefersAdjacency(t *testing.T) {

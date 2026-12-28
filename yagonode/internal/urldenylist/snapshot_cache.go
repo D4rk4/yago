@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 type snapshotCache struct {
@@ -20,8 +21,7 @@ func (c *snapshotCache) storeAdded(kind Kind, value string) {
 	case KindDomain:
 		next.domains[value] = struct{}{}
 	}
-	next = compileSnapshot(next)
-	c.current.Store(&next)
+	c.publish(compileSnapshot(next))
 }
 
 func (c *snapshotCache) storeRemoved(kind Kind, value string) {
@@ -32,7 +32,11 @@ func (c *snapshotCache) storeRemoved(kind Kind, value string) {
 	case KindDomain:
 		delete(next.domains, value)
 	}
-	next = compileSnapshot(next)
+	c.publish(compileSnapshot(next))
+}
+
+func (c *snapshotCache) publish(next Snapshot) {
+	next.generation = c.current.Load().generation + 1
 	c.current.Store(&next)
 }
 
@@ -72,7 +76,7 @@ func compileSnapshot(raw Snapshot) Snapshot {
 	for value := range raw.domains {
 		canonical := normalize(KindDomain, value)
 		if canonical != "" {
-			compiled.canonicalHosts[canonical] = struct{}{}
+			compiled.canonicalHosts[sitehost.DomainName(canonical)] = struct{}{}
 			compiled.wireDomains = append(compiled.wireDomains, canonical)
 		} else {
 			compiled.wireDomains = append(compiled.wireDomains, value)

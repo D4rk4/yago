@@ -286,6 +286,9 @@ func (b *BleveDiskIndex) readBleveFilterUpgradeDocument(
 	if cause := context.Cause(ctx); cause != nil {
 		return bleveFilterUpgradeDocument{}, false, fmt.Errorf("filter upgrade context: %w", cause)
 	}
+	if errors.Is(err, documentstore.ErrCorruptRecord) {
+		return bleveFilterUpgradeDocument{}, true, nil
+	}
 	if err != nil {
 		return bleveFilterUpgradeDocument{}, false, fmt.Errorf("read stored document: %w", err)
 	}

@@ -15,6 +15,9 @@ func selectedResponseText(
 	if result.FromPeer() && documentstore.DocumentOrigin(doc) == documentstore.ContentOriginPeer {
 		return title, content
 	}
+	if !storedTextSatisfiesQuery(coreReq, doc) {
+		return title, content
+	}
 	if doc.Title != "" {
 		title = doc.Title
 	}
@@ -22,4 +25,10 @@ func selectedResponseText(
 		content = documentContent(req, coreReq, doc)
 	}
 	return title, content
+}
+
+func storedTextSatisfiesQuery(coreReq searchcore.Request, doc documentstore.Document) bool {
+	return searchcore.TextSatisfiesQueryConditions(
+		coreReq, documentstore.DocumentTextFields(doc),
+	)
 }

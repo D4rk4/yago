@@ -3,6 +3,7 @@ package searchindex
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/blevesearch/bleve/v2/search"
 
@@ -40,6 +41,24 @@ func TestOldProjectionUsesContentTypeAsPageEvidence(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := projectedOrigin(t, tc.raw); got != tc.want {
 				t.Fatalf("origin = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestProjectionOriginEqualsStoredDocumentOrigin(t *testing.T) {
+	supplier := []string{"hash:AAAAAAAAAAAA"}
+	for name, document := range map[string]documentstore.Document{
+		"content type without a fetch time": {ContentType: "text/html"},
+		"fetch time without a content type": {FetchedAt: time.Unix(1, 0)},
+		"neither":                           {},
+		"new delivery":                      {Origin: documentstore.ContentOriginPage},
+		"peer copy":                         {Origin: documentstore.ContentOriginPeer, PeerIdentities: supplier},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want := documentstore.DocumentOrigin(document)
+			if got := newStoredCandidateProjection(document).documentOrigin(); got != want {
+				t.Fatalf("projected origin = %q, stored origin = %q", got, want)
 			}
 		})
 	}

@@ -133,9 +133,9 @@ vote. A downloaded page also has an independent vote. A live peer row supplies
 the text ahead of a cached copy. A first-seen bound selects the stored copy.
 A downloaded page supplies the text ahead of a peer row. Morphology passes
 count distinct identified peers once each without changing result scores.
-An old record with a fetch time is a page. An old record without a fetch time
-has unknown origin and keeps its local text. A new crawl delivery is a page
-even when its fetch time is absent.
+An old record with a fetch time or a content type is a page. An old record
+without both values has unknown origin and keeps its local text. A new crawl
+delivery is a page even when its fetch time is absent.
 
 Unlike Java YaCy, the node does not persist the response's attached RWI into its
 local exchange vault. That row lacks durable peer provenance and expiry. The

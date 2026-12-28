@@ -22,7 +22,7 @@ func DocumentOrigin(document Document) string {
 	if document.Origin != "" {
 		return document.Origin
 	}
-	if !document.FetchedAt.IsZero() {
+	if !document.FetchedAt.IsZero() || document.ContentType != "" {
 		return ContentOriginPage
 	}
 	return ""

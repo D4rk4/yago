@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/D4rk4/yago/yagocrawlcontract"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 	"github.com/D4rk4/yago/yagonode/internal/vault"
 )
 
@@ -110,7 +111,7 @@ func (s *Store) Add(ctx context.Context, kind Kind, value string) error {
 			true,
 		)
 	}
-	s.snapshots.current.Store(&next)
+	s.snapshots.publish(next)
 
 	return nil
 }
@@ -178,6 +179,11 @@ type Snapshot struct {
 	canonicalHosts map[string]struct{}
 	wireURLs       []string
 	wireDomains    []string
+	generation     uint64
+}
+
+func (s Snapshot) Generation() uint64 {
+	return s.generation
 }
 
 func (s *Store) Snapshot() Snapshot {
@@ -270,7 +276,7 @@ func hostOf(rawURL string) string {
 		return ""
 	}
 
-	return strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
+	return sitehost.DomainName(parsed.Hostname())
 }
 
 func validateRawEntry(kind Kind, value string) error {

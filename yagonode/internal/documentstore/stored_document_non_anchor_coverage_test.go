@@ -650,6 +650,9 @@ func TestStoredDocumentLocationReportsMalformedAndMismatchedValues(t *testing.T)
 	}); err == nil {
 		t.Fatal("malformed location was accepted")
 	}
+	if _, _, err := documents.Document(t.Context(), url); !errors.Is(err, ErrCorruptRecord) {
+		t.Fatalf("malformed location error = %v", err)
+	}
 	emptyAdmission, err := encodeOrderedDocumentAdmission(1)
 	if err != nil {
 		t.Fatal(err)

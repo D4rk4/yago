@@ -96,6 +96,8 @@ vendors:
     in:
       - golang.org/x/net/html
       - golang.org/x/net/html/**
+  xnet-idna:
+    in: golang.org/x/net/idna
   robotstxt:
     in: github.com/temoto/robotstxt
   golang-lru:
@@ -309,6 +311,7 @@ deps:
       - pagefetch
     canUse:
       - yagocrawlcontract
+      - xnet-idna
   fetchrate:
     mayDependOn:
       - fetchrate

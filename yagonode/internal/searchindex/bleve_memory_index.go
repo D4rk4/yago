@@ -251,7 +251,21 @@ func bleveSearchQuery(
 		// matching YaCy's all-words RWI join; expansion terms only reorder.
 		main = requiredTermsQuery(req, analyzers, weights, analyzerScope)
 	}
-	for _, literal := range append(append([]string(nil), req.JoinedAlternatives...), req.RequiredLiterals...) {
+	main = withDottedAlternatives(main, req, analyzers, weights, analyzerScope)
+	main = withRequiredPhrases(main, req, analyzers, weights, analyzerScope)
+	main = withoutExcludedTerms(main, req.ExcludeTerms, analyzers, weights)
+
+	return bleveQueryWithIncludeDomainCandidates(main, req.IncludeDomain)
+}
+
+func withDottedAlternatives(
+	main blevequery.Query,
+	req SearchRequest,
+	analyzers []string,
+	weights RankingWeights,
+	analyzerScope bool,
+) blevequery.Query {
+	for _, literal := range slices.Concat(req.JoinedAlternatives, req.RequiredLiterals) {
 		if !strings.Contains(literal, ".") {
 			continue
 		}
@@ -261,32 +275,52 @@ func bleveSearchQuery(
 			requiredTermsQuery(alternative, analyzers, weights, analyzerScope),
 		)
 	}
-	if len(req.RequiredPhrases) > 0 && (req.Fuzzy || req.Relaxed || req.MinimumTermMatches > 0) {
-		phrases := req
-		phrases.Terms = nil
-		phrases.Query = strings.Join(req.RequiredPhrases, " ")
-		phrases.ExpansionTerms = nil
-		phraseQuery := requiredTermsQuery(phrases, analyzers, weights, analyzerScope)
-		phraseWords := strings.Fields(phrases.Query)
-		if slices.Equal(req.Terms, uniqueQueryWords(phraseWords)) {
-			main = bleve.NewDisjunctionQuery(main, phraseQuery)
-		} else {
-			main = bleve.NewConjunctionQuery(main, phraseQuery)
-		}
+
+	return main
+}
+
+func withRequiredPhrases(
+	main blevequery.Query,
+	req SearchRequest,
+	analyzers []string,
+	weights RankingWeights,
+	analyzerScope bool,
+) blevequery.Query {
+	if len(req.RequiredPhrases) == 0 ||
+		(!req.Fuzzy && !req.Relaxed && req.MinimumTermMatches <= 0) {
+		return main
 	}
-	if len(req.ExcludeTerms) > 0 {
-		query := bleve.NewBooleanQuery()
-		query.AddMust(main)
-		for _, term := range req.ExcludeTerms {
-			term = strings.TrimSpace(term)
-			if term != "" {
-				query.AddMustNot(crossFieldTermClause(term, analyzers, weights, 1))
-			}
-		}
-		main = query
+	phrases := req
+	phrases.Terms = nil
+	phrases.Query = strings.Join(req.RequiredPhrases, " ")
+	phrases.ExpansionTerms = nil
+	phraseQuery := requiredTermsQuery(phrases, analyzers, weights, analyzerScope)
+	if slices.Equal(req.Terms, uniqueQueryWords(strings.Fields(phrases.Query))) {
+		return bleve.NewDisjunctionQuery(main, phraseQuery)
 	}
 
-	return bleveQueryWithIncludeDomainCandidates(main, req.IncludeDomain)
+	return bleve.NewConjunctionQuery(main, phraseQuery)
+}
+
+func withoutExcludedTerms(
+	main blevequery.Query,
+	excluded []string,
+	analyzers []string,
+	weights RankingWeights,
+) blevequery.Query {
+	if len(excluded) == 0 {
+		return main
+	}
+	query := bleve.NewBooleanQuery()
+	query.AddMust(main)
+	for _, term := range excluded {
+		term = strings.TrimSpace(term)
+		if term != "" {
+			query.AddMustNot(crossFieldTermClause(term, analyzers, weights, 1))
+		}
+	}
+
+	return query
 }
 
 // textSearchFields are the fields analyzed with a per-language stemmer (the url
@@ -521,7 +555,7 @@ func allowsDocumentLocation(doc documentstore.Document, req SearchRequest, host 
 		!strings.Contains(strings.ToLower(documentURL(doc)), strings.ToLower(req.InURL)) {
 		return false
 	}
-	if req.TLD != "" && !hostMatchesTLD(host, req.TLD) {
+	if req.TLD != "" && !sitehost.Under(host, req.TLD) {
 		return false
 	}
 	if !allowsDocumentDate(doc, req) {
@@ -535,21 +569,10 @@ func allowsSafeDocument(doc documentstore.Document, contentDomain string) bool {
 	if doc.ContentSafety.Rating == documentstore.SafetyExplicit {
 		return false
 	}
-	if strings.EqualFold(contentDomain, "image") &&
-		doc.ContentSafety.Rating == documentstore.SafetyUnknown {
-		return false
-	}
 
-	return true
-}
-
-// hostMatchesTLD reports whether host sits under the given top-level domain,
-// matching the host itself or any subdomain of it.
-func hostMatchesTLD(host, tld string) bool {
-	host = strings.ToLower(host)
-	tld = strings.TrimPrefix(strings.ToLower(tld), ".")
-
-	return host == tld || strings.HasSuffix(host, "."+tld)
+	return doc.ContentSafety.Rating == documentstore.SafetyGeneral ||
+		!strings.EqualFold(contentDomain, "image") &&
+			documentstore.DocumentOrigin(doc) != documentstore.ContentOriginPeer
 }
 
 // allowsDocumentDate applies the optional document-date bounds; when a bound
@@ -615,7 +638,7 @@ func includedDomain(host string, domains []string) bool {
 		return true
 	}
 	for _, domain := range domains {
-		if domainMatches(host, domain) {
+		if sitehost.Under(host, domain) {
 			return true
 		}
 	}
@@ -625,22 +648,12 @@ func includedDomain(host string, domains []string) bool {
 
 func excludedDomain(host string, domains []string) bool {
 	for _, domain := range domains {
-		if domainMatches(host, domain) {
+		if sitehost.Under(host, domain) {
 			return true
 		}
 	}
 
 	return false
-}
-
-func domainMatches(host string, domain string) bool {
-	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	domain = strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
-	if host == "" || domain == "" {
-		return false
-	}
-
-	return host == domain || strings.HasSuffix(host, "."+domain)
 }
 
 func documentID(doc documentstore.Document) string {

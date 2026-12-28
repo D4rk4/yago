@@ -1,30 +1,50 @@
 package sitehost
 
 import (
+	"net/netip"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/idna"
 )
 
+var internationalName = idna.New(
+	idna.MapForLookup(),
+	idna.BidiRule(),
+	idna.StrictDomainName(false),
+)
+
 func Under(host, constraint string) bool {
-	host = domainName(host)
-	constraint = domainName(strings.TrimLeft(constraint, "."))
+	host = DomainName(host)
+	constraint = DomainConstraint(constraint)
 
 	return host != "" && constraint != "" &&
 		(host == constraint || strings.HasSuffix(host, "."+constraint))
 }
 
-func domainName(value string) string {
+func DomainName(value string) string {
 	value = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
-	if ascii, err := idna.Lookup.ToASCII(value); err == nil {
+	if strings.Contains(value, ":") {
+		if address, err := netip.ParseAddr(value); err == nil {
+			return address.String()
+		}
+	}
+	if strings.IndexFunc(value, func(symbol rune) bool { return symbol > unicode.MaxASCII }) < 0 {
+		return value
+	}
+	if ascii, err := internationalName.ToASCII(value); err == nil {
 		return ascii
 	}
 
 	return value
 }
 
+func DomainConstraint(value string) string {
+	return DomainName(strings.Trim(strings.TrimSpace(value), "."))
+}
+
 func Matches(host string, constraint string) bool {
-	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	host = DomainName(host)
 	if host == "" {
 		return false
 	}
@@ -38,7 +58,7 @@ func Matches(host string, constraint string) bool {
 }
 
 func Equivalents(constraint string) []string {
-	constraint = strings.ToLower(strings.Trim(strings.TrimSpace(constraint), "."))
+	constraint = DomainConstraint(constraint)
 	if constraint == "" {
 		return nil
 	}

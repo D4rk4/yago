@@ -417,6 +417,7 @@ deps:
   urldenylist:
     mayDependOn:
       - urldenylist
+      - sitehost
       - vault
       - memvault
     canUse:
@@ -910,6 +911,7 @@ deps:
   hostrank:
     mayDependOn:
       - hostrank
+      - sitehost
     canUse:
       - xnet
   hostlinkgraph:
@@ -1058,6 +1060,7 @@ deps:
       - wordforms
       - cachedpage
       - faviconproxy
+      - sitehost
       - siteicon
       - searchsession
       - crawlformats

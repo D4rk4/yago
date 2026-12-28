@@ -10,9 +10,14 @@ func TestSafeSearchFiltersExplicitAndUntrustedUnknownResults(t *testing.T) {
 		{URL: "general", Source: SourceLocal, SafetyRating: SafetyGeneral},
 		{URL: "explicit", Source: SourceLocal, SafetyRating: SafetyExplicit},
 		{URL: "local-unknown", Source: SourceLocal},
+		{URL: "stored-peer-unknown", Source: SourceLocal, Origin: ContentOriginPeer},
 		{URL: "remote-unknown", Source: SourceRemote},
 		{URL: "web-unknown", Source: SourceWeb},
 		{URL: "remote-general", Source: SourceRemote, SafetyRating: SafetyGeneral},
+		{
+			URL: "stored-peer-general", Source: SourceLocal, Origin: ContentOriginPeer,
+			SafetyRating: SafetyGeneral,
+		},
 		{URL: "invalid-remote", Source: SourceRemote, SafetyRating: SafetyRating(99)},
 	}}}
 	response, err := NewSafeSearchSearcher(inner).Search(
@@ -22,9 +27,9 @@ func TestSafeSearchFiltersExplicitAndUntrustedUnknownResults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Search: %v", err)
 	}
-	if got := urls(response.Results); len(got) != 3 || got[0] != "general" ||
+	if got := urls(response.Results); len(got) != 4 || got[0] != "general" ||
 		got[1] != "local-unknown" || got[2] != "remote-general" ||
-		response.TotalResults != 3 || !response.Request.SafeSearch {
+		got[3] != "stored-peer-general" || response.TotalResults != 4 || !response.Request.SafeSearch {
 		t.Fatalf("response = %#v", response)
 	}
 }

@@ -406,12 +406,14 @@ diversity, safety thresholds, and search deadlines are fixed algorithm or safety
 policy rather than operator settings. Learned feature weights change only through
 held-out model promotion or rollback.
 
-A non-facet strict pass skips relaxed retrieval only when it fills the requested
-result window and reports further strict rows (`Total > window`), so the exact
-pagination boundary still retains relaxed evidence. Pseudo-relevance expansion
-runs only below the smaller of the requested result limit and its fixed
-50-result activation ceiling. Facet requests retain the relaxed pass needed for
-complete facet evidence.
+A strict pass skips relaxed retrieval only when it fills the requested result
+window and reports further strict rows (`Total > window`), so the exact
+pagination boundary still retains relaxed evidence. A facet request uses the same
+rule. Its total and facet groups then count the strict matches. When the relaxed
+pass runs, the total and facet groups count only rows with proven term coverage.
+If the node cannot examine every relaxed match, the total is a lower bound and
+the facet groups are absent. Pseudo-relevance expansion runs only below the
+smaller of the requested result limit and its fixed 50-result activation ceiling.
 
 **Retention.** Cached fallback responses are held for `YAGO_WEB_FALLBACK_CACHE_TTL`
 (the only outbound-search cache) and then discarded, bounding how long external

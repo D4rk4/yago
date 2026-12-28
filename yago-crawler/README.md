@@ -469,7 +469,9 @@ before seed or discovered-link frontier admission and around every HTTP,
 sitemap, and browser fetch, including its final redirected URL. This reuses the
 existing Index policy and introduces no crawler environment variable.
 Canonicalizable exact URL rules also block equivalent host case, default-port,
-path and tracking-parameter spellings. Domain suffix rules are unchanged. The
+path and tracking-parameter spellings. A domain rule blocks the Unicode and ASCII
+spellings of an international host name, and each spelling of an IPv6 address. An
+exact URL rule blocks only one spelling of an international host name. The
 crawler verifies the received policy revision before compiling these lookups;
 noncanonicalizable exact values retain literal matching. The node refuses new
 policy changes above the shared 4,096-entry or 1 MiB limits and per-entry bounds.

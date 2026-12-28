@@ -122,7 +122,7 @@ func (c *CachedSearchIndex) SearchEvidence(
 ) ([]SearchResult, error) {
 	source, ok := c.inner.(SearchEvidenceSource)
 	if !ok {
-		return appendSafeEvidenceTail(nil, results, req), nil
+		return results, nil
 	}
 
 	enriched, err := source.SearchEvidence(ctx, req, results)

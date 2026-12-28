@@ -105,12 +105,7 @@ func documentSatisfiesExcludedAuthors(doc documentstore.Document, authors []stri
 }
 
 func documentSatisfiesTextConditions(doc documentstore.Document, req SearchRequest) bool {
-	fields := make([]string, 0, 2+len(doc.Headings)+len(doc.Inlinks))
-	fields = append(fields, doc.Title, doc.ExtractedText)
-	fields = append(fields, doc.Headings...)
-	for _, anchor := range doc.Inlinks {
-		fields = append(fields, anchor.Text)
-	}
+	fields := documentstore.DocumentTextFields(doc)
 
 	return fieldsSatisfyRequiredConditions(fields, req) &&
 		fieldsSatisfyExcludedConditions(fields, req)

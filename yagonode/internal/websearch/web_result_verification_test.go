@@ -230,6 +230,17 @@ func TestVerifiedWebResultsEnforcesStructuredConstraints(t *testing.T) {
 			rejected: Result{URL: "https://example.com/guide.pdf"},
 		},
 		{
+			name:     "international site host",
+			request:  searchcore.Request{SiteHost: "xn--bcher-kva.example"},
+			accepted: Result{URL: "https://bücher.example/guide.pdf"},
+			rejected: Result{URL: "https://bucher.example/guide.pdf"},
+		},
+		{
+			name: "international top level domain", request: searchcore.Request{TLD: "рф"},
+			accepted: Result{URL: "https://example.xn--p1ai/guide.pdf"},
+			rejected: Result{URL: "https://example.com/guide.pdf"},
+		},
+		{
 			name: "file type", request: searchcore.Request{FileType: ".PDF"},
 			accepted: Result{URL: "https://example.org/guide.pdf?download=1"},
 			rejected: Result{URL: "https://example.org/guide.html"},

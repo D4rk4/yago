@@ -10,13 +10,13 @@ func HasVisibleQueryConditions(req Request) bool {
 }
 
 func ResultSatisfiesVisibleConditions(req Request, result Result) bool {
-	short := RequiredShortConditions(req.SubmittedText(), req.Terms, req.RequiredLiterals)
-	return resultSatisfiesVisibleConditions(req, result, short)
+	return TextSatisfiesQueryConditions(req, []string{result.Title, result.Snippet})
 }
 
-func resultSatisfiesVisibleConditions(req Request, result Result, short []string) bool {
-	fields := []string{result.Title, result.Snippet}
-	for _, term := range short {
+func TextSatisfiesQueryConditions(req Request, fields []string) bool {
+	for _, term := range RequiredShortConditions(
+		req.SubmittedText(), req.Terms, req.RequiredLiterals,
+	) {
 		if !querymatch.AnyFieldMatchesBareWord(fields, term) {
 			return false
 		}
@@ -36,11 +36,14 @@ func resultSatisfiesVisibleConditions(req Request, result Result, short []string
 			return false
 		}
 	}
-	return !ResultHasVisibleExclusion(req, result)
+	return !textHasExclusion(req, fields)
 }
 
 func ResultHasVisibleExclusion(req Request, result Result) bool {
-	fields := []string{result.Title, result.Snippet}
+	return textHasExclusion(req, []string{result.Title, result.Snippet})
+}
+
+func textHasExclusion(req Request, fields []string) bool {
 	for _, phrase := range req.ExcludedPhrases {
 		if querymatch.AnyFieldMatchesPhrase(fields, phrase) {
 			return true

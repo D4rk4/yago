@@ -14,6 +14,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
 	"github.com/D4rk4/yago/yagonode/internal/rwi"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 	"github.com/D4rk4/yago/yagonode/internal/urlmeta"
 )
 
@@ -351,7 +352,7 @@ func (m coreResultMatchers) match(result searchcore.Result) bool {
 		!strings.Contains(strings.ToLower(result.URL), strings.ToLower(m.req.InURL)) {
 		return false
 	}
-	if m.req.TLD != "" && !hostMatchesTLD(result.Host, m.req.TLD) {
+	if m.req.TLD != "" && !sitehost.Under(result.Host, m.req.TLD) {
 		return false
 	}
 	if m.req.FileType != "" &&
@@ -360,13 +361,6 @@ func (m coreResultMatchers) match(result searchcore.Result) bool {
 	}
 
 	return true
-}
-
-func hostMatchesTLD(host, tld string) bool {
-	host = strings.ToLower(host)
-	tld = strings.TrimPrefix(strings.ToLower(tld), ".")
-
-	return host == tld || strings.HasSuffix(host, "."+tld)
 }
 
 func (m coreResultMatchers) prefer(results []searchcore.Result) {

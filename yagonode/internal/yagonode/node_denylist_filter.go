@@ -59,6 +59,9 @@ func filterDenylistedResponse(
 		kept = append(kept, result)
 	}
 
+	if removed > 0 {
+		resp.Facets = nil
+	}
 	resp.Results = kept
 	resp.TotalResults = max(0, resp.TotalResults-removed)
 

@@ -57,13 +57,5 @@ func resultMatchesMetadataConstraints(req searchcore.Request, result Result) boo
 		return false
 	}
 
-	return req.TLD == "" || hostMatchesDomain(host, req.TLD)
-}
-
-func hostMatchesDomain(host, domain string) bool {
-	host = strings.ToLower(strings.TrimSpace(host))
-	domain = strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
-
-	return host != "" && domain != "" &&
-		(host == domain || strings.HasSuffix(host, "."+domain))
+	return req.TLD == "" || sitehost.Under(host, req.TLD)
 }

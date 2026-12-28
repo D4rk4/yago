@@ -11,7 +11,10 @@ independent vote. A downloaded page and a live peer result have independent
 votes. The node uses live text for a peer copy and page text for a downloaded
 page. A first-seen bound selects the stored peer copy. A copy with unknown
 origin keeps the local text. Tavily raw content uses stored text when requested.
-Safe search refuses a live peer result with an unknown safety rating.
+Stored text is used only when it satisfies the phrases, joined words, and short
+words of the query.
+Safe search refuses a live peer result with an unknown safety rating. The same
+rule applies to a stored copy of a peer result.
 
 Local search inspects up to 30 candidate documents for ranking evidence in the
 normal path. A relaxed search can inspect up to 50. The request deadline can
@@ -70,6 +73,13 @@ For more than 100,000 raw matches, the larger request contains at most 16,384 hi
 A matching document below that window is not returned. A limit can stop the scan
 before it examines every hit. The response then gives a lower-bound total without
 facet groups. It is partial only when the returned row window is not full.
+A query with three or more distinct words can also find pages with some of the
+words. Its total and facet groups count only the pages with proven words. If the
+node cannot examine every such page, the total is a lower bound without facet
+groups.
+A denylist change applies to the next page of a running search. The node then
+runs the search again. The rows can thus move between pages. The node does not
+subtract a blocked page from the total when the page is outside the examined rows.
 A facet dimension with more than 16,384 distinct labels is omitted. Other
 completed dimensions remain exact. Each request reads one snapshot per shard.
 The shard snapshots and the document store do not form one global atomic snapshot.

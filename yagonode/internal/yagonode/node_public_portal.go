@@ -14,6 +14,7 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/publicportal"
 	"github.com/D4rk4/yago/yagonode/internal/resultreason"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 type portalSource struct {
@@ -178,7 +179,7 @@ func facetsFromResults(results []searchcore.Result) []searchcore.FacetGroup {
 	languages := map[string]int{}
 	for _, result := range results {
 		if result.Host != "" {
-			hosts[result.Host]++
+			hosts[sitehost.DomainName(result.Host)]++
 		}
 		if result.Language != "" {
 			languages[strings.ToLower(result.Language)]++

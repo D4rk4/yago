@@ -159,6 +159,12 @@ func TestResultSatisfiesEquivalentExcludedDomains(t *testing.T) {
 	) {
 		t.Fatal("IDNA excluded host was retained")
 	}
+	if ResultSatisfiesDomainConstraints(
+		Request{ExcludeDomains: []string{"xn--bcher-kva.example"}},
+		Result{URL: "https://a_b.bücher.example/"},
+	) {
+		t.Fatal("excluded international host with an underscore label was retained")
+	}
 }
 
 func TestResultSatisfiesExcludedMetadata(t *testing.T) {

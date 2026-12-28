@@ -6,6 +6,7 @@ import (
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 const (
@@ -45,7 +46,7 @@ func (c *facetCollector) observe(doc documentstore.Document) {
 	if c == nil {
 		return
 	}
-	c.add("host", documentHost(doc))
+	c.add("host", sitehost.DomainName(documentHost(doc)))
 	c.add("filetype", documentFileType(doc))
 	c.add("language", strings.ToLower(doc.Language))
 	c.add("author", doc.Metadata["author"])

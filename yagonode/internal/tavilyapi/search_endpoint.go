@@ -640,13 +640,14 @@ func (e searchEndpoint) responseResult(
 	}
 	if found {
 		result.Title, content = selectedResponseText(req, coreReq, result, doc)
-		if doc.ExtractedText != "" {
+		current := storedTextSatisfiesQuery(coreReq, doc)
+		if current && doc.ExtractedText != "" {
 			raw, err = rawDocumentResultContent(req, doc)
 			if err != nil {
 				return SearchResult{}, nil, false, err
 			}
 		}
-		if !req.SafeSearch || result.SafetyRating == searchcore.SafetyGeneral {
+		if current && (!req.SafeSearch || result.SafetyRating == searchcore.SafetyGeneral) {
 			resultImages, imageDetails = resultImagesFromDocument(req, doc)
 		}
 	}
