@@ -8,6 +8,8 @@ Accepted
 
 Amends [ADR-0066](0066-read-visible-search-evidence-as-a-document-set.md)
 and [ADR-0073](0073-limit-native-search-admission-to-page-execution.md).
+Amended by [ADR-0108](0108-index-filter-candidates-without-blocking-upgrade.md)
+for the background filter upgrade.
 
 ## Context
 

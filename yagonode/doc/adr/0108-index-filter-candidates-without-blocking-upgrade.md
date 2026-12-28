@@ -6,6 +6,8 @@ Date: 2026-12-27
 
 Accepted
 
+Amends [ADR-0076](0076-keep-local-search-observation-only.md) for the background filter upgrade.
+
 ## Context
 
 Common filtered searches examined every lexical match before they returned rows.
@@ -27,6 +29,9 @@ Include unversioned documents as residual candidates on an incomplete shard.
 Search remains available while a background upgrade adds the new postings in place.
 The upgrade reads stored documents before it locks index mutations.
 It checks each selected index entry again before it writes or removes that entry.
+It removes an entry only after the document store proves that the document is absent.
+Search already hides such an entry, so no visible page disappears.
+Search requests continue to make no index changes.
 It retains corrupt or unpreparable documents as unversioned candidates and logs their count.
 A storage read failure stops the upgrade with a warning, and the next start continues it.
 It processes one shard per batch, with at most 128 documents and 4 MiB of extracted text.
@@ -72,6 +77,10 @@ The shard snapshots and the document store do not form one global atomic snapsho
 ## Consequences
 
 Existing shards remain searchable during the paced upgrade.
+The index document count can decrease during the upgrade, because entries without a stored document leave the index.
+Estimated result totals can decrease for the same reason.
+The word statistics of the index also change, so the order of results can change.
+A rollback does not restore these entries.
 Selective filters can reduce stored-document reads before the scan budget ends.
 An incomplete shard can still require a broad residual scan.
 A broad request can still reach its time or hit budget.

@@ -812,7 +812,10 @@ it is not an assumed deployment dependency.
   NOT cause a Bleve index, delete, or queued mutation on the request path.
   Explicit document-lineage operations SHALL own ordinary removal. Historical
   or crash-created full-text drift SHALL remain eligible for the explicit
-  document-backed full-index rebuild.
+  document-backed full-index rebuild. The background filter upgrade SHALL remove
+  an entry without the current filter version only after the document store
+  proves that its document is absent. It SHALL keep an entry when the stored
+  record is corrupt or the presence check fails.
 * A disk-backed stored-evidence pass SHALL hydrate at most ten visible local
   results through one URL read-lock scope and one logical document-vault
   snapshot when the directory supports document-set reads. Location values and
