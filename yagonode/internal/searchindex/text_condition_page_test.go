@@ -93,14 +93,14 @@ func TestTextConditionPageKeepsOrphanAndAdmittedDocument(t *testing.T) {
 		{ID: "https://example.test/missing"}, {ID: doc.NormalizedURL},
 	})
 	scan := textConditionScan{facets: newFacetCollector(false)}
-	done, err := index.collectTextConditionPage(t.Context(), SearchRequest{
+	err := index.collectTextConditionPage(t.Context(), SearchRequest{
 		RequiredPhrases: []string{"amber lantern"}, CandidateOnly: true, MaxResults: 2,
 	}, page, &scan, true)
-	if err != nil || done || len(scan.orphans) != 1 ||
+	if err != nil || scan.endedEarly || len(scan.orphans) != 1 ||
 		scan.orphans[0] != "https://example.test/missing" ||
 		len(scan.results) != 1 ||
 		scan.results[0].URL != doc.NormalizedURL {
-		t.Fatalf("done=%t orphans=%v rows=%d error=%v", done, scan.orphans, len(scan.results), err)
+		t.Fatalf("early=%t orphans=%v rows=%d error=%v", scan.endedEarly, scan.orphans, len(scan.results), err)
 	}
 }
 
@@ -111,9 +111,9 @@ func TestTextConditionPageStopsAtBudgetAndPropagatesEvidenceCancellation(t *test
 	stop(ErrCompleteSearchBudgetExceeded)
 	scan := textConditionScan{facets: newFacetCollector(false)}
 	index := &BleveDiskIndex{documents: newFakeDocumentDirectory(doc)}
-	done, err := index.collectTextConditionPage(budget, SearchRequest{MaxResults: 1}, page, &scan, true)
-	if err != nil || !done || !scan.endedEarly || len(scan.results) != 0 {
-		t.Fatalf("done=%t partial=%t error=%v", done, scan.endedEarly, err)
+	err := index.collectTextConditionPage(budget, SearchRequest{MaxResults: 1}, page, &scan, true)
+	if err != nil || !scan.endedEarly || len(scan.results) != 0 {
+		t.Fatalf("early=%t error=%v", scan.endedEarly, err)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -122,14 +122,14 @@ func TestTextConditionPageStopsAtBudgetAndPropagatesEvidenceCancellation(t *test
 		cancel:                cancel,
 	}
 	scan = textConditionScan{facets: newFacetCollector(false)}
-	done, err = index.collectTextConditionPage(
+	err = index.collectTextConditionPage(
 		ctx,
 		SearchRequest{Query: "amber", MaxResults: 1},
 		page,
 		&scan,
 		true,
 	)
-	if !done || !errors.Is(err, context.Canceled) {
-		t.Fatalf("done=%t error=%v", done, err)
+	if !errors.Is(err, context.Canceled) || scan.endedEarly {
+		t.Fatalf("early=%t error=%v", scan.endedEarly, err)
 	}
 }

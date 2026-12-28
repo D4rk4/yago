@@ -59,7 +59,7 @@ func (b *BleveDiskIndex) scanTextConditionSnapshots(
 	}
 	complete := len(page.Hits) == bleveDocumentCount(page.Total)
 	needTotal := complete || textConditionNeedsTotal(req, page.Total, maximumHits)
-	if _, err := b.collectTextConditionPage(ctx, req, page, &first, needTotal); err != nil {
+	if err := b.collectTextConditionPage(ctx, req, page, &first, needTotal); err != nil {
 		return first, err
 	}
 	if first.endedEarly || complete {
@@ -91,7 +91,7 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 	second := newTextConditionScan(req, bleveDocumentCount(page.Total))
 	complete := len(page.Hits) == bleveDocumentCount(page.Total)
 	needTotal := textConditionNeedsTotal(req, page.Total, maximumHits)
-	if _, err := b.collectTextConditionPage(ctx, req, page, &second, needTotal); err != nil {
+	if err := b.collectTextConditionPage(ctx, req, page, &second, needTotal); err != nil {
 		return second, err
 	}
 	if !complete {
@@ -158,19 +158,19 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 	page *bleve.SearchResult,
 	scan *textConditionScan,
 	needTotal bool,
-) (bool, error) {
+) error {
 	for start := 0; start < len(page.Hits); start += completeDiskSearchPageHits {
 		if cause := context.Cause(ctx); cause != nil {
-			return true, scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
+			return scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
 		}
 		end := min(start+completeDiskSearchPageHits, len(page.Hits))
 		projections, present, err := b.textConditionPageProjections(ctx, req, page.Hits[start:end])
 		if err != nil {
-			return true, scan.readError(ctx, err)
+			return scan.readError(ctx, err)
 		}
 		for position := start; position < end; position++ {
 			if cause := context.Cause(ctx); cause != nil {
-				return true, scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
+				return scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
 			}
 			hit := page.Hits[position]
 			var projection searchHitProjection
@@ -178,21 +178,21 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 			if projections == nil {
 				projection, found, err = b.textConditionProjection(ctx, req, hit)
 				if err != nil {
-					return true, scan.readError(ctx, err)
+					return scan.readError(ctx, err)
 				}
 			} else {
 				projection, found = projections[position-start], present[position-start]
 			}
 			if err := scan.collectHit(ctx, req, hit, projection, found); err != nil {
-				return true, scan.readError(ctx, err)
+				return scan.readError(ctx, err)
 			}
 			if !needTotal && len(scan.results) == req.MaxResults && position+1 < len(page.Hits) {
 				scan.endedEarly = true
-				return true, nil
+				return nil
 			}
 		}
 	}
-	return false, nil
+	return nil
 }
 
 func (b *BleveDiskIndex) textConditionProjection(
