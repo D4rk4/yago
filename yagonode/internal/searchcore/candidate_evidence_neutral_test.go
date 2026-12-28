@@ -75,6 +75,7 @@ func TestFederatedLocalPayloadKeepsOnlyItsOwnTextEvidence(t *testing.T) {
 			RankingSignalValue{Signal: SignalTermCoverage, Value: 1},
 			RankingSignalValue{Signal: SignalGlobalProximity, Value: 0.8},
 			RankingSignalValue{Signal: SignalOrderedProximity, Value: 0.7},
+			RankingSignalValue{Signal: SignalUnorderedProximity, Value: 0.6},
 		),
 	}
 	results := fuseFederatedOrigins([]Result{remote}, []Result{local}, false)
@@ -82,7 +83,7 @@ func TestFederatedLocalPayloadKeepsOnlyItsOwnTextEvidence(t *testing.T) {
 		t.Fatalf("results = %#v", results)
 	}
 	for _, signal := range []RankingSignal{
-		SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
+		SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity, SignalUnorderedProximity,
 	} {
 		if value, known := results[0].Evidence.Value(signal); known {
 			t.Errorf("remote text signal %s = %v, want unknown", signal.Name(), value)
@@ -93,9 +94,17 @@ func TestFederatedLocalPayloadKeepsOnlyItsOwnTextEvidence(t *testing.T) {
 	}
 	local.Evidence = NewRankingEvidence(
 		RankingSignalValue{Signal: SignalTermCoverage, Value: 0.25},
+		RankingSignalValue{Signal: SignalGlobalProximity, Value: 0},
+		RankingSignalValue{Signal: SignalOrderedProximity, Value: 0.4},
+		RankingSignalValue{Signal: SignalUnorderedProximity, Value: 0.3},
 	)
 	results = fuseFederatedOrigins([]Result{remote}, []Result{local}, false)
-	if value, known := results[0].Evidence.Value(SignalTermCoverage); !known || value != 0.25 {
-		t.Errorf("local text coverage = %v/%t", value, known)
+	for signal, want := range map[RankingSignal]float64{
+		SignalTermCoverage: 0.25, SignalGlobalProximity: 0,
+		SignalOrderedProximity: 0.4, SignalUnorderedProximity: 0.3,
+	} {
+		if value, known := results[0].Evidence.Value(signal); !known || value != want {
+			t.Errorf("local %s = %v/%t, want %v", signal.Name(), value, known, want)
+		}
 	}
 }

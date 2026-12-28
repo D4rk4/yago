@@ -108,6 +108,14 @@ func (e RankingEvidence) Overlay(other RankingEvidence) RankingEvidence {
 	return e
 }
 
+func (e RankingEvidence) OverlayNonText(other RankingEvidence) RankingEvidence {
+	const textSignals = uint64(1)<<SignalTermCoverage | uint64(1)<<SignalGlobalProximity |
+		uint64(1)<<SignalOrderedProximity | uint64(1)<<SignalUnorderedProximity
+	other.known &^= textSignals
+
+	return e.Overlay(other)
+}
+
 func (s RankingSignal) Name() string {
 	if s >= rankingSignalLimit {
 		return ""
