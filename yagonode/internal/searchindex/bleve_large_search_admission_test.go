@@ -123,6 +123,25 @@ func startLargeSearch(
 	return outcome
 }
 
+func TestLargeSearchAdmissionIsBoundedPerIndex(t *testing.T) {
+	first, err := NewBleveDiskIndex(t.Context(), t.TempDir(), newFakeDocumentDirectory(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = first.Close() })
+	second, err := NewBleveDiskIndex(t.Context(), t.TempDir(), newFakeDocumentDirectory(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = second.Close() })
+	if cap(first.largeSearchAdmission) != 2 || cap(second.largeSearchAdmission) != 2 ||
+		first.largeSearchAdmission == second.largeSearchAdmission {
+		t.Fatalf("large search admissions: capacities=%d/%d same=%t",
+			cap(first.largeSearchAdmission), cap(second.largeSearchAdmission),
+			first.largeSearchAdmission == second.largeSearchAdmission)
+	}
+}
+
 func TestLargeSearchAdmissionBoundsRequestAndExamination(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		index, probe, directory := largeSearchFixture(t)
