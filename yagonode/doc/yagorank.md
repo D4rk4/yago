@@ -64,15 +64,18 @@ remote-index write, or crawl seed. Every search follows these stages:
    refresh keeps the last good snapshot. Unresolved hostname peers share one
    conservative influence group.
 3. Attach an immutable 33-signal evidence vector to each candidate. A presence
-   mask distinguishes an observed zero from missing evidence. Missing values do
-   not affect robust normalization or a linear score, and an explanation marks
-   them as unknown and unused.
+   mask distinguishes an observed zero from missing evidence. A local projection
+   does not establish full-document coverage or proximity. Its partial text can
+   affect the lexical fallback key but does not become known model evidence.
+   Reciprocal-rank and origin fusion keep text signals with the selected
+   payload. Other source and reputation signals can combine. Near-copy cluster
+   members still share text evidence as an approximation.
 4. Apply the active learned model to at most the first 100 fused candidates,
-   regardless of local, peer, or web provenance. Missing evidence retains the
-   model format's explicit missing-value semantics. A node without an active
-   model keeps the complete lexical ranking path. Global search requests only
-   the same bounded learned window required by local serving; learned inference
-   causes no additional provider request or candidate over-fetch.
+   regardless of local, peer, or web provenance. Serving uses neutral handling
+   for missing values in both model families, including legacy snapshots. An
+   explanation marks missing values as unknown. A node without an active model
+   keeps the lexical ranking path. Learned inference causes no additional
+   provider request or candidate over-fetch.
 5. Apply safety policy, persistent content-cluster consolidation, MMR, host
    crowding, requested date ordering, and paging once. Similar unclustered
    results are not deleted.
@@ -90,15 +93,27 @@ ranking-only field positions are discarded. Disk post-filters and facets
 traverse matching documents with a bounded identifier cursor and retain only a
 bounded score top-k, so an
 eligible tail and counts beyond 1,000 matches remain visible without unbounded
-memory. Candidate-only disk scans read a stored size-bounded projection instead
-of full document bodies; selected evidence may still load the leading ten full
-documents. While a relaxed search keeps fewer than ten proven rows, the node
-loads further groups of ten candidates. It stops after 50 candidates or at the
-end of the stage time, and keeps the rows that it already proved. A complete scan has a five-second internal deadline, 100,000-hit cap,
-256-hit page cap, and bounded identifier cursor. Bleve locations remain
-disabled; explicit position maps come from the capped stored-document evidence
-pass. Deadlines and hit caps bound explanations and stored evidence.
-Deadline, cap, incomplete page, and partial-shard conditions fail honestly
+memory. Candidate-only disk scans can read a size-bounded projection instead of
+full document bodies. The evidence pass inspects the first 30 local candidates
+in groups of ten. If fewer than ten rows are proven and relaxed candidates
+remain, it can inspect further groups up to 50. The request context can stop
+inspection earlier. The node keeps proven rows and safe strict tail rows. It
+does not admit unproven relaxed rows. Required phrases and literals are checked
+before this evidence pass.
+
+The lexical pass ranks at most 50 fused candidates. A local candidate without
+stored evidence uses the larger of its normalized retrieval key and its
+visible-text blend. This fallback floor does not fall below that retrieval key.
+It is not a lower bound on full-document proximity. It does not preserve every
+measured and unmeasured pair's order. A later page read can add a snippet, but
+it does not change the completed ranking.
+
+When the evidence pass completes the local pool and positions were requested,
+it also applies the existing proximity rescore. A larger evidence depth makes
+more small pools eligible for that rescore. A complete scan has a five-second
+internal deadline, a 100,000-hit cap, and a 256-hit page cap. Bleve locations
+remain disabled. Position maps come from the capped stored-document evidence
+pass. Deadline, cap, incomplete page, and partial-shard conditions fail honestly
 instead of returning truncated counts. The scan keeps one consistent index view,
 so indexing can wait behind work bounded by both controls.
 
@@ -233,9 +248,13 @@ operator preview and a small-data fallback.
 Newly trained snapshots use `yago-linear-lambdarank-v2` or
 `yago-histogram-lambdamart-v2`. Robust centers, scales, and histogram thresholds
 use observed values only. A missing histogram split terminates that tree with a
-zero contribution instead of choosing a branch. Readers retain the `v1`
-zero-imputation and tree-routing semantics, and a loaded legacy snapshot
-reserializes in its original format.
+zero contribution instead of choosing a branch. A loaded `v1` snapshot remains
+readable and reserializes in its original format. Direct legacy model evaluation
+retains its zero-imputation and tree-routing contract. Serving, explanation,
+and promotion use a neutral-policy copy for missing values in every snapshot.
+This policy applies to all missing features, not only text. A model trained with
+the earlier zero-filled evidence can change its order. Retrain it and evaluate
+the proposal against the incumbent before promotion.
 
 Production histogram training defaults to 64 trees, depth 4, and 32 bins. Each
 tree is restricted to one named allowlist: candidate retrieval, field and term
