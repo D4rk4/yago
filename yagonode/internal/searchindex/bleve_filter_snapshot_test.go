@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blevesearch/bleve/v2"
+	"github.com/blevesearch/bleve/v2/search"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
@@ -123,12 +124,26 @@ func checkTextConditionSnapshotWrites(t *testing.T, shards int) {
 	}
 }
 
+type snapshotReplacementDirectory struct {
+	*fakeDocumentDirectory
+	read map[string]bool
+}
+
+func (directory *snapshotReplacementDirectory) Document(
+	ctx context.Context,
+	id string,
+) (documentstore.Document, bool, error) {
+	directory.read[id] = true
+	return directory.fakeDocumentDirectory.Document(ctx, id)
+}
+
 type snapshotReplacementProbe struct {
 	bleveIndexContract
 	index     *BleveDiskIndex
-	directory *fakeDocumentDirectory
+	directory *snapshotReplacementDirectory
 	deleted   string
 	added     documentstore.Document
+	examined  bool
 	calls     int
 }
 
@@ -136,13 +151,9 @@ func (probe *snapshotReplacementProbe) SearchInContext(
 	ctx context.Context,
 	request *bleve.SearchRequest,
 ) (*bleve.SearchResult, error) {
-	result, err := probe.bleveIndexContract.SearchInContext(ctx, request)
-	if err != nil {
-		return nil, fmt.Errorf("read search snapshot: %w", err)
-	}
 	probe.calls++
-	if probe.calls == 1 {
-		probe.deleted = result.Hits[0].ID
+	if probe.calls == 2 {
+		probe.examined = probe.directory.read[probe.deleted]
 		if err := probe.index.Delete(ctx, probe.deleted); err != nil {
 			return nil, err
 		}
@@ -151,6 +162,13 @@ func (probe *snapshotReplacementProbe) SearchInContext(
 		if err := probe.index.Index(ctx, probe.added); err != nil {
 			return nil, err
 		}
+	}
+	result, err := probe.bleveIndexContract.SearchInContext(ctx, request)
+	if err != nil {
+		return nil, fmt.Errorf("read search snapshot: %w", err)
+	}
+	if probe.calls == 1 {
+		probe.deleted = result.Hits[0].ID
 	}
 	return result, nil
 }
@@ -162,14 +180,17 @@ func TestTextConditionSnapshotReplacesFirstRows(t *testing.T) {
 			for position := range documents {
 				documents[position] = documentstore.Document{
 					NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
-					Title: "shared observatory compass", Language: "en",
+					Title:         "shared observatory compass", Language: "en",
 				}
 			}
-			directory := newFakeDocumentDirectory(documents...)
+			directory := &snapshotReplacementDirectory{
+				fakeDocumentDirectory: newFakeDocumentDirectory(documents...),
+				read:                  make(map[string]bool),
+			}
 			index := newFilterDiskFixture(t, directory, documents, shards)
 			added := documentstore.Document{
 				NormalizedURL: "https://snapshot-test.invalid/new",
-				Title: "shared observatory compass", Language: "en",
+				Title:         "shared observatory compass", Language: "en",
 			}
 			probe := &snapshotReplacementProbe{
 				bleveIndexContract: index.alias, index: index, directory: directory, added: added,
@@ -186,11 +207,11 @@ func TestTextConditionSnapshotReplacesFirstRows(t *testing.T) {
 				}
 				seen[row.DocumentID] = true
 			}
-			if err != nil || probe.calls != 2 || len(result.Results) != 600 || result.Total != 600 ||
-				result.Partial || result.TotalLowerBound || seen[probe.deleted] || !seen[documentID(added)] ||
-				facetTermCounts(result.Facets, "language")["en"] != 600 {
-				t.Fatalf("calls=%d rows=%d total=%d lower=%t partial=%t deleted=%t added=%t error=%v",
-					probe.calls, len(result.Results), result.Total, result.TotalLowerBound,
+			if err != nil || probe.calls != 2 || !probe.examined || len(result.Results) != 600 ||
+				result.Total != 600 || result.Partial || result.TotalLowerBound || seen[probe.deleted] ||
+				!seen[documentID(added)] || facetTermCounts(result.Facets, "language")["en"] != 600 {
+				t.Fatalf("calls=%d examined=%t rows=%d total=%d lower=%t partial=%t deleted=%t added=%t error=%v",
+					probe.calls, probe.examined, len(result.Results), result.Total, result.TotalLowerBound,
 					result.Partial, seen[probe.deleted], seen[documentID(added)], err)
 			}
 		})
@@ -239,11 +260,50 @@ func (probe *snapshotFallbackProbe) SearchInContext(
 	if err != nil {
 		return nil, fmt.Errorf("read search snapshot: %w", err)
 	}
+	if probe.calls == 1 {
+		full := *request
+		full.Size = 300
+		result, err = probe.bleveIndexContract.SearchInContext(ctx, &full)
+		if err != nil {
+			return nil, fmt.Errorf("read fallback fixture: %w", err)
+		}
+		targets := []string{
+			"https://snapshot-test.invalid/0000",
+			"https://snapshot-test.invalid/0001",
+			"https://snapshot-test.invalid/0002",
+		}
+		ordered := make([]*search.DocumentMatch, 0, len(result.Hits))
+		for _, id := range targets {
+			for _, hit := range result.Hits {
+				if hit.ID == id {
+					ordered = append(ordered, hit)
+				}
+			}
+		}
+		for _, hit := range result.Hits {
+			if hit.ID != targets[0] && hit.ID != targets[1] && hit.ID != targets[2] &&
+				hit.ID != "https://snapshot-test.invalid/0299" {
+				ordered = append(ordered, hit)
+			}
+		}
+		result.Hits = ordered[:request.Size]
+	}
 	if probe.calls == 2 {
 		probe.directory.phase = 2
 		if probe.reorder {
-			for left, right := 0, len(result.Hits)-1; left < right; left, right = left+1, right-1 {
-				result.Hits[left], result.Hits[right] = result.Hits[right], result.Hits[left]
+			targets := []string{
+				"https://snapshot-test.invalid/0299",
+				"https://snapshot-test.invalid/0000",
+				"https://snapshot-test.invalid/0001",
+				"https://snapshot-test.invalid/0002",
+			}
+			for target, id := range targets {
+				for position := target; position < len(result.Hits); position++ {
+					if result.Hits[position].ID == id {
+						result.Hits[target], result.Hits[position] = result.Hits[position], result.Hits[target]
+						break
+					}
+				}
 			}
 		}
 	}
@@ -255,11 +315,17 @@ func snapshotFallbackFixture(t *testing.T, stopAt int) (*BleveDiskIndex, *snapsh
 	documents := make([]documentstore.Document, 300)
 	for position := range documents {
 		title := "shared observatory"
+		text := "other"
 		if position < 3 || position == len(documents)-1 {
-			title = "shared observatory compass"
+			text = "observatory compass"
+		}
+		if position == len(documents)-1 {
+			title = "other"
+			text = "shared observatory compass"
 		}
 		documents[position] = documentstore.Document{
-			NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position), Title: title,
+			NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
+			Title:         title, ExtractedText: text,
 		}
 	}
 	directory := &snapshotFallbackDirectory{
@@ -287,12 +353,27 @@ func TestTextConditionSnapshotKeepsFirstRowsWhenSecondRequestTimesOut(t *testing
 	}
 }
 
+func TestTextConditionSnapshotStopsWhenSecondWindowIsFull(t *testing.T) {
+	index, probe := snapshotFallbackFixture(t, 0)
+	probe.reorder = true
+	result, err := index.Search(t.Context(), SearchRequest{
+		Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+		MaxResults: 4,
+	})
+	if err != nil || probe.calls != 2 || len(result.Results) != 4 || result.Total != 4 ||
+		!result.TotalLowerBound || result.Partial || len(result.Facets) != 0 || probe.directory.seen != 4 {
+		t.Fatalf("calls=%d reads=%d rows=%d total=%d lower=%t partial=%t error=%v",
+			probe.calls, probe.directory.seen, len(result.Results), result.Total,
+			result.TotalLowerBound, result.Partial, err)
+	}
+}
+
 func TestTextConditionSnapshotKeepsLongerIncompleteRows(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		stopAt int
+		name    string
+		stopAt  int
 		reorder bool
-		rows int
+		rows    int
 	}{
 		{name: "first", stopAt: 2, rows: 3},
 		{name: "second", stopAt: 300, rows: 4},
@@ -325,9 +406,9 @@ func TestTextConditionSnapshotKeepsLongerIncompleteRows(t *testing.T) {
 
 type snapshotBoundaryProbe struct {
 	bleveIndexContract
-	sizes       []int
-	failed      int
-	short       int
+	sizes  []int
+	failed int
+	short  int
 }
 
 func (probe *snapshotBoundaryProbe) SearchInContext(
@@ -356,7 +437,7 @@ func TestTextConditionSnapshotRawBoundaries(t *testing.T) {
 				for position := range documents {
 					documents[position] = documentstore.Document{
 						NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
-						Title: "shared observatory compass", Language: "en",
+						Title:         "shared observatory compass", Language: "en",
 					}
 				}
 				index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, shards)
@@ -408,7 +489,7 @@ func TestTextConditionSnapshotKeepsBalancedLiveRows(t *testing.T) {
 			for position := range documents {
 				documents[position] = documentstore.Document{
 					NormalizedURL: fmt.Sprintf("https://rows-test.invalid/%04d", position),
-					Title: "other", ExtractedText: "amber lantern", Language: "en",
+					Title:         "other", ExtractedText: "amber lantern", Language: "en",
 				}
 			}
 			directory := newFakeDocumentDirectory(documents...)

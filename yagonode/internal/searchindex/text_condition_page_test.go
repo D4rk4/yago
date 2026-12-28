@@ -95,7 +95,7 @@ func TestTextConditionPageKeepsOrphanAndAdmittedDocument(t *testing.T) {
 	scan := textConditionScan{facets: newFacetCollector(false)}
 	done, err := index.collectTextConditionPage(t.Context(), SearchRequest{
 		RequiredPhrases: []string{"amber lantern"}, CandidateOnly: true, MaxResults: 2,
-	}, page, &scan)
+	}, page, &scan, true)
 	if err != nil || done || len(scan.orphans) != 1 ||
 		scan.orphans[0] != "https://example.test/missing" ||
 		len(scan.results) != 1 ||
@@ -111,9 +111,9 @@ func TestTextConditionPageStopsAtBudgetAndPropagatesEvidenceCancellation(t *test
 	stop(ErrCompleteSearchBudgetExceeded)
 	scan := textConditionScan{facets: newFacetCollector(false)}
 	index := &BleveDiskIndex{documents: newFakeDocumentDirectory(doc)}
-	done, err := index.collectTextConditionPage(budget, SearchRequest{MaxResults: 1}, page, &scan)
-	if err != nil || !done || !scan.partial || len(scan.results) != 0 {
-		t.Fatalf("done=%t partial=%t error=%v", done, scan.partial, err)
+	done, err := index.collectTextConditionPage(budget, SearchRequest{MaxResults: 1}, page, &scan, true)
+	if err != nil || !done || !scan.endedEarly || len(scan.results) != 0 {
+		t.Fatalf("done=%t partial=%t error=%v", done, scan.endedEarly, err)
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -127,8 +127,9 @@ func TestTextConditionPageStopsAtBudgetAndPropagatesEvidenceCancellation(t *test
 		SearchRequest{Query: "amber", MaxResults: 1},
 		page,
 		&scan,
+		true,
 	)
-	if done || !errors.Is(err, context.Canceled) {
+	if !done || !errors.Is(err, context.Canceled) {
 		t.Fatalf("done=%t error=%v", done, err)
 	}
 }

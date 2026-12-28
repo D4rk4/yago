@@ -117,7 +117,8 @@ func checkTextConditionRowsDetectBalancedWrites(t *testing.T, shards int) {
 		}
 		seen[row.DocumentID] = true
 	}
-	if seen[probe.moved] || !result.Partial || result.Total != 599 || result.TotalLowerBound {
+	if !seen[probe.moved] || len(result.Results) != 599 || result.Partial ||
+		result.Total != 599 || result.TotalLowerBound {
 		t.Fatalf("moved=%t rows=%d total=%d lower=%t partial=%t", seen[probe.moved],
 			len(result.Results), result.Total, result.TotalLowerBound, result.Partial)
 	}

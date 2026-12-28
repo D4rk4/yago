@@ -151,7 +151,7 @@ func (p filterCountPageFault) SearchInContext(
 	if err != nil {
 		return result, fmt.Errorf("search page: %w", err)
 	}
-	if p.short && req.Score == bleve.ScoreNone && len(req.SearchAfter) == 0 {
+	if p.short {
 		result.Hits = result.Hits[:len(result.Hits)-1]
 	}
 	return result, nil

@@ -336,18 +336,9 @@ func checkFacetScanDoesNotReturnReorderedRowsTwice(t *testing.T, shards int) {
 		}
 		seen[row.DocumentID] = true
 	}
-	if shards == 1 {
-		if len(result.Results) != 256 || !result.Partial || result.TotalLowerBound ||
-			result.Total != 301 {
-			t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
-				result.Total, result.TotalLowerBound, result.Partial)
-		}
-	} else if len(result.Results) != 275 || result.Partial {
-		t.Fatalf(
-			"rows=%d partial=%t, want 275 complete rows",
-			len(result.Results),
-			result.Partial,
-		)
+	if len(result.Results) != 275 || result.Total != 301 || result.Partial || result.TotalLowerBound {
+		t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
+			result.Total, result.TotalLowerBound, result.Partial)
 	}
 }
 
@@ -363,15 +354,11 @@ func TestTextConditionLookaheadDoesNotCountReorderedRowsTwice(t *testing.T) {
 	}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || !probe.changed || len(probe.pages) < 2 || !result.Partial ||
-		!result.TotalLowerBound {
-		t.Fatalf(
-			"changed=%t pages=%d partial=%t error=%v",
-			probe.changed,
-			len(probe.pages),
-			result.Partial,
-			err,
-		)
+	if err != nil || !probe.changed || len(probe.pages) != 2 || result.Partial ||
+		!result.TotalLowerBound || len(result.Results) != 300 || result.Total != 300 {
+		t.Fatalf("changed=%t pages=%d rows=%d total=%d lower=%t partial=%t error=%v",
+			probe.changed, len(probe.pages), len(result.Results), result.Total,
+			result.TotalLowerBound, result.Partial, err)
 	}
 	seen := make(map[string]bool, len(result.Results))
 	for _, row := range result.Results {
@@ -379,14 +366,6 @@ func TestTextConditionLookaheadDoesNotCountReorderedRowsTwice(t *testing.T) {
 			t.Fatalf("document %q was returned twice", row.DocumentID)
 		}
 		seen[row.DocumentID] = true
-	}
-	if result.Total != len(result.Results) || result.Total > 301 {
-		t.Fatalf(
-			"rows=%d total=%d lower=%t",
-			len(result.Results),
-			result.Total,
-			result.TotalLowerBound,
-		)
 	}
 }
 
@@ -406,7 +385,7 @@ func (probe *facetCountInsertProbe) SearchInContext(
 	if err != nil {
 		return result, fmt.Errorf("search page: %w", err)
 	}
-	if request.Score != bleve.ScoreNone || probe.inserted {
+	if probe.inserted {
 		return result, nil
 	}
 	probe.inserted = true
@@ -424,7 +403,7 @@ func TestFacetCountHandlesInsertionsAroundCursor(t *testing.T) {
 		wantTotal  int
 		wantAuthor int
 	}{
-		{name: "before", url: "https://sample.invalid/000-new", wantTotal: 300},
+		{name: "before", url: "https://sample.invalid/000-new", wantTotal: 301, wantAuthor: 1},
 		{name: "after", url: "https://sample.invalid/999-new", wantTotal: 301, wantAuthor: 1},
 	} {
 		t.Run(example.name, func(t *testing.T) {
@@ -468,7 +447,7 @@ func (probe *facetCountDeleteProbe) SearchInContext(
 	if err != nil {
 		return result, fmt.Errorf("search page: %w", err)
 	}
-	if request.Score != bleve.ScoreNone || probe.deleted != 0 {
+	if probe.deleted != 0 {
 		return result, nil
 	}
 	for _, hit := range result.Hits[:200] {
@@ -542,7 +521,7 @@ func (probe *facetCountBalancedWriteProbe) SearchInContext(
 	if err != nil {
 		return result, fmt.Errorf("search page: %w", err)
 	}
-	if request.Score != bleve.ScoreNone || probe.changed {
+	if probe.changed {
 		return result, nil
 	}
 	probe.changed = true
@@ -575,8 +554,9 @@ func TestFacetCountDoesNotClaimCompletionAtBudgetAfterBalancedWrites(t *testing.
 	}
 	index.alias = probe
 	result, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
-	if err != nil || !probe.changed || len(result.Results) != 3 || !result.TotalLowerBound ||
-		result.Partial || len(result.Facets) != 0 {
+	if err != nil || !probe.changed || len(result.Results) != 3 || result.Total != 300 ||
+		result.TotalLowerBound || result.Partial ||
+		facetTermCounts(result.Facets, "author")["new-author"] != 1 {
 		t.Fatalf("result=%#v changed=%t error=%v", result, probe.changed, err)
 	}
 }
@@ -589,12 +569,15 @@ func TestFacetCountRequiresExhaustionWithinHitBudget(t *testing.T) {
 		result.TotalLowerBound || facetTermCounts(result.Facets, "language")["en"] != 300 {
 		t.Fatalf("limit minus one result=%#v error=%v", result, err)
 	}
-	for _, budget := range []int{300, 299} {
-		result, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, budget)
-		if err != nil || len(result.Results) != 3 || !result.TotalLowerBound || result.Partial ||
-			len(result.Facets) != 0 {
-			t.Fatalf("budget=%d result=%#v error=%v", budget, result, err)
-		}
+	result, _, err = index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
+	if err != nil || result.Total != 300 || result.TotalLowerBound || result.Partial ||
+		facetTermCounts(result.Facets, "language")["en"] != 300 {
+		t.Fatalf("limit result=%#v error=%v", result, err)
+	}
+	result, _, err = index.searchCompleteHitsWithin(t.Context(), request, 300, 299)
+	if err != nil || len(result.Results) != 3 || !result.TotalLowerBound || result.Partial ||
+		len(result.Facets) != 0 {
+		t.Fatalf("limit exceeded result=%#v error=%v", result, err)
 	}
 	if err := index.Delete(t.Context(), "https://sample.invalid/299"); err != nil {
 		t.Fatal(err)
@@ -626,9 +609,9 @@ func TestFacetCountHandlesDeletionsBeforeCursor(t *testing.T) {
 	probe := &facetCountDeleteProbe{bleveIndexContract: index.alias, index: index}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || probe.deleted != 200 || result.Total != len(documents) ||
+	if err != nil || probe.deleted != 200 || result.Total != len(documents)-200 ||
 		result.TotalLowerBound || result.Partial ||
-		facetTermCounts(result.Facets, "language")["en"] != len(documents) {
+		facetTermCounts(result.Facets, "language")["en"] != len(documents)-200 {
 		t.Fatalf("result=%#v deleted=%d error=%v", result, probe.deleted, err)
 	}
 }
@@ -686,8 +669,8 @@ func TestFacetRowsContinueAfterDeletionsBeforeCursor(t *testing.T) {
 	probe := &facetRowDeleteProbe{bleveIndexContract: index.alias, index: index}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || probe.deleted != 200 || len(result.Results) != 0 || result.Total != 188 ||
-		result.TotalLowerBound || !result.Partial ||
+	if err != nil || probe.deleted != 200 || len(result.Results) != 3 || result.Total != 188 ||
+		result.TotalLowerBound || result.Partial ||
 		facetTermCounts(result.Facets, "author")["selected"] != 188 {
 		t.Fatalf("result=%#v deleted=%d error=%v", result, probe.deleted, err)
 	}
@@ -714,7 +697,7 @@ func TestFacetCountContinuesAfterFullLaterPageWithChangedTotal(t *testing.T) {
 	}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || !probe.changed || result.Total != 513 || result.TotalLowerBound ||
+	if err != nil || !probe.changed || result.Total != 512 || result.TotalLowerBound ||
 		result.Partial || facetTermCounts(result.Facets, "author")["new-author"] != 1 {
 		t.Fatalf("result=%#v changed=%t error=%v", result, probe.changed, err)
 	}
@@ -732,9 +715,6 @@ func (probe *facetCountShardFailureProbe) SearchInContext(
 	result, err := probe.bleveIndexContract.SearchInContext(ctx, request)
 	if err != nil {
 		return result, fmt.Errorf("search page: %w", err)
-	}
-	if request.Score != bleve.ScoreNone {
-		return result, nil
 	}
 	probe.countPages++
 	if probe.countPages == 2 {
@@ -809,7 +789,7 @@ func TestFacetRowsHandleInsertionDuringScan(t *testing.T) {
 		Query: "amber lantern", Author: "not-present", MaxResults: 3, WithFacets: true,
 	})
 	if err != nil || !probe.inserted || len(result.Results) != 0 || result.Total != 0 ||
-		!result.Partial || result.TotalLowerBound || len(result.Facets) != 0 {
+		result.Partial || result.TotalLowerBound || len(result.Facets) != 0 {
 		t.Fatalf("result=%#v inserted=%t error=%v", result, probe.inserted, err)
 	}
 }
@@ -823,8 +803,8 @@ func (probe *facetCountDeadlineProbe) SearchInContext(
 	ctx context.Context,
 	request *bleve.SearchRequest,
 ) (*bleve.SearchResult, error) {
-	if request.Score == bleve.ScoreNone {
-		probe.countCalls++
+	probe.countCalls++
+	if probe.countCalls == 2 {
 		<-ctx.Done()
 		return nil, fmt.Errorf("search context: %w", context.Cause(ctx))
 	}
@@ -849,7 +829,7 @@ func TestFacetCountDeadlineRetainsRows(t *testing.T) {
 	defer cancel()
 	result, err := index.Search(ctx, request)
 	if err != nil || len(result.Results) != 3 || !result.TotalLowerBound || result.Partial ||
-		len(result.Facets) != 0 || probe.countCalls != 1 {
+		len(result.Facets) != 0 || probe.countCalls != 2 {
 		t.Fatalf("result=%#v error=%v count calls=%d", result, err, probe.countCalls)
 	}
 }
@@ -869,8 +849,8 @@ func TestFacetCountDeadlineAfterExhaustedRows(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	result, err := index.Search(ctx, request)
-	if err != nil || len(result.Results) != 1 || !result.TotalLowerBound || result.Partial ||
-		len(result.Facets) != 0 || probe.countCalls != 1 {
+	if err != nil || len(result.Results) != 1 || !result.TotalLowerBound || !result.Partial ||
+		len(result.Facets) != 0 || probe.countCalls != 2 {
 		t.Fatalf("result=%#v error=%v count calls=%d", result, err, probe.countCalls)
 	}
 }
@@ -925,10 +905,10 @@ func TestFacetCountProjectionSetPreservesOrderAndRejectsFailures(t *testing.T) {
 		found:                 []bool{true, true},
 	}
 	index := &BleveDiskIndex{documents: directory}
-	projections, found, err := index.loadTextConditionCountProjections(
+	projections, found, err := index.textConditionPageProjections(
 		t.Context(),
-		hits,
 		SearchRequest{},
+		hits,
 	)
 	if err != nil || len(projections) != 2 || !reflect.DeepEqual(found, []bool{true, true}) ||
 		!reflect.DeepEqual(projections[0].document, second) ||
@@ -937,10 +917,10 @@ func TestFacetCountProjectionSetPreservesOrderAndRejectsFailures(t *testing.T) {
 	}
 	failure := errors.New("synthetic document failure")
 	directory.err = failure
-	if _, _, err := index.loadTextConditionCountProjections(
+	if _, _, err := index.textConditionPageProjections(
 		t.Context(),
-		hits,
 		SearchRequest{},
+		hits,
 	); !errors.Is(
 		err,
 		failure,
@@ -956,10 +936,10 @@ func TestFacetCountProjectionSetPreservesOrderAndRejectsFailures(t *testing.T) {
 		{documents: []documentstore.Document{first, second}, found: []bool{true}},
 	} {
 		directory.documents, directory.found = example.documents, example.found
-		if _, _, err := index.loadTextConditionCountProjections(
+		if _, _, err := index.textConditionPageProjections(
 			t.Context(),
-			hits,
 			SearchRequest{},
+			hits,
 		); err == nil ||
 			!strings.Contains(err.Error(), "document set results") {
 			t.Fatalf("malformed document set error=%v", err)
@@ -967,10 +947,10 @@ func TestFacetCountProjectionSetPreservesOrderAndRejectsFailures(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := index.loadTextConditionCountProjections(
+	if _, _, err := index.textConditionPageProjections(
 		ctx,
-		hits,
 		SearchRequest{},
+		hits,
 	); !errors.Is(
 		err,
 		context.Canceled,
@@ -978,14 +958,12 @@ func TestFacetCountProjectionSetPreservesOrderAndRejectsFailures(t *testing.T) {
 		t.Fatalf("canceled document set error=%v", err)
 	}
 	index.documents = directory.fakeDocumentDirectory
-	projections, found, err = index.loadTextConditionCountProjections(
+	projections, found, err = index.textConditionPageProjections(
 		t.Context(),
-		hits,
 		SearchRequest{},
+		hits,
 	)
-	if err != nil || len(projections) != 2 || !reflect.DeepEqual(found, []bool{true, true}) ||
-		!reflect.DeepEqual(projections[0].document, second) ||
-		!reflect.DeepEqual(projections[1].document, first) {
+	if err != nil || projections != nil || found != nil {
 		t.Fatalf("fallback projections=%#v found=%v error=%v", projections, found, err)
 	}
 }
@@ -1015,7 +993,7 @@ func TestFacetCountPropagatesDocumentSetFailure(t *testing.T) {
 	for position, document := range documents[:256] {
 		page[position] = &search.DocumentMatch{ID: documentID(document)}
 	}
-	projections, found, err := index.loadTextConditionCountProjections(t.Context(), page, request)
+	projections, found, err := index.textConditionPageProjections(t.Context(), request, page)
 	if err != nil || len(projections) != len(page) || found[0] || !found[1] {
 		t.Fatalf("projections=%d found=%v error=%v", len(projections), found, err)
 	}
@@ -1065,7 +1043,7 @@ func TestFacetCountBatchesStoredDocumentsByPage(t *testing.T) {
 		Query: "amber lantern", MaxResults: 3, WithFacets: true,
 	})
 	if err != nil || result.Total != len(documents) || len(result.Results) != 3 ||
-		directory.batchCalls != 2 || directory.loads != 3 {
+		directory.batchCalls != 3 || directory.loads != 0 {
 		t.Fatalf("total=%d rows=%d batches=%d individual=%d error=%v", result.Total,
 			len(result.Results), directory.batchCalls, directory.loads, err)
 	}

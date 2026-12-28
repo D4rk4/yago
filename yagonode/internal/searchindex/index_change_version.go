@@ -14,7 +14,6 @@ func (version *indexChangeVersion) ChangeVersion() uint64 {
 	return version.attemptedWrites.Load()
 }
 
-func (version *indexChangeVersion) recordWrite() func() {
+func (version *indexChangeVersion) recordWrite() {
 	version.attemptedWrites.Add(1)
-	return func() { version.attemptedWrites.Add(1) }
 }

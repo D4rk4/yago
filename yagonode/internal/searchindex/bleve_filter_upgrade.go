@@ -346,7 +346,7 @@ func (b *BleveDiskIndex) commitBleveFilterUpgrade(
 	if written == 0 {
 		return 0, skipped, nil
 	}
-	defer b.recordWrite()()
+	defer b.recordWrite()
 	err = commitBleveShardBatches(b.shards, batches)
 	b.unconfirmedWrites.recordBatches(batches, err)
 	if err != nil {

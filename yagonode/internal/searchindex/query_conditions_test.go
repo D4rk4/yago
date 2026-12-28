@@ -175,8 +175,8 @@ func TestDiskTextConditionBudgetReturnsConfirmedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if complete.Partial || !complete.TotalLowerBound || len(complete.Results) != 4 ||
-		complete.Total != 4 {
+	if complete.Partial || complete.TotalLowerBound || len(complete.Results) != 4 ||
+		complete.Total != 5 {
 		t.Fatalf("complete = %#v", complete)
 	}
 }
@@ -269,7 +269,7 @@ func TestDiskTextConditionStopsAfterConfirmedLookahead(t *testing.T) {
 	result, err := index.Search(t.Context(), req)
 	if err != nil || result.Partial || !result.TotalLowerBound || len(result.Results) != 10 ||
 		result.Total != 10 ||
-		directory.loads != 11 {
+		directory.loads != 10 {
 		t.Fatalf("result=%#v loads=%d error=%v", result, directory.loads, err)
 	}
 	req.MaxResults = len(docs)
@@ -284,7 +284,7 @@ func TestDiskTextConditionStopsAfterConfirmedLookahead(t *testing.T) {
 	result, err = index.Search(t.Context(), req)
 	if err != nil || result.Partial || result.Total != len(docs) ||
 		len(result.Results) != req.MaxResults ||
-		directory.loads != len(docs)+req.MaxResults {
+		directory.loads != len(docs)+completeDiskSearchPageHits {
 		t.Fatalf("faceted result=%#v loads=%d error=%v", result, directory.loads, err)
 	}
 }

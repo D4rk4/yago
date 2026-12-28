@@ -9,6 +9,7 @@ import (
 const (
 	completeDiskSearchMaximumDuration = 5 * time.Second
 	completeDiskSearchMaximumHits     = 100_000
+	completeDiskSearchBroadWindowHits = 16_384
 	completeDiskSearchPageHits        = 256
 )
 
@@ -31,18 +32,4 @@ func (b *BleveDiskIndex) searchCompleteHitsWithin(
 	maximumHits int,
 ) (SearchResultSet, []string, error) {
 	return b.searchTextConditionHitsWithin(ctx, req, indexedDocuments, maximumHits)
-}
-
-func completeSearchPageProgress(
-	offset int,
-	matchedDocuments int,
-	hits int,
-	pageSize int,
-) error {
-	remaining := matchedDocuments - offset
-	if remaining > 0 && (hits == 0 || hits < min(pageSize, remaining)) {
-		return errIncompleteBleveSearch
-	}
-
-	return nil
 }

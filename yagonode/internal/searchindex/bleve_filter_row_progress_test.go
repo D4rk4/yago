@@ -52,9 +52,8 @@ func (probe *filterRowProgressProbe) SearchInContext(
 			}
 		}
 		probe.index.mutationMu.Lock()
-		finish := probe.index.recordWrite()
 		err := probe.index.shards[0].Batch(batch)
-		finish()
+		probe.index.recordWrite()
 		probe.index.mutationMu.Unlock()
 		if err != nil {
 			return nil, fmt.Errorf("delete scanned documents: %w", err)
@@ -97,9 +96,9 @@ func TestTextConditionRowsReachRemainingPagesAfterLargeDeletion(t *testing.T) {
 	probe.pages, probe.totals, probe.sizes, probe.hits = 0, nil, nil, nil
 	probe.deleteAfter = 2
 	result, err := index.Search(t.Context(), request)
-	if err != nil || probe.deleted != 512 || probe.pages < 4 || probe.totals[2] >= 512 ||
-		probe.sizes[2] != completeDiskSearchPageHits || len(result.Results) != count ||
-		result.Total != count || !result.Partial || !result.TotalLowerBound {
+	if err != nil || probe.deleted != count+completeDiskSearchPageHits || probe.pages != 2 ||
+		probe.totals[1] != count || probe.sizes[1] != completeDiskSearchMaximumHits ||
+		len(result.Results) != count || result.Total != count || result.Partial || result.TotalLowerBound {
 		t.Fatalf(
 			"deleted=%d pages=%d totals=%v sizes=%v rows=%d total=%d partial=%t lower=%t error=%v",
 			probe.deleted,

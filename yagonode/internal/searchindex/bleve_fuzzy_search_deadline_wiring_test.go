@@ -63,7 +63,6 @@ func TestBleveFilteredHitPageAppliesSearchDeadline(t *testing.T) {
 		t.Context(),
 		SearchRequest{Query: "term", Terms: []string{"term"}, Fuzzy: true},
 		1,
-		nil,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +77,6 @@ func TestBleveFilteredHitPageAppliesSearchDeadline(t *testing.T) {
 		t.Context(),
 		SearchRequest{Query: "term", Terms: []string{"term"}},
 		1,
-		nil,
 	); err != nil {
 		t.Fatal(err)
 	}
