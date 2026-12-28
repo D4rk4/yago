@@ -34,41 +34,43 @@ The batch duration excludes the storage admission wait.
 A restart continues with entries that still lack the current version.
 Each upgrade batch that writes invalidates cached search entries.
 
-Keep the first result page in score order.
-When that page contains every raw match, use it for the rows, total, and facets.
-Otherwise, fill the row window in score order and skip repeated document IDs.
-When an exact count is required, scan candidates separately in document-ID order without scores.
-A completed count returns exact facet counts for each retained dimension.
-A dimension with more than 16,384 distinct labels is omitted.
-A count that stops at the hit or time budget returns a lower-bound total without facets.
-A full later page at the hit limit returns a lower bound even when the reported total equals the limit.
-A successful short later page completes the row or count scan.
-A failed shard returns an error on every page.
-An unfilled row window that uses multiple pages is partial if a write overlaps its scan.
-The scan checks that the index write version is even and unchanged across the row pages.
-A complete first page and a full row window do not need this check.
-A separate completed count retains its total and facets when the row window is partial.
-Without a separate count, a partial row window has a lower-bound total.
-A completed row window remains available when the count budget ends.
-A text-condition request without facets keeps its confirmed-lookahead behavior.
-Each page uses a new reader, not a point-in-time snapshot.
-Concurrent changes can move a result across the score cursor.
+Request the first 256 raw matches in score order, with document ID as the tie breaker.
+When that request contains every raw match and the examination completes, use it for the rows, total, and facets.
+When its row window is full and no exact total or facets are necessary, return a lower bound.
+Otherwise, make one larger request with the same order.
+If the first total is at most 100,000, request 100,000 hits.
+If the first total is larger, request 16,384 hits.
+Examine the second hit list from its beginning with new rows, totals, facets, and orphan records.
+Do not combine the two lists or reuse documents from the first examination.
+This can add up to 256 document reads.
+A complete examination of all hits in one request gives an exact total and facets.
+A facet dimension with more than 16,384 distinct labels is omitted.
+A hit limit, window limit, or time budget can stop the examination early.
+Then return a lower-bound total without facets.
+Set `Partial` only when the returned row window is not full.
+If the second examination stops early, retain the longer row list and select the second on a tie.
+If the second request times out before it returns hits, retain the first row list.
+A failed shard or a short hit list returns an error on either request.
+Each request reads one snapshot per shard.
+The shard snapshots and the document store do not form one global atomic snapshot.
 
 ## Alternatives considered
 
 - Rebuild every shard before serving search. This blocks search and adds a large write burst.
-- Keep every count in score order. Concurrent writes can move an ID across the page cursor.
-- Hold one reader for the complete count. This retains a long-lived index snapshot.
-- Trust the later global total at the hit limit. Concurrent writes can keep that total unchanged while IDs remain.
+- Combine score-ordered pages and a separate document-ID count. Concurrent writes can move IDs across page cursors.
+- Mark every overlapping multi-page scan partial. Frequent writes can turn valid local answers into search failures.
+- Trust a later global total at the hit limit. Balanced writes can keep that total unchanged while IDs remain.
 
 ## Consequences
 
 Existing shards remain searchable during the paced upgrade.
 Selective filters can reduce stored-document reads before the scan budget ends.
 An incomplete shard can still require a broad residual scan.
-A full count can still reach its time or hit budget.
-The row and count scans can observe index changes between pages.
-Neither scan is a single-time snapshot.
+A broad request can still reach its time or hit budget.
+For more than 100,000 raw matches, the second request examines at most 16,384 ranked hits.
+A matching document below that window is not returned.
+The larger request uses more transient memory than a 256-hit request.
+Concurrent document-store changes can still affect the stored-document checks.
 
 A local rollback test used the v0.0.101 source at `d09afabe`.
 It opened an upgraded index, searched it, and wrote entries without filter postings.
