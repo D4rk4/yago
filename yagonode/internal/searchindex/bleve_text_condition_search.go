@@ -49,9 +49,6 @@ func (b *BleveDiskIndex) scanTextConditionSnapshots(
 	maximumHits int,
 ) (textConditionScan, error) {
 	first := newTextConditionScan(req, indexedDocuments)
-	if indexedDocuments == 0 {
-		return first, nil
-	}
 	page, err := b.textConditionPage(ctx, req, min(completeDiskSearchPageHits, maximumHits))
 	if err != nil {
 		readErr := first.readError(ctx, err)

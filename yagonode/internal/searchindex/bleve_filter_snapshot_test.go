@@ -223,6 +223,7 @@ type snapshotFallbackDirectory struct {
 	phase  int
 	stopAt int
 	seen   int
+	fail   error
 }
 
 func (directory *snapshotFallbackDirectory) Document(
@@ -232,6 +233,9 @@ func (directory *snapshotFallbackDirectory) Document(
 	if directory.phase == 2 {
 		directory.seen++
 		if directory.seen == directory.stopAt {
+			if directory.fail != nil {
+				return documentstore.Document{}, false, directory.fail
+			}
 			<-ctx.Done()
 			return documentstore.Document{}, false, fmt.Errorf("load snapshot document: %w", ctx.Err())
 		}
@@ -353,6 +357,32 @@ func TestTextConditionSnapshotKeepsFirstRowsWhenSecondRequestTimesOut(t *testing
 	}
 }
 
+func TestTextConditionSnapshotStopsWhenFirstWindowEndsFull(t *testing.T) {
+	documents := make([]documentstore.Document, 300)
+	for position := range documents {
+		title := "shared observatory"
+		if position >= 253 {
+			title = "shared observatory compass"
+		}
+		documents[position] = documentstore.Document{
+			NormalizedURL: fmt.Sprintf("https://snapshot-test.invalid/%04d", position),
+			Title:         title,
+		}
+	}
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
+	probe := &snapshotFallbackProbe{bleveIndexContract: index.alias}
+	index.alias = probe
+	result, err := index.Search(t.Context(), SearchRequest{
+		Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+		MaxResults: 3,
+	})
+	if err != nil || probe.calls != 1 || len(result.Results) != 3 || result.Total != 3 ||
+		!result.TotalLowerBound || result.Partial || len(result.Facets) != 0 {
+		t.Fatalf("calls=%d rows=%d total=%d lower=%t partial=%t error=%v",
+			probe.calls, len(result.Results), result.Total, result.TotalLowerBound, result.Partial, err)
+	}
+}
+
 func TestTextConditionSnapshotStopsWhenSecondWindowIsFull(t *testing.T) {
 	index, probe := snapshotFallbackFixture(t, 0)
 	probe.reorder = true
@@ -365,6 +395,28 @@ func TestTextConditionSnapshotStopsWhenSecondWindowIsFull(t *testing.T) {
 		t.Fatalf("calls=%d reads=%d rows=%d total=%d lower=%t partial=%t error=%v",
 			probe.calls, probe.directory.seen, len(result.Results), result.Total,
 			result.TotalLowerBound, result.Partial, err)
+	}
+}
+
+func TestTextConditionSnapshotPropagatesSecondDocumentFailure(t *testing.T) {
+	index, probe := snapshotFallbackFixture(t, 0)
+	request := SearchRequest{
+		Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
+		MaxResults: 5, WithFacets: true,
+	}
+	control, err := index.Search(t.Context(), request)
+	if err != nil || len(control.Results) != 4 || control.Total != 4 ||
+		control.Partial || control.TotalLowerBound {
+		t.Fatalf("control rows=%d total=%d lower=%t partial=%t error=%v",
+			len(control.Results), control.Total, control.TotalLowerBound, control.Partial, err)
+	}
+	probe.calls, probe.directory.phase, probe.directory.seen = 0, 0, 0
+	probe.directory.stopAt = 1
+	failure := errors.New("synthetic document failure")
+	probe.directory.fail = failure
+	result, err := index.Search(t.Context(), request)
+	if !errors.Is(err, failure) || probe.calls != 2 || len(result.Results) != 0 || result.Total != 0 {
+		t.Fatalf("calls=%d rows=%d total=%d error=%v", probe.calls, len(result.Results), result.Total, err)
 	}
 }
 
