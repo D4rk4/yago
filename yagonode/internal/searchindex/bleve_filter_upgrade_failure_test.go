@@ -183,21 +183,7 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 	first := filterParityDocuments()[0]
 	if oversized {
 		first.ExtractedText = strings.Repeat(" ", bleveFilterUpgradeBatchTextBytes/2+1)
-		indexMapping, err := newSearchIndexMapping()
-		if err != nil {
-			t.Fatal(err)
-		}
-		analyzer := detectDocumentAnalyzer(analyzerDetectionText(first), first.Language)
-		tokens := indexMapping.AnalyzerNamed(analyzer).Analyze([]byte(first.ExtractedText))
-		t.Logf(
-			"body analyzer=%s bytes=%d tokens=%d",
-			analyzer,
-			len(first.ExtractedText),
-			len(tokens),
-		)
-		if len(tokens) != 0 {
-			t.Fatalf("space-only body has %d tokens, want zero", len(tokens))
-		}
+		assertFilterUpgradeBodyHasNoTokens(t, first)
 	}
 	documents := make([]documentstore.Document, bleveFilterUpgradeBatchDocuments+1)
 	if oversized {
@@ -245,6 +231,25 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 	missing, err = index.bleveFilterUpgradeMissing(t.Context(), ids)
 	if err != nil || len(missing) != 0 {
 		t.Fatalf("entries after recovery=%d error=%v", len(missing), err)
+	}
+}
+
+func assertFilterUpgradeBodyHasNoTokens(t *testing.T, document documentstore.Document) {
+	t.Helper()
+	indexMapping, err := newSearchIndexMapping()
+	if err != nil {
+		t.Fatal(err)
+	}
+	analyzer := detectDocumentAnalyzer(analyzerDetectionText(document), document.Language)
+	tokens := indexMapping.AnalyzerNamed(analyzer).Analyze([]byte(document.ExtractedText))
+	t.Logf(
+		"body analyzer=%s bytes=%d tokens=%d",
+		analyzer,
+		len(document.ExtractedText),
+		len(tokens),
+	)
+	if len(tokens) != 0 {
+		t.Fatalf("space-only body has %d tokens, want zero", len(tokens))
 	}
 }
 

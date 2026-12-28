@@ -147,11 +147,12 @@ func TestBleveFilterUpgradeBoundsBatchText(t *testing.T) {
 	const individualText = 1 << 20
 	const oversizedText = maximumText + 1
 	text := strings.Repeat(" ", oversizedText)
-	var documents []documentstore.Document
-	for ordinal, size := range []int{
+	sizes := []int{
 		individualText, individualText, individualText, individualText,
 		individualText, oversizedText, individualText,
-	} {
+	}
+	documents := make([]documentstore.Document, 0, len(sizes))
+	for ordinal, size := range sizes {
 		documents = append(documents, documentstore.Document{
 			NormalizedURL: fmt.Sprintf("https://upgrade.invalid/large/%03d", ordinal),
 			Title:         "amber lantern", ExtractedText: text[:size],

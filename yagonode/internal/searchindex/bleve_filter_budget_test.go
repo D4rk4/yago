@@ -309,40 +309,45 @@ func TestFacetScanCountsReorderedDocumentOnce(t *testing.T) {
 func TestFacetScanDoesNotReturnReorderedRowsTwice(t *testing.T) {
 	for _, shards := range []int{1, diskShardCount} {
 		t.Run(fmt.Sprintf("shards=%d", shards), func(t *testing.T) {
-			index, probe := facetReorderShardedIndex(t, shards)
-			index.alias = probe
-			result, err := index.Search(t.Context(), SearchRequest{
-				Query: "amber lantern", MaxResults: 275, WithFacets: true,
-			})
-			if err != nil || !probe.changed || len(probe.pages) < 2 {
-				t.Fatalf(
-					"search error=%v changed=%t pages=%d",
-					err,
-					probe.changed,
-					len(probe.pages),
-				)
-			}
-			seen := make(map[string]bool, len(result.Results))
-			for _, row := range result.Results {
-				if seen[row.DocumentID] {
-					t.Fatalf("document %q was returned twice", row.DocumentID)
-				}
-				seen[row.DocumentID] = true
-			}
-			if shards == 1 {
-				if len(result.Results) != 256 || !result.Partial || result.TotalLowerBound ||
-					result.Total != 301 {
-					t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
-						result.Total, result.TotalLowerBound, result.Partial)
-				}
-			} else if len(result.Results) != 275 || result.Partial {
-				t.Fatalf(
-					"rows=%d partial=%t, want 275 complete rows",
-					len(result.Results),
-					result.Partial,
-				)
-			}
+			checkFacetScanDoesNotReturnReorderedRowsTwice(t, shards)
 		})
+	}
+}
+
+func checkFacetScanDoesNotReturnReorderedRowsTwice(t *testing.T, shards int) {
+	t.Helper()
+	index, probe := facetReorderShardedIndex(t, shards)
+	index.alias = probe
+	result, err := index.Search(t.Context(), SearchRequest{
+		Query: "amber lantern", MaxResults: 275, WithFacets: true,
+	})
+	if err != nil || !probe.changed || len(probe.pages) < 2 {
+		t.Fatalf(
+			"search error=%v changed=%t pages=%d",
+			err,
+			probe.changed,
+			len(probe.pages),
+		)
+	}
+	seen := make(map[string]bool, len(result.Results))
+	for _, row := range result.Results {
+		if seen[row.DocumentID] {
+			t.Fatalf("document %q was returned twice", row.DocumentID)
+		}
+		seen[row.DocumentID] = true
+	}
+	if shards == 1 {
+		if len(result.Results) != 256 || !result.Partial || result.TotalLowerBound ||
+			result.Total != 301 {
+			t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
+				result.Total, result.TotalLowerBound, result.Partial)
+		}
+	} else if len(result.Results) != 275 || result.Partial {
+		t.Fatalf(
+			"rows=%d partial=%t, want 275 complete rows",
+			len(result.Results),
+			result.Partial,
+		)
 	}
 }
 
