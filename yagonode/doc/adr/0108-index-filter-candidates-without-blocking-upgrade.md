@@ -38,6 +38,12 @@ Request the first 256 raw matches in score order, with document ID as the tie br
 When that request contains every raw match and the examination completes, use it for the rows, total, and facets.
 When its row window is full and no exact total or facets are necessary, return a lower bound.
 Otherwise, make one larger request with the same order.
+Permit at most two larger requests for each index through the end of their examinations.
+Wait for admission within the existing scan budget.
+If the budget ends during the wait, retain the first row list as a lower bound.
+If the caller cancels, return the cancellation error.
+Do not request the stored candidate field when the request cannot use it.
+Retain the analyzer field.
 If the first total is at most 100,000, request 100,000 hits.
 If the first total is larger, request 16,384 hits.
 Examine the second hit list from its beginning with new rows, totals, facets, and orphan records.
@@ -70,6 +76,9 @@ A broad request can still reach its time or hit budget.
 For more than 100,000 raw matches, the second request examines at most 16,384 ranked hits.
 A matching document below that window is not returned.
 The larger request uses more transient memory than a 256-hit request.
+In a synthetic 50,000-hit phrase search, one request had a sampled peak heap increase of 141 MB.
+In a synthetic 50,004-hit facet search, one request had a sampled peak heap increase of 162 MB.
+These values are not memory limits and can differ with the corpus and workload.
 Concurrent document-store changes can still affect the stored-document checks.
 
 A local rollback test used the v0.0.101 source at `d09afabe`.
