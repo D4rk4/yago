@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 
@@ -18,20 +19,34 @@ type largeSearchPageProbe struct {
 	firstPage  *bleve.SearchResult
 	secondPage *bleve.SearchResult
 	failure    error
-	firstCalls int
-	largeCalls int
+	admission  chan struct{}
+	depth      atomic.Int64
+	firstCalls atomic.Int64
+	largeCalls atomic.Int64
 }
 
 func (probe *largeSearchPageProbe) SearchInContext(
 	_ context.Context,
 	request *bleve.SearchRequest,
 ) (*bleve.SearchResult, error) {
+	page := probe.secondPage
 	if request.Size == completeDiskSearchPageHits {
-		probe.firstCalls++
-		return probe.firstPage, nil
+		probe.firstCalls.Add(1)
+		page = probe.firstPage
+	} else {
+		probe.largeCalls.Add(1)
+		probe.depth.Store(int64(len(probe.admission)))
 	}
-	probe.largeCalls++
-	return probe.secondPage, probe.failure
+	if page == nil {
+		return nil, probe.failure
+	}
+	result := *page
+	result.Hits = make(search.DocumentMatchCollection, len(page.Hits))
+	for position, hit := range page.Hits {
+		copy := *hit
+		result.Hits[position] = &copy
+	}
+	return &result, probe.failure
 }
 
 type largeSearchDirectory struct {
@@ -74,6 +89,7 @@ func largeSearchFixture(t *testing.T) (*BleveDiskIndex, *largeSearchPageProbe, *
 	index := &BleveDiskIndex{
 		alias: probe, documents: directory, largeSearchAdmission: make(chan struct{}, 2),
 	}
+	probe.admission = index.largeSearchAdmission
 	return index, probe, directory
 }
 
@@ -100,32 +116,29 @@ func startLargeSearch(
 func TestLargeSearchAdmissionBoundsRequestAndExamination(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		index, probe, directory := largeSearchFixture(t)
+		probe.secondPage = completeSearchPageProbeResult(search.DocumentMatchCollection{
+			{ID: "https://sample.invalid/one"},
+		})
 		first := startLargeSearch(t.Context(), index, textConditionScan{})
 		second := startLargeSearch(t.Context(), index, textConditionScan{})
 		<-directory.entered
 		<-directory.entered
 		third := startLargeSearch(t.Context(), index, textConditionScan{})
 		synctest.Wait()
-		if probe.largeCalls != 2 || len(index.largeSearchAdmission) != 2 {
-			t.Fatalf("large requests=%d admissions=%d, want 2/2", probe.largeCalls, len(index.largeSearchAdmission))
+		if probe.largeCalls.Load() != 2 || len(index.largeSearchAdmission) != 2 {
+			t.Fatalf("large requests=%d admissions=%d, want 2/2", probe.largeCalls.Load(), len(index.largeSearchAdmission))
 		}
 		directory.release <- struct{}{}
 		<-directory.entered
 		synctest.Wait()
-		if probe.largeCalls != 3 || len(index.largeSearchAdmission) != 2 {
-			t.Fatalf("large requests=%d admissions=%d, want 3/2", probe.largeCalls, len(index.largeSearchAdmission))
+		if probe.largeCalls.Load() != 3 || len(index.largeSearchAdmission) != 2 {
+			t.Fatalf("large requests=%d admissions=%d, want 3/2", probe.largeCalls.Load(), len(index.largeSearchAdmission))
 		}
-		for range 3 {
-			directory.release <- struct{}{}
-		}
-		<-directory.entered
-		<-directory.entered
-		<-directory.entered
-		for range 3 {
+		for range 2 {
 			directory.release <- struct{}{}
 		}
 		for _, result := range []<-chan largeSearchOutcome{first, second, third} {
-			if outcome := <-result; outcome.err != nil || outcome.scan.total != 257 {
+			if outcome := <-result; outcome.err != nil || outcome.scan.total != 1 {
 				t.Fatalf("large search total=%d error=%v", outcome.scan.total, outcome.err)
 			}
 		}
@@ -154,7 +167,7 @@ func TestLargeSearchAdmissionWaitPreservesFirstRows(t *testing.T) {
 				defer cancel(nil)
 				result := startLargeSearch(ctx, index, first)
 				synctest.Wait()
-				if probe.largeCalls != 0 {
+				if probe.largeCalls.Load() != 0 {
 					t.Fatalf("large request started while slots were full")
 				}
 				cancel(tc.cause)
@@ -184,8 +197,23 @@ func TestLargeSearchAdmissionReleasesAfterSecondRequestFailure(t *testing.T) {
 	probe.failure = failure
 	first := textConditionScan{results: []SearchResult{{URL: "https://sample.invalid/first"}}}
 	scan, err := index.scanTextConditionSecondSnapshot(t.Context(), SearchRequest{MaxResults: 1}, 1000, 1000, first)
-	if !errors.Is(err, failure) || len(scan.results) != 1 || len(index.largeSearchAdmission) != 0 {
-		t.Fatalf("rows=%v admissions=%d error=%v", scan.results, len(index.largeSearchAdmission), err)
+	if !errors.Is(err, failure) || len(scan.results) != 1 || probe.depth.Load() != 1 ||
+		len(index.largeSearchAdmission) != 0 {
+		t.Fatalf("rows=%v depth=%d admissions=%d error=%v", scan.results, probe.depth.Load(),
+			len(index.largeSearchAdmission), err)
+	}
+}
+
+func TestLargeSearchAdmissionRejectsCancellationAfterAcquisition(t *testing.T) {
+	index, probe, _ := largeSearchFixture(t)
+	first := textConditionScan{results: []SearchResult{{URL: "https://sample.invalid/first"}}}
+	scan, err := index.scanTextConditionSecondSnapshot(
+		acquiredCanceledSearchContext{}, SearchRequest{MaxResults: 1}, 1000, 1000, first,
+	)
+	if !errors.Is(err, context.Canceled) || len(scan.results) != 1 || probe.largeCalls.Load() != 0 ||
+		len(index.largeSearchAdmission) != 0 {
+		t.Fatalf("rows=%v requests=%d admissions=%d error=%v", scan.results, probe.largeCalls.Load(),
+			len(index.largeSearchAdmission), err)
 	}
 }
 
@@ -204,8 +232,8 @@ func TestLargeSearchAdmissionLeavesFirstRequestUnblocked(t *testing.T) {
 		<-directory.entered
 		directory.release <- struct{}{}
 		synctest.Wait()
-		if probe.firstCalls != 1 || probe.largeCalls != 0 {
-			t.Fatalf("first/large requests=%d/%d, want 1/0", probe.firstCalls, probe.largeCalls)
+		if probe.firstCalls.Load() != 1 || probe.largeCalls.Load() != 0 {
+			t.Fatalf("first/large requests=%d/%d, want 1/0", probe.firstCalls.Load(), probe.largeCalls.Load())
 		}
 		<-index.largeSearchAdmission
 		<-directory.entered

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -255,10 +256,12 @@ func TestStoredSearchFieldsMatchCandidateSupport(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fields := storedSearchFields(tc.request, true)
-			if len(fields) == 0 || fields[0] != documentAnalyzerField ||
-				(len(fields) == 2 && fields[1] == storedCandidateField) != tc.candidate ||
-				projection.supports(tc.request) != tc.candidate {
-				t.Fatalf("fields=%v support=%t want candidate=%t", fields,
+			want := []string{documentAnalyzerField}
+			if tc.candidate {
+				want = append(want, storedCandidateField)
+			}
+			if !slices.Equal(fields, want) || projection.supports(tc.request) != tc.candidate {
+				t.Fatalf("fields=%v want=%v support=%t want candidate=%t", fields, want,
 					projection.supports(tc.request), tc.candidate)
 			}
 		})

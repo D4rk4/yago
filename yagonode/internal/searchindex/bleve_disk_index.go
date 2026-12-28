@@ -146,16 +146,17 @@ func NewBleveDiskIndex(
 
 	documentPresence, _ := directory.(documentstore.DocumentPresence)
 	out := &BleveDiskIndex{
-		shards:              shards,
-		alias:               newBleveDiskSearchAlias(shards),
-		documents:           directory,
-		documentPresence:    documentPresence,
-		updatedAt:           updatedAt,
-		multilingual:        supportsMultilingualAnalyzers(shards[0]),
-		analyzerScope:       supportsAnalyzerScope(shards[0]),
-		storedCandidates:    supportsStoredCandidateProjection(shards[0]),
-		searchReadAdmission: newBleveDiskSearchReadAdmission(),
-		now:                 time.Now,
+		shards:               shards,
+		alias:                newBleveDiskSearchAlias(shards),
+		documents:            directory,
+		documentPresence:     documentPresence,
+		updatedAt:            updatedAt,
+		multilingual:         supportsMultilingualAnalyzers(shards[0]),
+		analyzerScope:        supportsAnalyzerScope(shards[0]),
+		storedCandidates:     supportsStoredCandidateProjection(shards[0]),
+		searchReadAdmission:  newBleveDiskSearchReadAdmission(),
+		largeSearchAdmission: make(chan struct{}, 2),
+		now:                  time.Now,
 	}
 	if rebuild && stored != nil {
 		if err := out.rebuild(ctx, stored, rebuildCoordinator); err != nil {

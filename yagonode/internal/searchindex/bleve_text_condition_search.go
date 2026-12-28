@@ -80,6 +80,17 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 	size int,
 	first textConditionScan,
 ) (textConditionScan, error) {
+	if b.largeSearchAdmission != nil {
+		select {
+		case b.largeSearchAdmission <- struct{}{}:
+			defer func() { <-b.largeSearchAdmission }()
+		case <-ctx.Done():
+			return first, first.readError(ctx, context.Cause(ctx))
+		}
+		if cause := context.Cause(ctx); cause != nil {
+			return first, first.readError(ctx, cause)
+		}
+	}
 	page, err := b.textConditionPage(ctx, req, size)
 	if err != nil {
 		readErr := first.readError(ctx, err)

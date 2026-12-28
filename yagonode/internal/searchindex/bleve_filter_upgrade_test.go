@@ -805,15 +805,16 @@ func newFilterDiskFixture(
 	}
 	presence, _ := directory.(documentstore.DocumentPresence)
 	index := &BleveDiskIndex{
-		shards:              shards,
-		alias:               newBleveDiskSearchAlias(shards),
-		documents:           directory,
-		documentPresence:    presence,
-		multilingual:        supportsMultilingualAnalyzers(shards[0]),
-		analyzerScope:       supportsAnalyzerScope(shards[0]),
-		storedCandidates:    supportsStoredCandidateProjection(shards[0]),
-		searchReadAdmission: newBleveDiskSearchReadAdmission(),
-		now:                 time.Now,
+		shards:               shards,
+		alias:                newBleveDiskSearchAlias(shards),
+		documents:            directory,
+		documentPresence:     presence,
+		multilingual:         supportsMultilingualAnalyzers(shards[0]),
+		analyzerScope:        supportsAnalyzerScope(shards[0]),
+		storedCandidates:     supportsStoredCandidateProjection(shards[0]),
+		searchReadAdmission:  newBleveDiskSearchReadAdmission(),
+		largeSearchAdmission: make(chan struct{}, 2),
+		now:                  time.Now,
 	}
 	t.Cleanup(func() { _ = index.Close() })
 	if err := index.IndexBatch(t.Context(), documents); err != nil {
