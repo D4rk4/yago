@@ -32,6 +32,7 @@ One larger document can occupy a batch alone.
 After each nonempty batch, the upgrade pauses for at least 100 milliseconds or the batch duration, whichever is longer.
 The batch duration excludes the storage admission wait.
 A restart continues with entries that still lack the current version.
+Each upgrade batch that writes invalidates cached search entries.
 
 Keep the first result page in score order.
 When that page contains every raw match, use it for the rows, total, and facets.
@@ -43,7 +44,9 @@ A count that stops at the hit or time budget returns a lower-bound total without
 A full later page at the hit limit returns a lower bound even when the reported total equals the limit.
 A successful short later page completes the row or count scan.
 A failed shard returns an error on every page.
-An incomplete row window is partial when the seen raw IDs differ from the last page total.
+An unfilled row window that uses multiple pages is partial if a write overlaps its scan.
+The scan checks that the index write version is even and unchanged across the row pages.
+A complete first page and a full row window do not need this check.
 A separate completed count retains its total and facets when the row window is partial.
 Without a separate count, a partial row window has a lower-bound total.
 A completed row window remains available when the count budget ends.
