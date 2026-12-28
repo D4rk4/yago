@@ -59,6 +59,17 @@ func TestSearchEvidenceStopsAfterMinimumWhenNoRelaxedTailRemains(t *testing.T) {
 	}
 }
 
+func TestSearchEvidenceDepthStopsAtTenProvenRows(t *testing.T) {
+	candidates := relaxedCandidates(40)
+	request := relaxedEvidenceRequest()
+	if searchEvidenceDepthReached(request, candidates, 30, 9) {
+		t.Fatal("nine proven rows must not stop a remaining relaxed tail")
+	}
+	if !searchEvidenceDepthReached(request, candidates, 30, 10) {
+		t.Fatal("ten proven rows must stop a remaining relaxed tail")
+	}
+}
+
 func TestSearchEvidenceChecksFurtherGroupsUntilTenRowsAreKept(t *testing.T) {
 	for _, test := range []struct {
 		name                            string
