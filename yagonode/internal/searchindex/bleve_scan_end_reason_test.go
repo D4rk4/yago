@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/blevesearch/bleve/v2/search"
 
@@ -14,7 +16,6 @@ import (
 
 type scanEndingDirectory struct {
 	*fakeDocumentDirectory
-	stop    context.CancelCauseFunc
 	failure error
 }
 
@@ -22,7 +23,7 @@ func (d scanEndingDirectory) Document(
 	ctx context.Context,
 	_ string,
 ) (documentstore.Document, bool, error) {
-	d.stop(ErrCompleteSearchBudgetExceeded)
+	<-ctx.Done()
 	if d.failure != nil {
 		return documentstore.Document{}, false, d.failure
 	}
@@ -30,35 +31,45 @@ func (d scanEndingDirectory) Document(
 	return documentstore.Document{}, false, fmt.Errorf("read transaction: %w", ctx.Err())
 }
 
+func timeLimitedScanContext(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeoutCause(
+		t.Context(), time.Second, ErrCompleteSearchBudgetExceeded,
+	)
+	t.Cleanup(cancel)
+
+	return ctx
+}
+
 func TestTextConditionScanReportsStorageFailureAfterItsTimeLimit(t *testing.T) {
-	failure := errors.New("synthetic storage failure")
 	for _, tc := range []struct {
 		name    string
 		failure error
 	}{
 		{"time limit", nil},
-		{"storage failure", failure},
+		{"storage failure", errors.New("synthetic storage failure")},
+		{"canceled storage operation", fmt.Errorf("synthetic lease: %w", context.Canceled)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx, stop := context.WithCancelCause(t.Context())
-			index := &BleveDiskIndex{documents: scanEndingDirectory{
-				fakeDocumentDirectory: newFakeDocumentDirectory(),
-				stop:                  stop,
-				failure:               tc.failure,
-			}}
-			scan := textConditionScan{facets: newFacetCollector(false)}
-			err := index.collectTextConditionPage(
-				ctx, SearchRequest{MaxResults: 1},
-				completeSearchPageProbeResult(
-					search.DocumentMatchCollection{{ID: "https://example.test/one"}},
-				),
-				&scan, true,
-			)
-			set := scan.result(1)
-			if !errors.Is(err, tc.failure) || set.OutOfTime != (tc.failure == nil) ||
-				set.Partial != (tc.failure == nil) {
-				t.Fatalf("set = %+v, error = %v", set, err)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				index := &BleveDiskIndex{documents: scanEndingDirectory{
+					fakeDocumentDirectory: newFakeDocumentDirectory(),
+					failure:               tc.failure,
+				}}
+				scan := textConditionScan{facets: newFacetCollector(false)}
+				err := index.collectTextConditionPage(
+					timeLimitedScanContext(t), SearchRequest{MaxResults: 1},
+					completeSearchPageProbeResult(
+						search.DocumentMatchCollection{{ID: "https://example.test/one"}},
+					),
+					&scan, true,
+				)
+				set := scan.result(1)
+				if !errors.Is(err, tc.failure) || set.OutOfTime != (tc.failure == nil) ||
+					set.Partial != (tc.failure == nil) {
+					t.Fatalf("set = %+v, error = %v", set, err)
+				}
+			})
 		})
 	}
 }
@@ -103,31 +114,64 @@ func TestBoundedScanSeparatesItsHitWindowFromItsTimeLimit(t *testing.T) {
 func TestSecondScanKeepsItsEndReasonWithTheFirstRows(t *testing.T) {
 	for _, tc := range []struct {
 		name      string
+		timeLimit bool
+		hitWindow bool
 		outOfTime bool
 	}{
-		{"time limit", true},
-		{"hit window", false},
+		{name: "time limit", timeLimit: true, outOfTime: true},
+		{name: "hit window", hitWindow: true},
+		{name: "time limit above the hit window", timeLimit: true, hitWindow: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			index, probe, _ := largeSearchFixture(t)
-			index.documents = newFakeDocumentDirectory()
-			probe.secondPage.Total++
-			ctx, stop := context.WithCancelCause(t.Context())
-			defer stop(nil)
-			if tc.outOfTime {
-				index.documents = scanEndingDirectory{
-					fakeDocumentDirectory: newFakeDocumentDirectory(), stop: stop,
+			synctest.Test(t, func(t *testing.T) {
+				index, probe, _ := largeSearchFixture(t)
+				index.documents = newFakeDocumentDirectory()
+				if tc.timeLimit {
+					index.documents = scanEndingDirectory{
+						fakeDocumentDirectory: newFakeDocumentDirectory(),
+					}
 				}
-			}
-			scan, err := index.scanTextConditionSecondSnapshot(
-				ctx, SearchRequest{MaxResults: 2}, 1000, len(probe.secondPage.Hits),
-				textConditionScan{results: []SearchResult{{URL: "https://example.test/first"}}},
-			)
-			set := scan.result(2)
-			if err != nil || len(set.Results) != 1 || !set.Partial ||
-				set.OutOfTime != tc.outOfTime {
-				t.Fatalf("set = %+v, error = %v", set, err)
-			}
+				if tc.hitWindow {
+					probe.secondPage.Total++
+				}
+				scan, err := index.scanTextConditionSecondSnapshot(
+					timeLimitedScanContext(t), SearchRequest{MaxResults: 2},
+					1000, len(probe.secondPage.Hits),
+					textConditionScan{results: []SearchResult{{URL: "https://example.test/first"}}},
+				)
+				set := scan.result(2)
+				if err != nil || len(set.Results) != 1 || !set.Partial ||
+					set.OutOfTime != tc.outOfTime {
+					t.Fatalf("set = %+v, error = %v", set, err)
+				}
+			})
+		})
+	}
+}
+
+func TestScanAboveItsHitLimitIsNotOnlyOutOfTime(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		limit     int
+		outOfTime bool
+	}{
+		{"all matches fit", 1000, true},
+		{"more matches than the limit", 256, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				index, _, _ := largeSearchFixture(t)
+				index.documents = newFakeDocumentDirectory()
+				index.largeSearchAdmission <- struct{}{}
+				index.largeSearchAdmission <- struct{}{}
+				scan, err := index.scanTextConditionSnapshots(
+					timeLimitedScanContext(t), SearchRequest{MaxResults: 2}, 257, tc.limit,
+				)
+				set := scan.result(2)
+				if err != nil || !set.Partial || set.OutOfTime != tc.outOfTime {
+					t.Fatalf("set = %+v, error = %v", set, err)
+				}
+			})
 		})
 	}
 }

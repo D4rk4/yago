@@ -54,6 +54,7 @@ func (b *BleveDiskIndex) scanTextConditionSnapshots(
 		readErr := first.readError(ctx, err)
 		return first, readErr
 	}
+	first.aboveHitLimit = page.Total > uint64(maximumHits)
 	complete := len(page.Hits) == bleveDocumentCount(page.Total)
 	needTotal := complete || textConditionNeedsTotal(req, page.Total, maximumHits)
 	if err := b.collectTextConditionPage(ctx, req, page, &first, needTotal); err != nil {
@@ -92,14 +93,12 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 		return first, readErr
 	}
 	second := newTextConditionScan(req, bleveDocumentCount(page.Total))
-	complete := len(page.Hits) == bleveDocumentCount(page.Total)
+	second.aboveHitLimit = len(page.Hits) < bleveDocumentCount(page.Total)
 	needTotal := textConditionNeedsTotal(req, page.Total, maximumHits)
 	if err := b.collectTextConditionPage(ctx, req, page, &second, needTotal); err != nil {
 		return second, err
 	}
-	if !complete {
-		second.endedEarly = true
-	}
+	second.endedEarly = second.endedEarly || second.aboveHitLimit
 	if second.endedEarly && len(first.results) > len(second.results) {
 		first.endedEarly = true
 		first.outOfTime = second.outOfTime
@@ -122,12 +121,13 @@ func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {
 }
 
 type textConditionScan struct {
-	results    []SearchResult
-	facets     *facetCollector
-	orphans    []string
-	total      int
-	endedEarly bool
-	outOfTime  bool
+	results       []SearchResult
+	facets        *facetCollector
+	orphans       []string
+	total         int
+	aboveHitLimit bool
+	endedEarly    bool
+	outOfTime     bool
 }
 
 func newTextConditionScan(req SearchRequest, indexedDocuments int) textConditionScan {
@@ -152,17 +152,13 @@ func (scan *textConditionScan) result(maximumResults int) SearchResultSet {
 }
 
 func (scan *textConditionScan) readError(ctx context.Context, err error) error {
-	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) && reportsContextEnd(err) {
+	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) &&
+		(errors.Is(err, ErrCompleteSearchBudgetExceeded) || errors.Is(err, ctx.Err())) {
 		scan.endedEarly = true
-		scan.outOfTime = true
+		scan.outOfTime = !scan.aboveHitLimit
 		return nil
 	}
 	return err
-}
-
-func reportsContextEnd(err error) bool {
-	return errors.Is(err, ErrCompleteSearchBudgetExceeded) ||
-		errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
 }
 
 func (b *BleveDiskIndex) collectTextConditionPage(
