@@ -98,7 +98,9 @@ func TestTextConditionRowsReachRemainingPagesAfterLargeDeletion(t *testing.T) {
 	result, err := index.Search(t.Context(), request)
 	if err != nil || probe.deleted != count+completeDiskSearchPageHits || probe.pages != 2 ||
 		probe.totals[1] != count || probe.sizes[1] != completeDiskSearchMaximumHits ||
-		len(result.Results) != count || result.Total != count || result.Partial || result.TotalLowerBound {
+		len(
+			result.Results,
+		) != count || result.Total != count || result.Partial || result.TotalLowerBound {
 		t.Fatalf(
 			"deleted=%d pages=%d totals=%v sizes=%v rows=%d total=%d partial=%t lower=%t error=%v",
 			probe.deleted,

@@ -85,7 +85,9 @@ func checkTextConditionSnapshotWrites(t *testing.T, shards int) {
 			Title:         title,
 		}
 	}
-	directory := &snapshotWriteDirectory{fakeDocumentDirectory: newFakeDocumentDirectory(documents...)}
+	directory := &snapshotWriteDirectory{
+		fakeDocumentDirectory: newFakeDocumentDirectory(documents...),
+	}
 	index := newFilterDiskFixture(t, directory, documents, shards)
 	directory.index = index
 	directory.later = documentstore.Document{
@@ -118,9 +120,18 @@ func checkTextConditionSnapshotWrites(t *testing.T, shards int) {
 		probe.sizes[1] != completeDiskSearchMaximumHits || !directory.written ||
 		len(result.Results) != 4 || result.Total != 4 || result.TotalLowerBound || result.Partial ||
 		!seen[documentID(added)] || seen[documentID(directory.later)] {
-		t.Fatalf("sizes=%v written=%t rows=%d total=%d lower=%t partial=%t added=%t later=%t error=%v",
-			probe.sizes, directory.written, len(result.Results), result.Total, result.TotalLowerBound,
-			result.Partial, seen[documentID(added)], seen[documentID(directory.later)], err)
+		t.Fatalf(
+			"sizes=%v written=%t rows=%d total=%d lower=%t partial=%t added=%t later=%t error=%v",
+			probe.sizes,
+			directory.written,
+			len(result.Results),
+			result.Total,
+			result.TotalLowerBound,
+			result.Partial,
+			seen[documentID(added)],
+			seen[documentID(directory.later)],
+			err,
+		)
 	}
 }
 
@@ -210,9 +221,18 @@ func TestTextConditionSnapshotReplacesFirstRows(t *testing.T) {
 			if err != nil || probe.calls != 2 || !probe.examined || len(result.Results) != 600 ||
 				result.Total != 600 || result.Partial || result.TotalLowerBound || seen[probe.deleted] ||
 				!seen[documentID(added)] || facetTermCounts(result.Facets, "language")["en"] != 600 {
-				t.Fatalf("calls=%d examined=%t rows=%d total=%d lower=%t partial=%t deleted=%t added=%t error=%v",
-					probe.calls, probe.examined, len(result.Results), result.Total, result.TotalLowerBound,
-					result.Partial, seen[probe.deleted], seen[documentID(added)], err)
+				t.Fatalf(
+					"calls=%d examined=%t rows=%d total=%d lower=%t partial=%t deleted=%t added=%t error=%v",
+					probe.calls,
+					probe.examined,
+					len(result.Results),
+					result.Total,
+					result.TotalLowerBound,
+					result.Partial,
+					seen[probe.deleted],
+					seen[documentID(added)],
+					err,
+				)
 			}
 		})
 	}
@@ -237,7 +257,10 @@ func (directory *snapshotFallbackDirectory) Document(
 				return documentstore.Document{}, false, directory.fail
 			}
 			<-ctx.Done()
-			return documentstore.Document{}, false, fmt.Errorf("load snapshot document: %w", ctx.Err())
+			return documentstore.Document{}, false, fmt.Errorf(
+				"load snapshot document: %w",
+				ctx.Err(),
+			)
 		}
 	}
 	return directory.fakeDocumentDirectory.Document(ctx, id)
@@ -378,8 +401,15 @@ func TestTextConditionSnapshotStopsWhenFirstWindowEndsFull(t *testing.T) {
 	})
 	if err != nil || probe.calls != 1 || len(result.Results) != 3 || result.Total != 3 ||
 		!result.TotalLowerBound || result.Partial || len(result.Facets) != 0 {
-		t.Fatalf("calls=%d rows=%d total=%d lower=%t partial=%t error=%v",
-			probe.calls, len(result.Results), result.Total, result.TotalLowerBound, result.Partial, err)
+		t.Fatalf(
+			"calls=%d rows=%d total=%d lower=%t partial=%t error=%v",
+			probe.calls,
+			len(result.Results),
+			result.Total,
+			result.TotalLowerBound,
+			result.Partial,
+			err,
+		)
 	}
 }
 
@@ -415,8 +445,15 @@ func TestTextConditionSnapshotPropagatesSecondDocumentFailure(t *testing.T) {
 	failure := errors.New("synthetic document failure")
 	probe.directory.fail = failure
 	result, err := index.Search(t.Context(), request)
-	if !errors.Is(err, failure) || probe.calls != 2 || len(result.Results) != 0 || result.Total != 0 {
-		t.Fatalf("calls=%d rows=%d total=%d error=%v", probe.calls, len(result.Results), result.Total, err)
+	if !errors.Is(err, failure) || probe.calls != 2 || len(result.Results) != 0 ||
+		result.Total != 0 {
+		t.Fatalf(
+			"calls=%d rows=%d total=%d error=%v",
+			probe.calls,
+			len(result.Results),
+			result.Total,
+			err,
+		)
 	}
 }
 
@@ -492,17 +529,33 @@ func TestTextConditionSnapshotRawBoundaries(t *testing.T) {
 						Title:         "shared observatory compass", Language: "en",
 					}
 				}
-				index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, shards)
+				index := newFilterDiskFixture(
+					t,
+					newFakeDocumentDirectory(documents...),
+					documents,
+					shards,
+				)
 				probe := &snapshotBoundaryProbe{bleveIndexContract: index.alias}
 				index.alias = probe
 				result, _, err := index.searchBoundedHitsWithin(t.Context(), SearchRequest{
 					Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
 					MaxResults: count + 1, WithFacets: true,
 				}, count, 300)
-				if err != nil || len(result.Results) != min(count, 300) || result.Total != min(count, 300) ||
-					result.Partial != (count > 300) || result.TotalLowerBound != (count > 300) {
-					t.Fatalf("sizes=%v rows=%d total=%d lower=%t partial=%t error=%v", probe.sizes,
-						len(result.Results), result.Total, result.TotalLowerBound, result.Partial, err)
+				if err != nil || len(result.Results) != min(count, 300) ||
+					result.Total != min(count, 300) ||
+					result.Partial != (count > 300) ||
+					result.TotalLowerBound != (count > 300) {
+					t.Fatalf(
+						"sizes=%v rows=%d total=%d lower=%t partial=%t error=%v",
+						probe.sizes,
+						len(
+							result.Results,
+						),
+						result.Total,
+						result.TotalLowerBound,
+						result.Partial,
+						err,
+					)
 				}
 				if count <= 256 && (len(probe.sizes) != 1 || probe.sizes[0] != 256) ||
 					count > 256 && (len(probe.sizes) != 2 || probe.sizes[1] != 300) {
@@ -526,8 +579,15 @@ func TestTextConditionSnapshotRejectsFailedAndShortRequests(t *testing.T) {
 				}
 				index.alias = probe
 				result, err := index.Search(t.Context(), filterRowProgressRequest(301))
-				if !errors.Is(err, errIncompleteBleveSearch) || result.Total != 0 || len(result.Results) != 0 {
-					t.Fatalf("sizes=%v rows=%d total=%d error=%v", probe.sizes, len(result.Results), result.Total, err)
+				if !errors.Is(err, errIncompleteBleveSearch) || result.Total != 0 ||
+					len(result.Results) != 0 {
+					t.Fatalf(
+						"sizes=%v rows=%d total=%d error=%v",
+						probe.sizes,
+						len(result.Results),
+						result.Total,
+						err,
+					)
 				}
 			})
 		}
@@ -546,7 +606,11 @@ func TestTextConditionSnapshotKeepsBalancedLiveRows(t *testing.T) {
 			}
 			directory := newFakeDocumentDirectory(documents...)
 			index := newFilterDiskFixture(t, directory, documents, shards)
-			probe := &balancedFilterRows{bleveIndexContract: index.alias, index: index, directory: directory}
+			probe := &balancedFilterRows{
+				bleveIndexContract: index.alias,
+				index:              index,
+				directory:          directory,
+			}
 			index.alias = probe
 			result, err := index.Search(t.Context(), SearchRequest{
 				Query: "amber lantern", Language: "en", MaxResults: 700, WithFacets: true,
@@ -560,10 +624,21 @@ func TestTextConditionSnapshotKeepsBalancedLiveRows(t *testing.T) {
 			}
 			if err != nil || probe.pages != 2 || probe.after == 0 ||
 				probe.after > completeDiskSearchPageHits || !seen[probe.moved] ||
-				len(result.Results) != 599 || result.Total != 599 || result.Partial || result.TotalLowerBound {
-				t.Fatalf("pages=%d ranks=%d/%d moved=%t rows=%d total=%d lower=%t partial=%t error=%v",
-					probe.pages, probe.before, probe.after, seen[probe.moved], len(result.Results),
-					result.Total, result.TotalLowerBound, result.Partial, err)
+				len(
+					result.Results,
+				) != 599 || result.Total != 599 || result.Partial || result.TotalLowerBound {
+				t.Fatalf(
+					"pages=%d ranks=%d/%d moved=%t rows=%d total=%d lower=%t partial=%t error=%v",
+					probe.pages,
+					probe.before,
+					probe.after,
+					seen[probe.moved],
+					len(result.Results),
+					result.Total,
+					result.TotalLowerBound,
+					result.Partial,
+					err,
+				)
 			}
 		})
 	}

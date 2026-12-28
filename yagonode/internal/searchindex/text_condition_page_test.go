@@ -100,7 +100,13 @@ func TestTextConditionPageKeepsOrphanAndAdmittedDocument(t *testing.T) {
 		scan.orphans[0] != "https://example.test/missing" ||
 		len(scan.results) != 1 ||
 		scan.results[0].URL != doc.NormalizedURL {
-		t.Fatalf("early=%t orphans=%v rows=%d error=%v", scan.endedEarly, scan.orphans, len(scan.results), err)
+		t.Fatalf(
+			"early=%t orphans=%v rows=%d error=%v",
+			scan.endedEarly,
+			scan.orphans,
+			len(scan.results),
+			err,
+		)
 	}
 }
 

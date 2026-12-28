@@ -160,7 +160,13 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 		if cause := context.Cause(ctx); cause != nil {
 			return scan.readError(ctx, fmt.Errorf("examine search context: %w", cause))
 		}
-		if err := b.collectTextConditionGroup(ctx, req, page.Hits[start:], scan, needTotal); err != nil {
+		if err := b.collectTextConditionGroup(
+			ctx,
+			req,
+			page.Hits[start:],
+			scan,
+			needTotal,
+		); err != nil {
 			return scan.readError(ctx, err)
 		}
 		if scan.endedEarly {

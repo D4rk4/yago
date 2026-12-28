@@ -330,7 +330,8 @@ func checkFacetScanDoesNotReturnReorderedRowsTwice(t *testing.T, shards int) {
 		}
 		seen[row.DocumentID] = true
 	}
-	if len(result.Results) != 275 || result.Total != 301 || result.Partial || result.TotalLowerBound {
+	if len(result.Results) != 275 || result.Total != 301 || result.Partial ||
+		result.TotalLowerBound {
 		t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
 			result.Total, result.TotalLowerBound, result.Partial)
 	}
