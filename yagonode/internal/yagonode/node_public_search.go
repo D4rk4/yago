@@ -293,7 +293,10 @@ func assembleConfiguredPublicSearcher(
 	ranked := assembleRankingStages(retrieval, assembly)
 	// The session cache makes paging stable (YaCy SearchEventCache): page one
 	// runs one deep search, deeper pages slice the cached result list.
-	stable := searchsession.NewStableWindow(ranked, assembly.toggles.SearchSessionTTL)
+	stable := withDenylistFilteredWindow(
+		searchsession.NewStableWindow(ranked, assembly.toggles.SearchSessionTTL),
+		assembly.denylist,
+	)
 	pageEvidence := searchlocal.NewPageEvidenceSearcher(
 		stable,
 		searchEvidenceSource(assembly.storage.searchIndex),
