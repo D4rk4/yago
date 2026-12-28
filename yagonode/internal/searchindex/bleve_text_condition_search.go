@@ -195,9 +195,9 @@ func (b *BleveDiskIndex) collectTextConditionGroup(
 		var projection searchHitProjection
 		var found bool
 		if projections == nil {
-			projection, found, err = b.textConditionProjection(ctx, req, hit)
+			projection, found, err = b.loadSearchHitProjection(ctx, hit, req)
 			if err != nil {
-				return err
+				return fmt.Errorf("load search document: %w", err)
 			}
 		} else {
 			projection, found = projections[position], present[position]
@@ -222,18 +222,6 @@ func (scan *textConditionScan) stopsAtRowWindow(
 	}
 	scan.endedEarly = true
 	return true
-}
-
-func (b *BleveDiskIndex) textConditionProjection(
-	ctx context.Context,
-	req SearchRequest,
-	hit *search.DocumentMatch,
-) (searchHitProjection, bool, error) {
-	projection, found, err := b.loadSearchHitProjection(ctx, hit, req)
-	if err != nil {
-		return searchHitProjection{}, false, fmt.Errorf("load search document: %w", err)
-	}
-	return projection, found, nil
 }
 
 func (scan *textConditionScan) collectHit(
