@@ -239,6 +239,62 @@ func TestValidateRefusesInvalidJudgments(t *testing.T) {
 	}
 }
 
+func TestSplitContentWordOverlap(t *testing.T) {
+	cases := []struct {
+		name, first, second, split string
+		refused                    bool
+	}{
+		{"reordered content", "the compass and atlas", "atlas compass", "control", true},
+		{"punctuation and case", "Compass, atlas", "ATLAS the COMPASS", "control", true},
+		{"repeated words", "compass atlas compass", "atlas compass", "control", true},
+		{"distinct content", "compass and atlas", "atlas and charts", "control", false},
+		{"same split", "compass and atlas", "atlas compass", "training", false},
+		{"empty content", "and the", "for the", "control", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			set := validSet()
+			set.Queries[0].Query = tc.first
+			set.Queries[1].Query = tc.second
+			set.Queries[1].Split = tc.split
+			_, err := ValidateJudgedSet(set)
+			if (err != nil) != tc.refused {
+				t.Fatalf("error = %v, refused = %t", err, tc.refused)
+			}
+		})
+	}
+}
+
+func TestSyntheticConstruction(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "synthetic.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var set JudgedSet
+	if err := json.Unmarshal(data, &set); err != nil {
+		t.Fatal(err)
+	}
+	if len(set.Documents) < 110 || len(set.Documents) > 250 {
+		t.Fatalf("document count = %d", len(set.Documents))
+	}
+	for _, document := range set.Documents {
+		words := len(strings.Fields(document.Text))
+		if words < 25 || words > 120 {
+			t.Errorf("document %q has %d words", document.URL, words)
+		}
+	}
+	for _, query := range set.Queries {
+		positive, negative := false, false
+		for _, grade := range query.Judgments {
+			positive = positive || grade > 0
+			negative = negative || grade == 0
+		}
+		if !positive || !negative {
+			t.Errorf("query %q lacks a positive or hard negative", query.ID)
+		}
+	}
+}
+
 func TestImportRecordLimit(t *testing.T) {
 	document := `{"url":"https://one.example/a","language":"en","title":"A","text":"Text."}` + "\n"
 	_, err := ImportJudgedSet(

@@ -2,8 +2,15 @@ package searchbenchmark
 
 import (
 	"fmt"
+	"slices"
+	"sort"
 	"strings"
 	"unicode"
+
+	bleveunicode "github.com/blevesearch/bleve/v2/analysis/tokenizer/unicode"
+
+	"github.com/D4rk4/yago/yagonode/internal/searchcore"
+	"github.com/D4rk4/yago/yagonode/internal/stopwords"
 )
 
 const (
@@ -19,10 +26,13 @@ var queryClasses = []string{
 }
 
 type Document struct {
-	URL      string `json:"url"`
-	Language string `json:"language"`
-	Title    string `json:"title"`
-	Text     string `json:"text"`
+	URL         string `json:"url"`
+	Language    string `json:"language"`
+	Title       string `json:"title"`
+	Text        string `json:"text"`
+	PublishedAt string `json:"published_at,omitempty"`
+	Cluster     string `json:"cluster,omitempty"`
+	Spam        bool   `json:"spam,omitempty"`
 }
 
 type JudgedQuery struct {
@@ -169,15 +179,30 @@ func normalizeQuery(query string) string {
 }
 
 func validateSplitQueries(queries []JudgedQuery) error {
+	content := make([]string, len(queries))
 	for index, query := range queries {
-		for _, other := range queries[:index] {
-			if query.Split != other.Split && nearQuery(query.Query, other.Query) {
+		content[index] = queryContentWords(query.Query)
+		for otherIndex, other := range queries[:index] {
+			if query.Split != other.Split && (nearQuery(query.Query, other.Query) ||
+				content[index] != "" && content[index] == content[otherIndex]) {
 				return fmt.Errorf("queries overlap across splits")
 			}
 		}
 	}
 
 	return nil
+}
+
+func queryContentWords(query string) string {
+	parsed := searchcore.ParseTextQuery(query)
+	tokens := bleveunicode.NewUnicodeTokenizer().Tokenize([]byte(strings.Join(parsed.Terms, " ")))
+	words := make([]string, 0, len(tokens))
+	for _, token := range tokens {
+		words = append(words, strings.ToLower(string(token.Term)))
+	}
+	words = stopwords.ContentTerms(words)
+	sort.Strings(words)
+	return strings.Join(slices.Compact(words), " ")
 }
 
 func nearQuery(left, right string) bool {
