@@ -141,7 +141,8 @@ func TestTextConditionRowsWithoutWritesAtPageMultiple(t *testing.T) {
 			)
 			request := filterRowProgressRequest(len(documents) + 1)
 			result, err := index.Search(t.Context(), request)
-			if err != nil || len(result.Results) != len(documents) || result.Total != len(documents) ||
+			if err != nil || len(result.Results) != len(documents) ||
+				result.Total != len(documents) ||
 				result.Partial ||
 				result.TotalLowerBound {
 				t.Fatalf("rows=%d total=%d lower=%t partial=%t error=%v", len(result.Results),
