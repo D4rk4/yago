@@ -12,6 +12,7 @@ import (
 	"github.com/blevesearch/bleve/v2/search"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
+	"github.com/D4rk4/yago/yagonode/internal/queryidentifier"
 )
 
 func TestBleveDiskCandidateSearchUsesOnlyStoredProjection(t *testing.T) {
@@ -235,6 +236,32 @@ func TestStoredCandidateProjectionDecodeAndFieldSelection(t *testing.T) {
 	}
 	if fields := storedSearchFields(SearchRequest{CandidateOnly: true}, false); len(fields) != 1 {
 		t.Fatalf("legacy fields = %#v", fields)
+	}
+}
+
+func TestStoredSearchFieldsMatchCandidateSupport(t *testing.T) {
+	projection := storedCandidateProjection{RepresentativeComplete: true}
+	for _, tc := range []struct {
+		name      string
+		request   SearchRequest
+		candidate bool
+	}{
+		{name: "plain", request: SearchRequest{CandidateOnly: true}, candidate: true},
+		{name: "phrase", request: SearchRequest{CandidateOnly: true, RequiredPhrases: []string{"amber lantern"}}},
+		{name: "near", request: SearchRequest{CandidateOnly: true, Near: true}},
+		{name: "identifier", request: SearchRequest{
+			CandidateOnly: true, HyphenatedIdentifier: queryidentifier.ParseHyphenated("D9-2X"),
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fields := storedSearchFields(tc.request, true)
+			if len(fields) == 0 || fields[0] != documentAnalyzerField ||
+				(len(fields) == 2 && fields[1] == storedCandidateField) != tc.candidate ||
+				projection.supports(tc.request) != tc.candidate {
+				t.Fatalf("fields=%v support=%t want candidate=%t", fields,
+					projection.supports(tc.request), tc.candidate)
+			}
+		})
 	}
 }
 
