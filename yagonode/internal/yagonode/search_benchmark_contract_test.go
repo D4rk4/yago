@@ -9,17 +9,47 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
 	"github.com/D4rk4/yago/yagonode/internal/searchindex"
+	"github.com/D4rk4/yago/yagonode/internal/shardvault"
 	"github.com/D4rk4/yago/yagonode/internal/yacysearch"
 	"github.com/D4rk4/yago/yagonode/test/fixtures/searchbenchmark"
 )
+
+func TestSearchBenchmarkStoredLocalFetchTime(t *testing.T) {
+	vault, err := shardvault.Open(filepath.Join(t.TempDir(), "vault"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = vault.Close() }()
+	directory, receiver, err := documentstore.Open(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := loadBenchmarkSet(t).Documents[0]
+	document := benchmarkDocument(source)
+	receipt, err := receiver.Receive(t.Context(), []documentstore.Document{document})
+	if err != nil || receipt.Stored != 1 {
+		t.Fatalf("store local document: stored=%d error=%v", receipt.Stored, err)
+	}
+	stored, found, err := directory.Document(t.Context(), source.URL)
+	if err != nil || !found || stored.FetchedAt.IsZero() {
+		t.Fatalf(
+			"stored local document fetch time: found=%t fetched=%v error=%v",
+			found,
+			stored.FetchedAt,
+			err,
+		)
+	}
+}
 
 func TestSearchBenchmarkComparisonArithmetic(t *testing.T) {
 	judgment := searcheval.CanonicalJudgment{

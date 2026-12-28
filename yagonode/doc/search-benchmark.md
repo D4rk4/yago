@@ -11,7 +11,11 @@ The included synthetic set has 110 queries and 222 documents. Each of the 11
 classes has ten queries. The classes are navigational, informational, technical,
 short, rare, multilingual, misspelled, quoted, version, fresh, and filtered.
 Synthetic labels are not human judgments. Do not use this set alone to approve a
-ranking change.
+ranking change. On this 222-document corpus with eight shards, two judged
+positives lost one rank after the intake change. The affected cases are
+`informational-4` and `misspelled-2`. The new intake admitted other documents.
+Those documents changed BM25 corpus statistics. Human-label results are needed
+to assess the effect on relevance.
 
 ## Inputs and recorded sources
 
@@ -33,8 +37,9 @@ identities, missing documents, and invalid input. The limits are 250,000
 documents, 10,000 queries, and one MiB per line.
 
 The URL hash assigns about 70% of the corpus to local storage. Peer 3 duplicates
-local pages. The remaining pages go to the web partition or peers 1 and 2. Peer
-partitions can overlap. The recorder applies the recording version's intake rule
+local pages. The local pages use one fixed fetch time. The remaining pages go to
+the web partition or peers 1 and 2. Peer partitions can overlap. The recorder
+applies the recording version's intake rule
 and searches each partition for its top ten rows. It stores URLs and peer match
 evidence. The web provider returns the stored passage as its snippet. One
 recorded answer file must serve both versions. A missing query or corpus URL

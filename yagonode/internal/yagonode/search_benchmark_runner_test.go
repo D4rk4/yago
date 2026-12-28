@@ -110,6 +110,7 @@ func benchmarkDocument(source searchbenchmark.Document) documentstore.Document {
 	return documentstore.Document{
 		NormalizedURL: source.URL, Title: source.Title, ExtractedText: source.Text,
 		Language: source.Language, ContentType: contentType, PublishedAt: published,
+		FetchedAt:      time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC),
 		DateConfidence: 1, DateSource: "fixture", ContentHash: benchmarkIdentity(source.Text),
 		ClusterID: source.Cluster,
 	}
