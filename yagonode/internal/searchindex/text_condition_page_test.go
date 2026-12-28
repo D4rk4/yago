@@ -15,15 +15,21 @@ import (
 
 type textConditionPageProbe struct {
 	bleveIndexContract
-	page *bleve.SearchResult
-	err  error
-	wait bool
+	page      *bleve.SearchResult
+	err       error
+	secondErr error
+	requests  []*bleve.SearchRequest
+	wait      bool
 }
 
 func (probe *textConditionPageProbe) SearchInContext(
 	ctx context.Context,
-	_ *bleve.SearchRequest,
+	request *bleve.SearchRequest,
 ) (*bleve.SearchResult, error) {
+	probe.requests = append(probe.requests, request)
+	if probe.secondErr != nil && len(probe.requests) == 2 {
+		return nil, probe.secondErr
+	}
 	if probe.wait {
 		<-ctx.Done()
 		return nil, fmt.Errorf("read search page: %w", ctx.Err())
@@ -81,6 +87,69 @@ func TestTextConditionScanReportsPageFailuresAndBudget(t *testing.T) {
 					result.TotalLowerBound,
 					err,
 				)
+			}
+		})
+	}
+}
+
+func TestTextConditionSnapshotUsesBroadWindowAboveHitLimit(t *testing.T) {
+	failure := errors.New("second snapshot failed")
+	for _, tc := range []struct {
+		total    uint64
+		wantSize int
+	}{
+		{completeDiskSearchMaximumHits - 1, completeDiskSearchMaximumHits},
+		{completeDiskSearchMaximumHits, completeDiskSearchMaximumHits},
+		{completeDiskSearchMaximumHits + 1, completeDiskSearchBroadWindowHits},
+	} {
+		t.Run(fmt.Sprintf("total=%d", tc.total), func(t *testing.T) {
+			hits := make(search.DocumentMatchCollection, completeDiskSearchPageHits)
+			for position := range hits {
+				hits[position] = &search.DocumentMatch{ID: fmt.Sprintf("missing-%d", position)}
+			}
+			page := completeSearchPageProbeResult(hits)
+			page.Total = tc.total
+			probe := &textConditionPageProbe{page: page, secondErr: failure}
+			index := &BleveDiskIndex{alias: probe, documents: newFakeDocumentDirectory()}
+			_, _, err := index.searchBoundedHitsWithin(
+				t.Context(), SearchRequest{MaxResults: 1, WithFacets: true},
+				int(tc.total), completeDiskSearchMaximumHits,
+			)
+			if !errors.Is(err, failure) || len(probe.requests) != 2 {
+				t.Fatalf("requests=%d error=%v", len(probe.requests), err)
+			}
+			if probe.requests[0].Size != completeDiskSearchPageHits ||
+				probe.requests[1].Size != tc.wantSize {
+				t.Fatalf("request sizes=%d,%d, want %d,%d", probe.requests[0].Size,
+					probe.requests[1].Size, completeDiskSearchPageHits, tc.wantSize)
+			}
+		})
+	}
+}
+
+func TestTextConditionPageRequestsExplanations(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		explain     bool
+		fieldScores bool
+		want        bool
+	}{
+		{name: "neither"},
+		{name: "explain", explain: true, want: true},
+		{name: "field scores", fieldScores: true, want: true},
+		{name: "both", explain: true, fieldScores: true, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probe := &textConditionPageProbe{page: completeSearchPageProbeResult(nil)}
+			index := &BleveDiskIndex{alias: probe}
+			_, err := index.textConditionPage(t.Context(), SearchRequest{
+				Explain: tc.explain, IncludeFieldScores: tc.fieldScores,
+			}, completeDiskSearchPageHits)
+			if err != nil || len(probe.requests) != 1 {
+				t.Fatalf("requests=%d error=%v", len(probe.requests), err)
+			}
+			if probe.requests[0].Explain != tc.want {
+				t.Fatalf("explain=%t, want %t", probe.requests[0].Explain, tc.want)
 			}
 		})
 	}
