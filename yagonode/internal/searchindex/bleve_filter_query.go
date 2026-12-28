@@ -134,12 +134,24 @@ func bleveFilterType(value string) string {
 }
 
 func bleveFilterDate(field string, since, until, minimum, maximum time.Time) blevequery.Query {
-	var lower, upper *float64
 	for _, bound := range []time.Time{since, until, minimum, maximum} {
 		if !bound.IsZero() && bound.Before(time.Unix(-1<<63, 0)) {
 			return nil
 		}
 	}
+	lower := bleveFilterDateLower(since, minimum)
+	upper := bleveFilterDateUpper(until, maximum)
+	if lower == nil && upper == nil {
+		return nil
+	}
+	inclusive := true
+	query := bleve.NewNumericRangeInclusiveQuery(lower, upper, &inclusive, &inclusive)
+	query.SetField(field)
+	return query
+}
+
+func bleveFilterDateLower(since, minimum time.Time) *float64 {
+	var lower *float64
 	for _, bound := range []time.Time{since, minimum} {
 		if !bound.IsZero() {
 			value := float64(bound.Unix())
@@ -148,6 +160,11 @@ func bleveFilterDate(field string, since, until, minimum, maximum time.Time) ble
 			}
 		}
 	}
+	return lower
+}
+
+func bleveFilterDateUpper(until, maximum time.Time) *float64 {
+	var upper *float64
 	for _, bound := range []time.Time{until, maximum} {
 		if !bound.IsZero() {
 			value := float64(bound.Unix())
@@ -156,11 +173,5 @@ func bleveFilterDate(field string, since, until, minimum, maximum time.Time) ble
 			}
 		}
 	}
-	if lower == nil && upper == nil {
-		return nil
-	}
-	inclusive := true
-	query := bleve.NewNumericRangeInclusiveQuery(lower, upper, &inclusive, &inclusive)
-	query.SetField(field)
-	return query
+	return upper
 }

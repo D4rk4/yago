@@ -91,8 +91,7 @@ func (b *BleveDiskIndex) scanTextConditionPages(
 			return err
 		}
 		if complete {
-			scan.rowPartial = offset > 0 && len(scan.results) < scan.maximumResults &&
-				(version%2 != 0 || version != b.ChangeVersion())
+			scan.rowPartial = b.textConditionRowsPartial(scan, offset, version)
 			break
 		}
 		offset += len(page.Hits)
@@ -100,6 +99,15 @@ func (b *BleveDiskIndex) scanTextConditionPages(
 		searchAfter = []string{strconv.FormatFloat(last.Score, 'g', -1, 64), last.ID}
 	}
 	return nil
+}
+
+func (b *BleveDiskIndex) textConditionRowsPartial(
+	scan *textConditionScan,
+	offset int,
+	version uint64,
+) bool {
+	return offset > 0 && len(scan.results) < scan.maximumResults &&
+		(version%2 != 0 || version != b.ChangeVersion())
 }
 
 func (scan *textConditionScan) configureFirstPage(
@@ -178,14 +186,9 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 	page *bleve.SearchResult,
 	scan *textConditionScan,
 ) (bool, error) {
-	var projections []searchHitProjection
-	var present []bool
-	if req.WithFacets && !scan.rowWindowOnly {
-		var err error
-		projections, present, err = b.loadSearchHitProjections(ctx, page.Hits, req)
-		if err != nil {
-			return scan.pageError(ctx, fmt.Errorf("load search documents: %w", err))
-		}
+	projections, present, err := b.textConditionPageProjections(ctx, req, page.Hits, scan)
+	if err != nil {
+		return scan.pageError(ctx, err)
 	}
 	for position, hit := range page.Hits {
 		if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
@@ -195,16 +198,11 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 		if scan.alreadySeen(hit.ID) {
 			continue
 		}
-		var projection searchHitProjection
-		var found bool
-		if projections != nil {
-			projection, found = projections[position], present[position]
-		} else {
-			var err error
-			projection, found, err = b.loadSearchHitProjection(ctx, hit, req)
-			if err != nil {
-				return scan.pageError(ctx, fmt.Errorf("load search document: %w", err))
-			}
+		projection, found, err := b.textConditionProjection(
+			ctx, req, hit, position, projections, present,
+		)
+		if err != nil {
+			return scan.pageError(ctx, err)
 		}
 		done, err := scan.collectHit(ctx, req, hit, projection, found)
 		if done || err != nil {
@@ -213,6 +211,40 @@ func (b *BleveDiskIndex) collectTextConditionPage(
 	}
 
 	return false, nil
+}
+
+func (b *BleveDiskIndex) textConditionPageProjections(
+	ctx context.Context,
+	req SearchRequest,
+	hits []*search.DocumentMatch,
+	scan *textConditionScan,
+) ([]searchHitProjection, []bool, error) {
+	if !req.WithFacets || scan.rowWindowOnly {
+		return nil, nil, nil
+	}
+	projections, present, err := b.loadSearchHitProjections(ctx, hits, req)
+	if err != nil {
+		return nil, nil, fmt.Errorf("load search documents: %w", err)
+	}
+	return projections, present, nil
+}
+
+func (b *BleveDiskIndex) textConditionProjection(
+	ctx context.Context,
+	req SearchRequest,
+	hit *search.DocumentMatch,
+	position int,
+	projections []searchHitProjection,
+	present []bool,
+) (searchHitProjection, bool, error) {
+	if projections != nil {
+		return projections[position], present[position], nil
+	}
+	projection, found, err := b.loadSearchHitProjection(ctx, hit, req)
+	if err != nil {
+		return searchHitProjection{}, false, fmt.Errorf("load search document: %w", err)
+	}
+	return projection, found, nil
 }
 
 func (scan *textConditionScan) collectHit(

@@ -42,12 +42,7 @@ func (b *BleveDiskIndex) countTextConditionMatches(
 		if len(page.Hits) == 0 {
 			break
 		}
-		projections, present, err := b.loadTextConditionCountProjections(ctx, page.Hits, req)
-		if err != nil {
-			_, pageErr := scan.pageError(ctx, fmt.Errorf("load search documents: %w", err))
-			return pageErr
-		}
-		accepted, err := scan.countProjections(ctx, req, page.Hits, projections, present)
+		accepted, err := b.countTextConditionPage(ctx, req, page.Hits, scan)
 		if err != nil {
 			_, pageErr := scan.pageError(ctx, err)
 			return pageErr
@@ -61,6 +56,19 @@ func (b *BleveDiskIndex) countTextConditionMatches(
 	}
 	scan.total = total
 	return nil
+}
+
+func (b *BleveDiskIndex) countTextConditionPage(
+	ctx context.Context,
+	req SearchRequest,
+	hits []*search.DocumentMatch,
+	scan *textConditionScan,
+) (int, error) {
+	projections, present, err := b.loadTextConditionCountProjections(ctx, hits, req)
+	if err != nil {
+		return 0, fmt.Errorf("load search documents: %w", err)
+	}
+	return scan.countProjections(ctx, req, hits, projections, present)
 }
 
 func textConditionPageProgress(offset, matched, hits, pageSize int) (bool, error) {
