@@ -189,7 +189,10 @@ func (b *BleveDiskIndex) upgradeBleveFilterBatch(
 	if err != nil {
 		return 0, skipped, err
 	}
-	return written, skipped, waitBleveFilterUpgrade(ctx, bleveFilterUpgradePauseForBatch(batchDuration))
+	return written, skipped, waitBleveFilterUpgrade(
+		ctx,
+		bleveFilterUpgradePauseForBatch(batchDuration),
+	)
 }
 
 func bleveFilterUpgradePauseForBatch(duration time.Duration) time.Duration {

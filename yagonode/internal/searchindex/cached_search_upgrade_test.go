@@ -42,7 +42,10 @@ func cachedUpgradeFixture(t *testing.T, shards int) (*observedUpgradeSearchIndex
 	index := newFilterUpgradeShardedFixture(t, []documentstore.Document{legacy}, shards)
 	index.documents.(*fakeDocumentDirectory).documents[documentID(current)] = current
 	request := SearchRequest{
-		Query: "amber lantern", MaxResults: 10, MinFirstSeen: current.FirstSeenAt, CandidateOnly: true,
+		Query:         "amber lantern",
+		MaxResults:    10,
+		MinFirstSeen:  current.FirstSeenAt,
+		CandidateOnly: true,
 	}
 	return &observedUpgradeSearchIndex{BleveDiskIndex: index}, request
 }
@@ -80,7 +83,12 @@ func TestCachedSearchUpgradeInvalidatesChangedProjection(t *testing.T) {
 	}
 	written, err := index.upgradeBleveFilters(t.Context(), nil, time.Millisecond)
 	if err != nil || written != 0 || index.ChangeVersion() != version {
-		t.Fatalf("unchanged upgrade written=%d version=%d error=%v", written, index.ChangeVersion(), err)
+		t.Fatalf(
+			"unchanged upgrade written=%d version=%d error=%v",
+			written,
+			index.ChangeVersion(),
+			err,
+		)
 	}
 	result, err = cache.Search(t.Context(), request)
 	if err != nil || result.Total != 1 || cache.entries[cacheKey(request)] != entry ||
@@ -148,7 +156,10 @@ func TestCachedSearchUnversionedIndexKeepsExistingInvalidation(t *testing.T) {
 	if err != nil || cached.Total != 1 || index.searches != 1 {
 		t.Fatalf("cached result=%+v searches=%d error=%v", cached, index.searches, err)
 	}
-	if err := cache.Index(t.Context(), documentstore.Document{NormalizedURL: "https://cache-test.invalid/new"}); err != nil {
+	if err := cache.Index(
+		t.Context(),
+		documentstore.Document{NormalizedURL: "https://cache-test.invalid/new"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	updated, err := cache.Search(t.Context(), cachedRequest())

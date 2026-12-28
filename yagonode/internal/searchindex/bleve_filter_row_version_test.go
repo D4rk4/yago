@@ -87,14 +87,23 @@ func checkTextConditionRowsDetectBalancedWrites(t *testing.T, shards int) {
 	}
 	directory := newFakeDocumentDirectory(documents...)
 	index := newFilterDiskFixture(t, directory, documents, shards)
-	request := SearchRequest{Query: "amber lantern", Language: "en", MaxResults: 700, WithFacets: true}
+	request := SearchRequest{
+		Query:      "amber lantern",
+		Language:   "en",
+		MaxResults: 700,
+		WithFacets: true,
+	}
 	control, err := index.Search(t.Context(), request)
 	if err != nil || len(control.Results) != len(documents) || control.Total != len(documents) ||
 		control.Partial || control.TotalLowerBound {
 		t.Fatalf("unchanged rows=%d total=%d partial=%t error=%v", len(control.Results),
 			control.Total, control.Partial, err)
 	}
-	probe := &balancedFilterRows{bleveIndexContract: index.alias, index: index, directory: directory}
+	probe := &balancedFilterRows{
+		bleveIndexContract: index.alias,
+		index:              index,
+		directory:          directory,
+	}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
 	if err != nil || probe.pages < 2 || probe.before <= completeDiskSearchPageHits ||
@@ -124,11 +133,17 @@ func TestTextConditionRowsWithoutWritesAtPageMultiple(t *testing.T) {
 					Title:         "amber lantern", Language: "en",
 				}
 			}
-			index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, shards)
+			index := newFilterDiskFixture(
+				t,
+				newFakeDocumentDirectory(documents...),
+				documents,
+				shards,
+			)
 			request := filterRowProgressRequest(len(documents) + 1)
 			result, err := index.Search(t.Context(), request)
 			if err != nil || len(result.Results) != len(documents) || result.Total != len(documents) ||
-				result.Partial || result.TotalLowerBound {
+				result.Partial ||
+				result.TotalLowerBound {
 				t.Fatalf("rows=%d total=%d lower=%t partial=%t error=%v", len(result.Results),
 					result.Total, result.TotalLowerBound, result.Partial, err)
 			}

@@ -57,7 +57,12 @@ func checkIndexChangeVersionBracketsWrite(t *testing.T, operation string, fail b
 	if operation == "upgrade" {
 		index = newFilterUpgradeFixture(t, []documentstore.Document{document})
 	} else {
-		index = newFilterDiskFixture(t, newFakeDocumentDirectory(document), []documentstore.Document{document}, 1)
+		index = newFilterDiskFixture(
+			t,
+			newFakeDocumentDirectory(document),
+			[]documentstore.Document{document},
+			1,
+		)
 	}
 	shard := &versionObservedShard{bleveIndexContract: index.shards[0], index: index}
 	failure := errors.New("synthetic write failure")
@@ -79,7 +84,10 @@ func checkIndexChangeVersionBracketsWrite(t *testing.T, operation string, fail b
 		var stored bleveFilterUpgradeDocument
 		stored, _, err = index.readBleveFilterUpgradeDocument(t.Context(), documentID(document))
 		if err == nil {
-			_, _, err = index.commitBleveFilterUpgrade(t.Context(), []bleveFilterUpgradeDocument{stored})
+			_, _, err = index.commitBleveFilterUpgrade(
+				t.Context(),
+				[]bleveFilterUpgradeDocument{stored},
+			)
 		}
 	}
 	if fail && !errors.Is(err, failure) || !fail && err != nil {
@@ -92,7 +100,12 @@ func checkIndexChangeVersionBracketsWrite(t *testing.T, operation string, fail b
 
 func TestIndexChangeVersionKeepsUnchangedWrites(t *testing.T) {
 	document := batchDoc("https://version-test.invalid/unchanged", "amber lantern")
-	index := newFilterDiskFixture(t, newFakeDocumentDirectory(document), []documentstore.Document{document}, 1)
+	index := newFilterDiskFixture(
+		t,
+		newFakeDocumentDirectory(document),
+		[]documentstore.Document{document},
+		1,
+	)
 	before := index.ChangeVersion()
 	if err := index.Index(t.Context(), document); err != nil {
 		t.Fatal(err)
@@ -104,9 +117,18 @@ func TestIndexChangeVersionKeepsUnchangedWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	written, _, err := index.commitBleveFilterUpgrade(t.Context(), []bleveFilterUpgradeDocument{stored})
+	written, _, err := index.commitBleveFilterUpgrade(
+		t.Context(),
+		[]bleveFilterUpgradeDocument{stored},
+	)
 	if err != nil || written != 0 || index.ChangeVersion() != before {
-		t.Fatalf("unchanged written=%d before=%d after=%d error=%v", written, before, index.ChangeVersion(), err)
+		t.Fatalf(
+			"unchanged written=%d before=%d after=%d error=%v",
+			written,
+			before,
+			index.ChangeVersion(),
+			err,
+		)
 	}
 }
 
