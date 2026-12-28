@@ -271,6 +271,38 @@ func TestBleveFilterUpgradeBatchStopsOnCancellationAfterRecheck(t *testing.T) {
 	}
 }
 
+func TestBleveFilterUpgradeBatchStopsOnStorageWait(t *testing.T) {
+	source := filterParityDocuments()[0]
+	index := newFilterUpgradeFixture(t, []documentstore.Document{source})
+	stored, skip, err := index.readBleveFilterUpgradeDocument(t.Context(), documentID(source))
+	if err != nil || skip {
+		t.Fatalf("upgrade read skipped=%t error=%v", skip, err)
+	}
+	admission := &filterUpgradeAdmission{err: errors.New("synthetic storage pressure")}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	written, skipped, err := index.upgradeBleveFilterBatch(
+		ctx, []bleveFilterUpgradeDocument{stored}, admission, time.Minute,
+	)
+	if written != 0 || skipped != 0 || !errors.Is(err, context.Canceled) ||
+		admission.checks.Load() != 1 {
+		t.Fatalf("storage wait written=%d skipped=%d checks=%d error=%v",
+			written, skipped, admission.checks.Load(), err)
+	}
+	admission.limit.Store(2)
+	written, skipped, err = index.upgradeBleveFilterBatch(
+		t.Context(), []bleveFilterUpgradeDocument{stored}, admission, time.Millisecond,
+	)
+	if written != 1 || skipped != 0 || err != nil || admission.checks.Load() != 2 {
+		t.Fatalf("storage recovery written=%d skipped=%d checks=%d error=%v",
+			written, skipped, admission.checks.Load(), err)
+	}
+	complete, err := index.bleveFilterUpgradeComplete(t.Context())
+	if !complete || err != nil {
+		t.Fatalf("storage recovery complete=%t error=%v", complete, err)
+	}
+}
+
 func TestBleveFilterUpgradeBackgroundReportsFailures(t *testing.T) {
 	var logs bytes.Buffer
 	previous := slog.Default()
