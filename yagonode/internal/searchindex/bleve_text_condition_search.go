@@ -99,6 +99,7 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 		return second, err
 	}
 	second.endedEarly = second.endedEarly || second.aboveHitLimit
+	second.outOfTime = second.outOfTime && !first.aboveHitLimit
 	if second.endedEarly && len(first.results) > len(second.results) {
 		first.endedEarly = true
 		first.outOfTime = second.outOfTime

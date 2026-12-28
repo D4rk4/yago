@@ -175,3 +175,34 @@ func TestScanAboveItsHitLimitIsNotOnlyOutOfTime(t *testing.T) {
 		})
 	}
 }
+
+func TestSecondScanKeepsTheHitLimitOfTheFirstRequest(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		firstRows  []SearchResult
+		aboveLimit bool
+	}{
+		{"no row within the limit", nil, false},
+		{"no row above the limit", nil, true},
+		{"one row above the limit", []SearchResult{{URL: "https://example.test/first"}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				index, probe, _ := largeSearchFixture(t)
+				index.documents = scanEndingDirectory{
+					fakeDocumentDirectory: newFakeDocumentDirectory(),
+				}
+				scan, err := index.scanTextConditionSecondSnapshot(
+					timeLimitedScanContext(t), SearchRequest{MaxResults: 2},
+					1000, len(probe.secondPage.Hits),
+					textConditionScan{results: tc.firstRows, aboveHitLimit: tc.aboveLimit},
+				)
+				set := scan.result(2)
+				if err != nil || len(set.Results) != len(tc.firstRows) || !set.Partial ||
+					set.OutOfTime == tc.aboveLimit {
+					t.Fatalf("set = %+v, error = %v", set, err)
+				}
+			})
+		})
+	}
+}
