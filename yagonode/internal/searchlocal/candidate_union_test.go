@@ -199,7 +199,7 @@ func TestSearchCandidatesPreservesFacetRequestForStrictEvidence(t *testing.T) {
 		wantFacets bool
 		wantError  error
 	}{
-		{"partial strict", []string{"amber", "blue", "green"}, true, false, searchindex.ErrCompleteSearchBudgetExceeded},
+		{"partial strict", []string{"amber", "blue", "green"}, true, true, searchindex.ErrCompleteSearchBudgetExceeded},
 		{"complete strict", []string{"amber", "blue"}, false, true, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -237,7 +237,10 @@ func TestSearchCandidatesFusesStrictAndRelaxedBranches(t *testing.T) {
 	relaxedOnly := searchindex.SearchResult{
 		URL: "https://example.org/relaxed", Score: 5,
 	}
-	facets := []searchindex.FacetGroup{{Name: "host"}}
+	facets := []searchindex.FacetGroup{
+		{Name: "host", Terms: []searchindex.FacetTerm{{Term: "example.org", Count: 3}}},
+		{Name: "protocol", Terms: []searchindex.FacetTerm{{Term: "https", Count: 3}}},
+	}
 	index := &candidateIndex{
 		strict: searchindex.SearchResultSet{
 			Results: []searchindex.SearchResult{strictOnly, sharedStrict, strictOnly}, Total: 2,
@@ -247,8 +250,7 @@ func TestSearchCandidatesFusesStrictAndRelaxedBranches(t *testing.T) {
 				sharedRelaxed,
 				relaxedOnly,
 			},
-			Total:  3,
-			Facets: facets,
+			Total: 2,
 		},
 	}
 	set, err := (localSearcher{index: index}).searchCandidates(
@@ -261,13 +263,14 @@ func TestSearchCandidatesFusesStrictAndRelaxedBranches(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchCandidates: %v", err)
 	}
-	if len(index.requests) != 2 || index.requests[0].WithFacets ||
+	if len(index.requests) != 2 || !index.requests[0].WithFacets ||
 		index.requests[0].MaxResults != 3 || index.requests[1].MaxResults != 3 ||
 		index.requests[1].MinimumTermMatches != 2 || !index.requests[1].Relaxed ||
-		!index.requests[1].WithFacets {
+		index.requests[1].WithFacets {
 		t.Fatalf("requests = %#v", index.requests)
 	}
-	if set.Total != 3 || !reflect.DeepEqual(set.Facets, facets) || len(set.Results) != 3 {
+	if set.Total != 3 || set.TotalLowerBound || !reflect.DeepEqual(set.Facets, facets) ||
+		len(set.Results) != 3 {
 		t.Fatalf("set = %#v", set)
 	}
 	wantScore := 1.0 / float64(62)

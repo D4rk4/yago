@@ -224,7 +224,7 @@ func TestSearchEvidenceDocumentSetDeadlineCannotAdmitRelaxedCandidates(t *testin
 		SearchRequest{Relaxed: true},
 		results,
 	)
-	if err != nil || len(enriched) != 0 {
+	if err != nil || len(enriched) != len(results) || len(provenEvidence(enriched)) != 0 {
 		t.Fatalf("enriched=%v error=%v", enriched, err)
 	}
 }

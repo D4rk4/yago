@@ -82,11 +82,13 @@ func searchEvidenceResults(
 		return nil, err
 	}
 	rescoreStoredQuotedPhrases(enriched, req)
-	enriched = appendSafeEvidenceTail(enriched, results[processed:], req)
+	tail := results[processed:]
+	admitted := len(enriched) + safeEvidenceTailLength(tail, req)
+	enriched = append(enriched, tail...)
 	if processed == len(results) && req.IncludePositions {
 		rescoreStoredProximity(enriched, req)
 	}
-	logSearchEvidenceCoverage(ctx, len(results), processed, len(enriched))
+	logSearchEvidenceCoverage(ctx, len(results), processed, admitted)
 
 	return enriched, nil
 }
@@ -178,18 +180,15 @@ func storedEvidenceResult(
 	return mapped, nil
 }
 
-func appendSafeEvidenceTail(
-	enriched []SearchResult,
-	tail []SearchResult,
-	req SearchRequest,
-) []SearchResult {
+func safeEvidenceTailLength(tail []SearchResult, req SearchRequest) int {
+	length := 0
 	for _, candidate := range tail {
 		if !requiresRelaxedPassage(req, candidate) {
-			enriched = append(enriched, candidate)
+			length++
 		}
 	}
 
-	return enriched
+	return length
 }
 
 func requiresRelaxedPassage(req SearchRequest, candidate SearchResult) bool {

@@ -70,6 +70,10 @@ For more than 100,000 raw matches, the larger request contains at most 16,384 hi
 A matching document below that window is not returned. A limit can stop the scan
 before it examines every hit. The response then gives a lower-bound total without
 facet groups. It is partial only when the returned row window is not full.
+A query with three or more distinct words can also find pages with some of the
+words. Its total and facet groups count only the pages with proven words. If the
+node cannot examine every such page, the total is a lower bound without facet
+groups.
 A facet dimension with more than 16,384 distinct labels is omitted. Other
 completed dimensions remain exact. Each request reads one snapshot per shard.
 The shard snapshots and the document store do not form one global atomic snapshot.

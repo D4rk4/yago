@@ -52,7 +52,7 @@ func TestCachedSearchEvidenceForwarding(t *testing.T) {
 	}
 }
 
-func TestCachedSearchEvidenceDropsRelaxedRowsWithoutInnerEvidence(t *testing.T) {
+func TestCachedSearchEvidenceMarksNoRowWithoutInnerEvidence(t *testing.T) {
 	cache := NewCachedSearchIndex(&countingIndex{}, 1)
 	results := []SearchResult{
 		{DocumentID: "strict", StrictRank: 1},
@@ -63,7 +63,7 @@ func TestCachedSearchEvidenceDropsRelaxedRowsWithoutInnerEvidence(t *testing.T) 
 		SearchRequest{Relaxed: true},
 		results,
 	)
-	if err != nil || len(enriched) != 1 || enriched[0].DocumentID != "strict" {
+	if err != nil || len(enriched) != len(results) || len(provenEvidence(enriched)) != 0 {
 		t.Fatalf("enriched=%#v error=%v", enriched, err)
 	}
 }

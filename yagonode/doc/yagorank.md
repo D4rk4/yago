@@ -99,7 +99,9 @@ in groups of ten. If fewer than ten rows are proven and relaxed candidates
 remain, it can inspect further groups up to 50. The request context can stop
 inspection earlier. The node keeps proven rows and safe strict tail rows. It
 does not admit unproven relaxed rows. Required phrases and literals are checked
-before this evidence pass.
+before this evidence pass. The total and facet groups count only the admitted
+rows. They are exact only when the pass examined every relaxed match. Otherwise
+the total is a lower bound and the facet groups are absent.
 
 The lexical pass ranks at most 50 fused candidates. A local candidate without
 stored evidence uses the larger of its normalized retrieval key and its

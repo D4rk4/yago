@@ -89,7 +89,7 @@ func TestSearchEvidencePreservesCandidatesAtDeadline(t *testing.T) {
 	}
 }
 
-func TestSearchEvidenceDropsUnvalidatedRelaxedTail(t *testing.T) {
+func TestSearchEvidenceMarksOnlyExaminedRelaxedRows(t *testing.T) {
 	results := make([]SearchResult, minimumSearchEvidenceCandidates+1)
 	for index := range results {
 		results[index] = SearchResult{
@@ -115,14 +115,13 @@ func TestSearchEvidenceDropsUnvalidatedRelaxedTail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchEvidenceResults: %v", err)
 	}
-	if loads != minimumSearchEvidenceCandidates ||
-		len(enriched) != minimumSearchEvidenceCandidates {
+	if loads != minimumSearchEvidenceCandidates || len(enriched) != len(results) ||
+		len(provenEvidence(enriched)) != minimumSearchEvidenceCandidates {
 		t.Fatalf("loads=%d results=%#v", loads, enriched)
 	}
-	for _, result := range enriched {
-		if result.DocumentID == results[len(results)-1].DocumentID {
-			t.Fatalf("unvalidated tail surfaced: %#v", enriched)
-		}
+	tail := enriched[len(enriched)-1]
+	if tail.DocumentID != results[len(results)-1].DocumentID || tail.EvidenceReady {
+		t.Fatalf("unexamined row = %#v", tail)
 	}
 }
 
@@ -143,7 +142,7 @@ func TestSearchEvidenceDeadlineCannotAdmitRelaxedCandidates(t *testing.T) {
 			return documentstore.Document{}, false, context.DeadlineExceeded
 		},
 	)
-	if err != nil || len(enriched) != 0 {
+	if err != nil || len(enriched) != len(results) || len(provenEvidence(enriched)) != 0 {
 		t.Fatalf("results=%#v error=%v", enriched, err)
 	}
 }

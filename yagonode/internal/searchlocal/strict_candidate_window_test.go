@@ -58,19 +58,18 @@ func TestSearchCandidatesRetainsRelaxationAtStrictPaginationBoundary(t *testing.
 	if err != nil {
 		t.Fatalf("searchCandidates: %v", err)
 	}
-	if len(index.requests) != 2 || set.Total != 3 {
+	if len(index.requests) != 2 || set.Total != 2 || !set.TotalLowerBound {
 		t.Fatalf("requests=%#v total=%d", index.requests, set.Total)
 	}
 }
 
-func TestSearchCandidatesRetainsRelaxedFacetPassForFullStrictWindow(t *testing.T) {
+func TestSearchCandidatesAnswersAFullStrictWindowWithStrictFacets(t *testing.T) {
 	index := &candidateIndex{
 		strict: searchindex.SearchResultSet{Results: []searchindex.SearchResult{
 			{DocumentID: "strict"},
-		}},
+		}, Total: 2, Facets: []searchindex.FacetGroup{{Name: "host"}}},
 		relaxed: searchindex.SearchResultSet{
 			Results: []searchindex.SearchResult{{DocumentID: "relaxed"}},
-			Facets:  []searchindex.FacetGroup{{Name: "host"}},
 		},
 	}
 	set, err := (localSearcher{index: index}).searchCandidates(
@@ -85,7 +84,7 @@ func TestSearchCandidatesRetainsRelaxedFacetPassForFullStrictWindow(t *testing.T
 	if err != nil {
 		t.Fatalf("searchCandidates: %v", err)
 	}
-	if len(index.requests) != 2 || len(set.Facets) != 1 {
-		t.Fatalf("requests=%#v facets=%#v", index.requests, set.Facets)
+	if len(index.requests) != 1 || len(set.Facets) != 1 || set.Total != 2 {
+		t.Fatalf("requests=%#v total=%d facets=%#v", index.requests, set.Total, set.Facets)
 	}
 }
