@@ -15,6 +15,7 @@ func TestDocumentOriginDerivesLegacyPagesAndUnknownCopies(t *testing.T) {
 		want string
 	}{
 		{"old page", Document{FetchedAt: time.Unix(1, 0)}, ContentOriginPage},
+		{"old page without a fetch time", Document{ContentType: "text/html"}, ContentOriginPage},
 		{"old copy", Document{}, ""},
 		{"peer without suppliers", Document{Origin: ContentOriginPeer}, ""},
 		{"peer with supplier", Document{Origin: ContentOriginPeer, PeerIdentities: []string{"hash:AAAAAAAAAAAA"}}, ContentOriginPeer},

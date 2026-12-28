@@ -33,10 +33,11 @@ local text for an unknown origin. Repeated ranking passes keep their score and
 order. They count distinct identified peers across passes and count a repeated
 peer once. For unequal peer weights, they scale support from the strongest pass.
 
-An old record with a fetch time is a page. An old record without a fetch time
-has unknown origin. A new crawl delivery is a page even without a fetch time.
-The old peer cache did not store a content type. Thus an old index projection
-with a content type is a page without a document read. Do not store the derived
+An old record with a fetch time or a content type is a page. An old record
+without both values has unknown origin. A new crawl delivery is a page even
+without a fetch time. The old peer cache did not store a content type. Thus an
+old index projection with a content type is a page without a document read.
+The stored record and its projection give the same origin. Do not store the derived
 page origin in that projection. An unchanged old page with a content type needs
 no document or index write only to record its origin.
 
