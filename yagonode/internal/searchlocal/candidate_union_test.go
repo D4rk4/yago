@@ -119,6 +119,11 @@ func TestLocalSearchMarksPartialTotalsAndKeepsHonestEmpty(t *testing.T) {
 				tc.failures > 0 && response.Availability.Exhausted {
 				t.Fatalf("response = %#v, error = %v", response, err)
 			}
+			for _, failure := range response.PartialFailures {
+				if failure.Diagnostic.Cause != searchcore.FailureCauseBudget {
+					t.Fatalf("scan budget cause = %v", failure.Diagnostic.Cause)
+				}
+			}
 		})
 	}
 }

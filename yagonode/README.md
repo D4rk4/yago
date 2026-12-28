@@ -77,9 +77,13 @@ A query with three or more distinct words can also find pages with some of the
 words. Its total and facet groups count only the pages with proven words. If the
 node cannot examine every such page, the total is a lower bound without facet
 groups.
-A denylist change applies to the next page of a running search. The node then
-runs the search again. The rows can thus move between pages. The node does not
-subtract a blocked page from the total when the page is outside the examined rows.
+A denylist change applies to each search request that starts after the change.
+An answer that is in preparation during the change can still contain a blocked
+page. After a change, the node runs a search again for its next page. The rows can
+thus move between pages. The node does not subtract a blocked page from the total
+or the facet groups when the page is outside the examined rows.
 A facet dimension with more than 16,384 distinct labels is omitted. Other
 completed dimensions remain exact. Each request reads one snapshot per shard.
 The shard snapshots and the document store do not form one global atomic snapshot.
+An exact total describes the index snapshot. The node checks the current text of
+at most the first 30 rows, or 50 rows when the query words are optional.

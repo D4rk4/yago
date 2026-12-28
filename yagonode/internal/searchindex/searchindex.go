@@ -112,6 +112,7 @@ type SearchResultSet struct {
 	Total           int
 	TotalLowerBound bool
 	Partial         bool
+	OutOfTime       bool
 }
 
 type SearchResult struct {

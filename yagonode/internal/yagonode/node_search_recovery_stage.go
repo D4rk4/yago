@@ -123,6 +123,10 @@ func recoverySearchOutcomeResult(
 		panic(outcome.failure)
 	}
 	if outcome.err == nil {
+		outcome.response.PartialFailures = incompleteScanAsRecoveryDeadline(
+			outcome.response.PartialFailures, profile,
+		)
+
 		return outcome.response
 	}
 	outcome.response.Request = req

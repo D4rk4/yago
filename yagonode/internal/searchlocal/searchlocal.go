@@ -81,7 +81,7 @@ func (s localSearcher) Search(
 			Reason: "local search incomplete",
 			Diagnostic: searchcore.PartialFailureDiagnostic{
 				Stage: searchcore.FailureStageLocalSearch,
-				Cause: searchcore.FailureCauseFor(candidateErr),
+				Cause: candidateFailureCause(candidateErr),
 			},
 		}}
 	}
