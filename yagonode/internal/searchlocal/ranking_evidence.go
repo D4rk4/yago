@@ -48,8 +48,7 @@ func localRankingEvidence(
 	if result.DateConfidence > 0 {
 		evidence = evidence.With(searchcore.SignalDateConfidence, result.DateConfidence)
 	}
-	if len(req.Terms) > 1 && result.EvidenceReady &&
-		(req.Explain || req.RankingFeatures || req.Near) {
+	if hasLocalProximityEvidence(req, result) {
 		evidence = evidence.With(searchcore.SignalUnorderedProximity, result.Proximity)
 		evidence = evidence.With(
 			searchcore.SignalOrderedProximity,
@@ -64,6 +63,11 @@ func localRankingEvidence(
 	}
 
 	return evidence
+}
+
+func hasLocalProximityEvidence(req searchcore.Request, result searchindex.SearchResult) bool {
+	return len(req.Terms) > 1 && result.EvidenceReady &&
+		(req.Explain || req.RankingFeatures || req.Near)
 }
 
 func fieldRankingSignal(field string) (searchcore.RankingSignal, bool) {

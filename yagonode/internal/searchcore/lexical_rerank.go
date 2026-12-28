@@ -141,34 +141,9 @@ func rerankLexicalProximityWithWeights(
 	ordered := make([]float64, window)
 	measured := make([]bool, window)
 	for i, result := range top {
-		requirements := rerankResultRequirements(req, result)
-		terms := rerankRequirementTerms(requirements)
-		normScore := 0.0
-		if maxScore > 0 {
-			normScore = max(0, result.Score/maxScore)
-		}
-		keys[i] = normScore
-		if len(terms) == 0 {
-			continue
-		}
-		coverage, proximity, orderedValue, gapAgreement := lexicalDependenceComponents(
-			result,
-			terms,
-			requirements,
+		keys[i], coverages[i], proximities[i], ordered[i], measured[i] = lexicalEvidenceKey(
+			result, req, weights, maxScore,
 		)
-		lexical := (coverage + proximity + orderedValue) / 3
-		lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
-		blended := (1-weights.Blend)*normScore + weights.Blend*lexical
-		if !result.EvidenceReady && len(result.FieldTermPositions) == 0 &&
-			result.StoredLocally() && result.DocumentID != "" {
-			keys[i] = max(normScore, blended)
-			continue
-		}
-		keys[i] = blended
-		coverages[i] = coverage
-		proximities[i] = proximity
-		ordered[i] = orderedValue
-		measured[i] = true
 	}
 
 	order := make([]int, window)
@@ -191,6 +166,35 @@ func rerankLexicalProximityWithWeights(
 	}
 
 	return append(reranked, results[window:]...)
+}
+
+func lexicalEvidenceKey(
+	result Result,
+	req Request,
+	weights LexicalRankingWeights,
+	maxScore float64,
+) (float64, float64, float64, float64, bool) {
+	requirements := rerankResultRequirements(req, result)
+	terms := rerankRequirementTerms(requirements)
+	normScore := 0.0
+	if maxScore > 0 {
+		normScore = max(0, result.Score/maxScore)
+	}
+	if len(terms) == 0 {
+		return normScore, 0, 0, 0, false
+	}
+	coverage, proximity, ordered, gapAgreement := lexicalDependenceComponents(
+		result, terms, requirements,
+	)
+	lexical := (coverage + proximity + ordered) / 3
+	lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
+	blended := (1-weights.Blend)*normScore + weights.Blend*lexical
+	if !result.EvidenceReady && len(result.FieldTermPositions) == 0 &&
+		result.StoredLocally() && result.DocumentID != "" {
+		return max(normScore, blended), 0, 0, 0, false
+	}
+
+	return blended, coverage, proximity, ordered, true
 }
 
 // lexicalSignal scores a result's query-term coverage and proximity, preferring

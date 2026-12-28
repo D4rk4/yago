@@ -53,25 +53,7 @@ func TestLegacySnapshotKeepsUnmeasuredTextNeutralDuringRanking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := 0
-	for _, explanation := range outcome.Explanations {
-		signal := explanation.Signals[coverage]
-		switch explanation.Identity {
-		case "url:https://example.test/unknown":
-			if signal.Known || signal.Used || signal.Contribution != 0 {
-				t.Fatalf("unmeasured coverage = %#v", signal)
-			}
-			seen++
-		case "url:https://example.test/low":
-			if !signal.Known || !signal.Used || signal.Contribution == 0 {
-				t.Fatalf("measured low coverage = %#v", signal)
-			}
-			seen++
-		}
-	}
-	if seen != 2 {
-		t.Fatalf("candidate explanations found = %d", seen)
-	}
+	checkLegacyLinearExplanations(t, outcome, coverage)
 	predicted, err := ranker.Rerank(searchcore.Request{Query: "amber"}, results)
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +82,29 @@ func TestLegacySnapshotKeepsUnmeasuredTextNeutralDuringRanking(t *testing.T) {
 	encodedAgain, err := json.Marshal(legacy)
 	if err != nil || string(encodedAgain) != legacyJSON {
 		t.Fatalf("legacy snapshot changed: %s, %v", encodedAgain, err)
+	}
+}
+
+func checkLegacyLinearExplanations(t *testing.T, outcome Outcome, coverage int) {
+	t.Helper()
+	seen := 0
+	for _, explanation := range outcome.Explanations {
+		signal := explanation.Signals[coverage]
+		switch explanation.Identity {
+		case "url:https://example.test/unknown":
+			if signal.Known || signal.Used || signal.Contribution != 0 {
+				t.Fatalf("unmeasured coverage = %#v", signal)
+			}
+			seen++
+		case "url:https://example.test/low":
+			if !signal.Known || !signal.Used || signal.Contribution == 0 {
+				t.Fatalf("measured low coverage = %#v", signal)
+			}
+			seen++
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("candidate explanations found = %d", seen)
 	}
 }
 
@@ -151,27 +156,7 @@ func TestLegacyHistogramKeepsUnmeasuredTextNeutralDuringRanking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := 0
-	for _, explanation := range outcome.Explanations {
-		decision := explanation.Trees[0].Decisions[0]
-		switch explanation.Identity {
-		case "url:https://example.test/unknown":
-			if decision.Known || !decision.TerminatedMissing ||
-				explanation.Trees[0].Contribution != 0 {
-				t.Fatalf("unmeasured coverage decision = %#v", explanation.Trees[0])
-			}
-			seen++
-		case "url:https://example.test/low":
-			if !decision.Known || decision.TerminatedMissing ||
-				explanation.Trees[0].Contribution == 0 {
-				t.Fatalf("measured low coverage decision = %#v", explanation.Trees[0])
-			}
-			seen++
-		}
-	}
-	if seen != 2 {
-		t.Fatalf("candidate explanations found = %d", seen)
-	}
+	checkLegacyHistogramExplanations(t, outcome)
 	predicted, err := ranker.Rerank(searchcore.Request{Query: "amber"}, results)
 	if err != nil {
 		t.Fatal(err)
@@ -201,5 +186,30 @@ func TestLegacyHistogramKeepsUnmeasuredTextNeutralDuringRanking(t *testing.T) {
 	encodedAgain, err := json.Marshal(legacy)
 	if err != nil || string(encodedAgain) != string(legacyJSON) {
 		t.Fatalf("legacy snapshot changed: %s, %v", encodedAgain, err)
+	}
+}
+
+func checkLegacyHistogramExplanations(t *testing.T, outcome Outcome) {
+	t.Helper()
+	seen := 0
+	for _, explanation := range outcome.Explanations {
+		decision := explanation.Trees[0].Decisions[0]
+		switch explanation.Identity {
+		case "url:https://example.test/unknown":
+			if decision.Known || !decision.TerminatedMissing ||
+				explanation.Trees[0].Contribution != 0 {
+				t.Fatalf("unmeasured coverage decision = %#v", explanation.Trees[0])
+			}
+			seen++
+		case "url:https://example.test/low":
+			if !decision.Known || decision.TerminatedMissing ||
+				explanation.Trees[0].Contribution == 0 {
+				t.Fatalf("measured low coverage decision = %#v", explanation.Trees[0])
+			}
+			seen++
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("candidate explanations found = %d", seen)
 	}
 }
