@@ -23,7 +23,7 @@ func (s *Store) reconcileFailedMutation(
 	defer cancel()
 	snapshot, err := s.loadSnapshot(reconciliationContext)
 	if err == nil {
-		s.snapshots.current.Store(&snapshot)
+		s.snapshots.publish(snapshot)
 
 		return mutationError
 	}

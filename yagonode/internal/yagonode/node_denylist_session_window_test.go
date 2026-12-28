@@ -55,70 +55,64 @@ func TestPublicContinuationPageAppliesNewDenylistRule(t *testing.T) {
 	if err := denylist.Add(t.Context(), urldenylist.KindURL, denied); err != nil {
 		t.Fatal(err)
 	}
-	after := page(3)
-	if want := []string{before.Results[0].URL, before.Results[2].URL}; !slices.Equal(
-		resultURLs(after), want,
-	) || after.TotalResults != 11 {
-		t.Fatalf(
-			"page = %v total = %d, want %v and 11",
-			resultURLs(after),
-			after.TotalResults,
-			want,
-		)
-	}
-	if fresh := page(0); len(fresh.Results) != 3 || fresh.TotalResults != 11 {
-		t.Fatalf("first page after the rule = %+v", fresh)
-	}
-	if refilled := page(3); len(refilled.Results) != 3 || refilled.TotalResults != 11 ||
-		slices.Contains(resultURLs(refilled), denied) {
-		t.Fatalf("continuation page after a new first page = %+v", refilled)
+	if after := page(3); len(after.Results) != 3 || after.TotalResults != 11 ||
+		slices.Contains(resultURLs(after), denied) {
+		t.Fatalf("continuation page after the rule = %+v", after)
 	}
 
 	if _, err := denylist.Remove(t.Context(), urldenylist.KindURL, denied); err != nil {
 		t.Fatal(err)
 	}
-	page(0)
 	if restored := page(3); !slices.Equal(resultURLs(restored), resultURLs(before)) ||
 		restored.TotalResults != 12 {
 		t.Fatalf("continuation page after the removal = %+v", restored)
 	}
 }
 
-func TestRecentSearchWindowAppliesNewDenylistRule(t *testing.T) {
+func TestNewDenylistRuleEndsEarlierSearchWindows(t *testing.T) {
 	denylist := openDenylistStore(t, nil)
-	window := withDenylistFilteredWindow(searchsession.NewStableWindow(&fakeSearcher{
-		resp: resultsResponse(2, "https://denied.example/", "https://kept.example/"),
-	}), denylist)
-	request := searchcore.Request{Query: "amber", Limit: 10}
-	if _, err := window.Search(t.Context(), request); err != nil {
-		t.Fatal(err)
+	response := resultsResponse(
+		4,
+		"https://denied.example/one", "https://denied.example/two",
+		"https://kept.example/three", "https://kept.example/four",
+	)
+	response.Facets = []searchcore.FacetGroup{{Name: "host"}}
+	inner := withDenylistFilter(&fakeSearcher{resp: response}, denylist)
+	window := newDenylistSessionWindow(denylist, func() searchsession.StableWindow {
+		return searchsession.NewStableWindow(inner)
+	})
+	first := searchcore.Request{Query: "amber", Limit: 2}
+	second := searchcore.Request{Query: "amber", Limit: 2, Offset: 2}
+	if page, err := window.Search(t.Context(), first); err != nil || len(page.Facets) != 1 {
+		t.Fatalf("first page without a rule = %+v, %v", page, err)
 	}
-	if recent, ok := window.Recent(request); !ok || len(recent.Results) != 2 {
+	if recent, ok := window.Recent(first); !ok || recent.TotalResults != 4 {
 		t.Fatalf("recent window without a rule = %+v, %t", recent, ok)
 	}
-	for _, step := range []struct {
-		domain string
-		urls   []string
-	}{
-		{domain: "denied.example", urls: []string{"https://kept.example/"}},
-		{domain: "kept.example"},
-	} {
-		if err := denylist.Add(t.Context(), urldenylist.KindDomain, step.domain); err != nil {
-			t.Fatal(err)
-		}
-		recent, ok := window.Recent(request)
-		if ok != (len(step.urls) > 0) || !slices.Equal(resultURLs(recent), step.urls) {
-			t.Fatalf("recent window after %s = %+v, %t", step.domain, recent, ok)
-		}
+	if err := denylist.Add(t.Context(), urldenylist.KindDomain, "denied.example"); err != nil {
+		t.Fatal(err)
 	}
-	if _, ok := window.Recent(searchcore.Request{Query: "other"}); ok {
-		t.Fatal("a missing window was reported as present")
+	if recent, ok := window.Recent(first); ok {
+		t.Fatalf("recent window of the earlier rules = %+v", recent)
+	}
+	page, err := window.Search(t.Context(), second)
+	if err != nil || len(page.Results) != 0 || page.TotalResults != 2 || len(page.Facets) != 0 ||
+		page.Availability.TotalLowerBound {
+		t.Fatalf("second page after the rule = %+v, %v", page, err)
+	}
+	recent, ok := window.Recent(first)
+	want := []string{"https://kept.example/three", "https://kept.example/four"}
+	if !ok || !slices.Equal(resultURLs(recent), want) {
+		t.Fatalf("recent window after the rule = %+v, %t", recent, ok)
 	}
 }
 
-func TestDenylistFilteredWindowWithoutDenylistIsUnchanged(t *testing.T) {
+func TestSearchWindowWithoutDenylistIsUnchanged(t *testing.T) {
 	window := searchsession.NewStableWindow(&fakeSearcher{})
-	if withDenylistFilteredWindow(window, nil) != window {
+	if newDenylistSessionWindow(
+		nil,
+		func() searchsession.StableWindow { return window },
+	) != window {
 		t.Fatal("a nil denylist changed the window")
 	}
 }

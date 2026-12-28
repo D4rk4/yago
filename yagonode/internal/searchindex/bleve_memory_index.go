@@ -251,7 +251,21 @@ func bleveSearchQuery(
 		// matching YaCy's all-words RWI join; expansion terms only reorder.
 		main = requiredTermsQuery(req, analyzers, weights, analyzerScope)
 	}
-	for _, literal := range append(append([]string(nil), req.JoinedAlternatives...), req.RequiredLiterals...) {
+	main = withDottedAlternatives(main, req, analyzers, weights, analyzerScope)
+	main = withRequiredPhrases(main, req, analyzers, weights, analyzerScope)
+	main = withoutExcludedTerms(main, req.ExcludeTerms, analyzers, weights)
+
+	return bleveQueryWithIncludeDomainCandidates(main, req.IncludeDomain)
+}
+
+func withDottedAlternatives(
+	main blevequery.Query,
+	req SearchRequest,
+	analyzers []string,
+	weights RankingWeights,
+	analyzerScope bool,
+) blevequery.Query {
+	for _, literal := range slices.Concat(req.JoinedAlternatives, req.RequiredLiterals) {
 		if !strings.Contains(literal, ".") {
 			continue
 		}
@@ -261,32 +275,52 @@ func bleveSearchQuery(
 			requiredTermsQuery(alternative, analyzers, weights, analyzerScope),
 		)
 	}
-	if len(req.RequiredPhrases) > 0 && (req.Fuzzy || req.Relaxed || req.MinimumTermMatches > 0) {
-		phrases := req
-		phrases.Terms = nil
-		phrases.Query = strings.Join(req.RequiredPhrases, " ")
-		phrases.ExpansionTerms = nil
-		phraseQuery := requiredTermsQuery(phrases, analyzers, weights, analyzerScope)
-		phraseWords := strings.Fields(phrases.Query)
-		if slices.Equal(req.Terms, uniqueQueryWords(phraseWords)) {
-			main = bleve.NewDisjunctionQuery(main, phraseQuery)
-		} else {
-			main = bleve.NewConjunctionQuery(main, phraseQuery)
-		}
+
+	return main
+}
+
+func withRequiredPhrases(
+	main blevequery.Query,
+	req SearchRequest,
+	analyzers []string,
+	weights RankingWeights,
+	analyzerScope bool,
+) blevequery.Query {
+	if len(req.RequiredPhrases) == 0 ||
+		(!req.Fuzzy && !req.Relaxed && req.MinimumTermMatches <= 0) {
+		return main
 	}
-	if len(req.ExcludeTerms) > 0 {
-		query := bleve.NewBooleanQuery()
-		query.AddMust(main)
-		for _, term := range req.ExcludeTerms {
-			term = strings.TrimSpace(term)
-			if term != "" {
-				query.AddMustNot(crossFieldTermClause(term, analyzers, weights, 1))
-			}
-		}
-		main = query
+	phrases := req
+	phrases.Terms = nil
+	phrases.Query = strings.Join(req.RequiredPhrases, " ")
+	phrases.ExpansionTerms = nil
+	phraseQuery := requiredTermsQuery(phrases, analyzers, weights, analyzerScope)
+	if slices.Equal(req.Terms, uniqueQueryWords(strings.Fields(phrases.Query))) {
+		return bleve.NewDisjunctionQuery(main, phraseQuery)
 	}
 
-	return bleveQueryWithIncludeDomainCandidates(main, req.IncludeDomain)
+	return bleve.NewConjunctionQuery(main, phraseQuery)
+}
+
+func withoutExcludedTerms(
+	main blevequery.Query,
+	excluded []string,
+	analyzers []string,
+	weights RankingWeights,
+) blevequery.Query {
+	if len(excluded) == 0 {
+		return main
+	}
+	query := bleve.NewBooleanQuery()
+	query.AddMust(main)
+	for _, term := range excluded {
+		term = strings.TrimSpace(term)
+		if term != "" {
+			query.AddMustNot(crossFieldTermClause(term, analyzers, weights, 1))
+		}
+	}
+
+	return query
 }
 
 // textSearchFields are the fields analyzed with a per-language stemmer (the url
@@ -536,7 +570,7 @@ func allowsSafeDocument(doc documentstore.Document, contentDomain string) bool {
 		return false
 	}
 
-	return doc.ContentSafety.Rating != documentstore.SafetyUnknown ||
+	return doc.ContentSafety.Rating == documentstore.SafetyGeneral ||
 		!strings.EqualFold(contentDomain, "image") &&
 			documentstore.DocumentOrigin(doc) != documentstore.ContentOriginPeer
 }

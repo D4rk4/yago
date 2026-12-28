@@ -101,7 +101,10 @@ inspection earlier. The node keeps proven rows and safe strict tail rows. It
 does not admit unproven relaxed rows. Required phrases and literals are checked
 before this evidence pass. The total and facet groups count only the admitted
 rows. They are exact only when the pass examined every relaxed match. Otherwise
-the total is a lower bound and the facet groups are absent.
+the total is a lower bound and the facet groups are absent. The pass can also
+refuse a strict row, because its page changed after the index entry. The total
+then excludes this row and becomes a lower bound without facet groups. A pass
+that ends early keeps the unexamined strict rows and gives the same relation.
 
 The lexical pass ranks at most 50 fused candidates. A local candidate without
 stored evidence uses the larger of its normalized retrieval key and its

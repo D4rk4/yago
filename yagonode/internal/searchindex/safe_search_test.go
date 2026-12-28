@@ -97,3 +97,19 @@ func TestSafeSearchSuppressesUnknownImages(t *testing.T) {
 		t.Fatal("unknown text document should remain eligible")
 	}
 }
+
+func TestSafeSearchTreatsAnInvalidRatingAsUnknown(t *testing.T) {
+	for rating, admitted := range map[documentstore.SafetyRating]bool{
+		documentstore.SafetyUnknown:      false,
+		documentstore.SafetyGeneral:      true,
+		documentstore.SafetyExplicit:     false,
+		documentstore.SafetyExplicit + 1: false,
+	} {
+		doc := documentstore.Document{
+			ContentSafety: documentstore.ContentSafetyEvidence{Rating: rating},
+		}
+		if got := allowsSafeDocument(doc, "image"); got != admitted {
+			t.Errorf("image with rating %d admitted = %t, want %t", rating, got, admitted)
+		}
+	}
+}

@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 const (
@@ -264,7 +266,7 @@ func RegistrableDomain(rawURL string) string {
 	if err != nil {
 		return ""
 	}
-	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	host := sitehost.DomainName(parsed.Hostname())
 	if host == "" {
 		return ""
 	}

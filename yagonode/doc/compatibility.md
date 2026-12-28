@@ -86,7 +86,8 @@ Exclusions treat the bare and `www.` forms as equivalent. Tavily
 `exclude_domains` uses the same exclusion rule and merges with `-site:`.
 An exclusion wins when it overlaps an inclusion.
 The Unicode and ASCII spellings of an international host name are equivalent in
-each host, domain, and suffix constraint.
+each host, domain, and suffix constraint. The spellings of one IPv6 address are
+also equivalent. Host facet labels show the ASCII spelling.
 
 Straight single and double quotes delimit phrases. Typographic quotes separate
 ordinary words. A single-quoted group with one word remains ordinary. A closed
@@ -117,8 +118,8 @@ unchecked page body.
 A stored page can change after a search accepted its result row. The node then
 checks the current page text against the query conditions before it uses the
 text. If the text does not satisfy them, a cached row keeps its earlier title
-and snippet. The Tavily-compatible response then gives no raw content for this
-row. A new search does not return the page.
+and snippet. The Tavily-compatible response then gives no raw content and no
+images for this row. A new search does not return the page.
 
 A normal bounded lookahead can report a lower-bound total without a failure.
 The total counts matching documents before duplicate consolidation. The portal

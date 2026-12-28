@@ -54,6 +54,9 @@ func TestDomainNameKeepsNamesWithoutAnInternationalForm(t *testing.T) {
 		{" A_B.Example. ", "a_b.example"},
 		{"-edge-.example", "-edge-.example"},
 		{"[2001:DB8::1]", "[2001:db8::1]"},
+		{"2001:DB8:0:0:0:0:0:1", "2001:db8::1"},
+		{"2001:db8::1", "2001:db8::1"},
+		{"2001:db8::1::2", "2001:db8::1::2"},
 		{"\u200dü.example", "\u200dü.example"},
 		{"", ""},
 	} {

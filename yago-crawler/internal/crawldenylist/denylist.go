@@ -55,7 +55,7 @@ func (d *Denylist) Apply(policy yagocrawlcontract.CrawlURLDenylist) error {
 		}
 	}
 	for _, domain := range verified.Domains {
-		next.domains[domain] = struct{}{}
+		next.domains[domainName(domain)] = struct{}{}
 	}
 	d.current.Store(next)
 	d.once.Do(func() { close(d.ready) })
@@ -103,7 +103,7 @@ func (d *Denylist) Blocks(rawURL string) bool {
 	if err != nil {
 		return false
 	}
-	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
+	host := domainName(parsed.Hostname())
 	for host != "" {
 		if _, blocked := current.domains[host]; blocked {
 			return true

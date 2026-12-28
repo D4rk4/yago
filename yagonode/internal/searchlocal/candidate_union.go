@@ -33,7 +33,7 @@ func (s localSearcher) searchCandidates(
 	}
 	if candidateBranchComplete(strict, minimum, originalLimit) {
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
-		return finishCandidateBranch(ctx, evidence, deferredEvidence, req, strict)
+		return finishStrictBranch(ctx, evidence, deferredEvidence, req, strict)
 	}
 
 	relaxedRequest := req
@@ -45,7 +45,7 @@ func (s localSearcher) searchCandidates(
 		strict.Results = limitCandidateResults(strict.Results, originalLimit)
 		strict.TotalLowerBound = true
 		strict.Facets = nil
-		retained, evidenceErr := finishCandidateEvidence(
+		retained, evidenceErr := finishStrictBranch(
 			ctx, evidence, deferredEvidence, req, strict,
 		)
 
@@ -66,6 +66,25 @@ func (s localSearcher) searchCandidates(
 
 func candidateBranchComplete(strict searchindex.SearchResultSet, minimum, limit int) bool {
 	return strict.Partial || minimum == 0 || strictCandidateWindowFilled(strict, limit)
+}
+
+func finishStrictBranch(
+	ctx context.Context,
+	evidence searchindex.SearchEvidenceSource,
+	deferred bool,
+	req searchindex.SearchRequest,
+	strict searchindex.SearchResultSet,
+) (searchindex.SearchResultSet, error) {
+	set, err := finishCandidateBranch(ctx, evidence, deferred, req, strict)
+	if refused := len(strict.Results) - len(set.Results); refused > 0 {
+		set.Total = max(0, set.Total-refused)
+		set.TotalLowerBound = true
+	}
+	if set.TotalLowerBound {
+		set.Facets = nil
+	}
+
+	return set, err
 }
 
 func finishCandidateBranch(
@@ -98,7 +117,7 @@ func finishCandidateEvidence(
 		return searchindex.SearchResultSet{}, fmt.Errorf("search evidence: %w", err)
 	}
 	examined := validatedCandidateEvidence(results, req)
-	set.TotalLowerBound = set.TotalLowerBound || len(examined) < len(results)
+	set.TotalLowerBound = set.TotalLowerBound || len(examined) < len(results) || ctx.Err() != nil
 	set.Results = examined
 
 	return set, nil

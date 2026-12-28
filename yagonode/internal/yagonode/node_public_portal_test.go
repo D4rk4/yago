@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/publicportal"
@@ -321,6 +322,13 @@ func TestFacetsFromResultsBackfillPeerAnswers(t *testing.T) {
 		t.Fatalf("language tally = %+v", groups[1].Terms)
 	}
 
+	spellings := facetsFromResults([]searchcore.Result{
+		{Host: "bücher.example"}, {Host: "XN--BCHER-KVA.example"},
+	})
+	want := []searchcore.FacetTerm{{Term: "xn--bcher-kva.example", Count: 2}}
+	if len(spellings) != 1 || !slices.Equal(spellings[0].Terms, want) {
+		t.Fatalf("international host tally = %+v", spellings)
+	}
 	if got := facetsFromResults(nil); len(got) != 0 {
 		t.Fatalf("empty rows must yield no groups: %+v", got)
 	}

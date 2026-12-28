@@ -1,6 +1,7 @@
 package sitehost
 
 import (
+	"net/netip"
 	"strings"
 	"unicode"
 
@@ -23,6 +24,11 @@ func Under(host, constraint string) bool {
 
 func DomainName(value string) string {
 	value = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
+	if strings.Contains(value, ":") {
+		if address, err := netip.ParseAddr(value); err == nil {
+			return address.String()
+		}
+	}
 	if strings.IndexFunc(value, func(symbol rune) bool { return symbol > unicode.MaxASCII }) < 0 {
 		return value
 	}

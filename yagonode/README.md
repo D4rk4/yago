@@ -76,6 +76,9 @@ A query with three or more distinct words can also find pages with some of the
 words. Its total and facet groups count only the pages with proven words. If the
 node cannot examine every such page, the total is a lower bound without facet
 groups.
+A denylist change applies to the next page of a running search. The node then
+runs the search again. The rows can thus move between pages. The node does not
+subtract a blocked page from the total when the page is outside the examined rows.
 A facet dimension with more than 16,384 distinct labels is omitted. Other
 completed dimensions remain exact. Each request reads one snapshot per shard.
 The shard snapshots and the document store do not form one global atomic snapshot.

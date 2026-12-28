@@ -1,6 +1,7 @@
 package tavilyapi
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
@@ -62,10 +63,13 @@ func TestSearchUsesStoredTextOnlyWhenItSatisfiesTheQueryConditions(t *testing.T)
 			endpoint, _, documents := richSearchEndpoint()
 			test.stored.Title = "Stored guide"
 			test.stored.ContentType = "text/html"
+			test.stored.Images = []documentstore.ImageMetadata{
+				{URL: "https://example.test/new.png"},
+			}
 			documents.rows[url] = test.stored
-			result, _, included, err := endpoint.responseResult(
+			result, images, included, err := endpoint.responseResult(
 				t.Context(),
-				SearchRequest{Query: test.query, IncludeRawContent: "text"},
+				SearchRequest{Query: test.query, IncludeRawContent: "text", IncludeImages: true},
 				searchcore.RequestWithParsedQuery(searchcore.Request{Query: test.query}),
 				searchcore.Result{
 					URL: url, Title: "Verified guide", Snippet: verified, Source: test.source,
@@ -75,8 +79,10 @@ func TestSearchUsesStoredTextOnlyWhenItSatisfiesTheQueryConditions(t *testing.T)
 				t.Fatalf("row = %#v, included = %t, error = %v", result, included, err)
 			}
 			stored := test.want != verified
-			if stored != (result.RawContent != nil) || stored != (result.Title == "Stored guide") {
-				t.Fatalf("row = %#v, want stored text = %t", result, stored)
+			if stored != (result.RawContent != nil) || stored != (result.Title == "Stored guide") ||
+				stored != (len(images) == 1) ||
+				stored == reflect.DeepEqual(result.Images, []string{}) {
+				t.Fatalf("row = %#v, images = %v, want stored text = %t", result, images, stored)
 			}
 		})
 	}
