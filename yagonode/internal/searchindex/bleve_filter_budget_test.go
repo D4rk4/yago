@@ -23,7 +23,7 @@ func TestFilteredSearchNarrowsCandidatesBeforeTheCompleteBudget(t *testing.T) {
 	request := SearchRequest{
 		Query: "shared observatory", MaxResults: 4, Language: "en", WithFacets: true,
 	}
-	result, _, err := index.searchCompleteHitsWithin(t.Context(), request, len(documents), 16)
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, len(documents), 16)
 	if err != nil {
 		t.Fatalf("filtered search: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestFilteredPhraseNarrowsCandidatesBeforeTheCompleteBudget(t *testing.T) {
 		Query: "shared observatory", RequiredPhrases: []string{"shared observatory"},
 		MaxResults: 4, Language: "en", WithFacets: true,
 	}
-	result, _, err := index.searchTextConditionHitsWithin(t.Context(), request, len(documents), 16)
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, len(documents), 16)
 	if err != nil {
 		t.Fatalf("filtered phrase: %v", err)
 	}
@@ -76,13 +76,7 @@ func assertFilterRowBudget(
 ) {
 	t.Helper()
 	directory.loads = 0
-	var result SearchResultSet
-	var err error
-	if len(request.RequiredPhrases) > 0 {
-		result, _, err = index.searchTextConditionHitsWithin(t.Context(), request, documents, 16)
-	} else {
-		result, _, err = index.searchCompleteHitsWithin(t.Context(), request, documents, 16)
-	}
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, documents, 16)
 	if err != nil || len(result.Results) != 3 || !result.TotalLowerBound || result.Partial ||
 		len(result.Facets) != 0 {
 		t.Fatalf("result=%#v error=%v", result, err)
@@ -146,7 +140,7 @@ func TestFacetBudgetBeforeRowWindowIsPartial(t *testing.T) {
 		documents[position].Language = "en"
 	}
 	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
-	result, _, err := index.searchCompleteHitsWithin(t.Context(), SearchRequest{
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), SearchRequest{
 		Query: "shared observatory", MaxResults: 20, Language: "en", WithFacets: true,
 	}, len(documents), 16)
 	if err != nil || len(result.Results) != 16 || !result.Partial || !result.TotalLowerBound ||
@@ -491,7 +485,7 @@ func (probe *facetCountBudgetChangeProbe) SearchInContext(
 func TestFacetCountRetainsRowsWhenRawTotalExceedsBudget(t *testing.T) {
 	index, original := facetReorderIndex(t)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
-	control, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 301)
+	control, _, err := index.searchBoundedHitsWithin(t.Context(), request, 300, 301)
 	if err != nil || control.Total != 300 || control.TotalLowerBound || control.Partial {
 		t.Fatalf("unchanged result=%#v error=%v", control, err)
 	}
@@ -499,7 +493,7 @@ func TestFacetCountRetainsRowsWhenRawTotalExceedsBudget(t *testing.T) {
 		bleveIndexContract: index.alias, index: index, directory: original.directory,
 	}
 	index.alias = probe
-	result, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, 300, 300)
 	if err != nil || !probe.inserted || len(result.Results) != 3 || !result.TotalLowerBound ||
 		result.Partial || len(result.Facets) != 0 {
 		t.Fatalf("result=%#v inserted=%t error=%v", result, probe.inserted, err)
@@ -544,7 +538,7 @@ func (probe *facetCountBalancedWriteProbe) SearchInContext(
 func TestFacetCountDoesNotClaimCompletionAtBudgetAfterBalancedWrites(t *testing.T) {
 	index, original := facetReorderIndex(t)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
-	control, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 301)
+	control, _, err := index.searchBoundedHitsWithin(t.Context(), request, 300, 301)
 	if err != nil || control.Total != 300 || control.TotalLowerBound || control.Partial ||
 		facetTermCounts(control.Facets, "author")["duplicate-author"] != 1 {
 		t.Fatalf("unchanged result=%#v error=%v", control, err)
@@ -553,7 +547,7 @@ func TestFacetCountDoesNotClaimCompletionAtBudgetAfterBalancedWrites(t *testing.
 		bleveIndexContract: index.alias, index: index, directory: original.directory,
 	}
 	index.alias = probe
-	result, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, 300, 300)
 	if err != nil || !probe.changed || len(result.Results) != 3 || result.Total != 300 ||
 		result.TotalLowerBound || result.Partial ||
 		facetTermCounts(result.Facets, "author")["new-author"] != 1 {
@@ -564,17 +558,17 @@ func TestFacetCountDoesNotClaimCompletionAtBudgetAfterBalancedWrites(t *testing.
 func TestFacetCountRequiresExhaustionWithinHitBudget(t *testing.T) {
 	index, _ := facetReorderIndex(t)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
-	result, _, err := index.searchCompleteHitsWithin(t.Context(), request, 300, 301)
+	result, _, err := index.searchBoundedHitsWithin(t.Context(), request, 300, 301)
 	if err != nil || len(result.Results) != 3 || result.Total != 300 || result.Partial ||
 		result.TotalLowerBound || facetTermCounts(result.Facets, "language")["en"] != 300 {
 		t.Fatalf("limit minus one result=%#v error=%v", result, err)
 	}
-	result, _, err = index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
+	result, _, err = index.searchBoundedHitsWithin(t.Context(), request, 300, 300)
 	if err != nil || result.Total != 300 || result.TotalLowerBound || result.Partial ||
 		facetTermCounts(result.Facets, "language")["en"] != 300 {
 		t.Fatalf("limit result=%#v error=%v", result, err)
 	}
-	result, _, err = index.searchCompleteHitsWithin(t.Context(), request, 300, 299)
+	result, _, err = index.searchBoundedHitsWithin(t.Context(), request, 300, 299)
 	if err != nil || len(result.Results) != 3 || !result.TotalLowerBound || result.Partial ||
 		len(result.Facets) != 0 {
 		t.Fatalf("limit exceeded result=%#v error=%v", result, err)
@@ -582,7 +576,7 @@ func TestFacetCountRequiresExhaustionWithinHitBudget(t *testing.T) {
 	if err := index.Delete(t.Context(), "https://sample.invalid/299"); err != nil {
 		t.Fatal(err)
 	}
-	result, _, err = index.searchCompleteHitsWithin(t.Context(), request, 300, 300)
+	result, _, err = index.searchBoundedHitsWithin(t.Context(), request, 300, 300)
 	if err != nil || len(result.Results) != 3 || result.Total != 299 || result.Partial ||
 		result.TotalLowerBound || facetTermCounts(result.Facets, "language")["en"] != 299 {
 		t.Fatalf("limit minus one at same budget result=%#v error=%v", result, err)
@@ -1003,7 +997,7 @@ func TestFacetCountExcludesMissingStoredDocuments(t *testing.T) {
 	documents := facetReorderDocuments()
 	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
-	baseline, orphans, err := index.searchCompleteHitsWithin(
+	baseline, orphans, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		request,
 		len(documents),
@@ -1014,7 +1008,7 @@ func TestFacetCountExcludesMissingStoredDocuments(t *testing.T) {
 	}
 	missing := documents[157]
 	delete(index.documents.(*fakeDocumentDirectory).documents, documentID(missing))
-	result, orphans, err := index.searchCompleteHitsWithin(
+	result, orphans, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		request,
 		len(documents),

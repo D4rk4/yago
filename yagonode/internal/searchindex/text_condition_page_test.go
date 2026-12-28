@@ -67,7 +67,7 @@ func TestTextConditionScanReportsPageFailuresAndBudget(t *testing.T) {
 				ctx, cancel = context.WithTimeout(ctx, 40*time.Millisecond)
 				defer cancel()
 			}
-			result, _, err := index.searchTextConditionHitsWithin(
+			result, _, err := index.searchBoundedHitsWithin(
 				ctx,
 				SearchRequest{MaxResults: 1},
 				1,

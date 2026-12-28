@@ -10,12 +10,12 @@ import (
 	"github.com/blevesearch/bleve/v2/search"
 )
 
-func (b *BleveDiskIndex) searchTextConditionHits(
+func (b *BleveDiskIndex) searchBoundedHits(
 	ctx context.Context,
 	req SearchRequest,
 	indexedDocuments int,
 ) (SearchResultSet, []string, error) {
-	return b.searchTextConditionHitsWithin(
+	return b.searchBoundedHitsWithin(
 		ctx,
 		req,
 		indexedDocuments,
@@ -23,7 +23,7 @@ func (b *BleveDiskIndex) searchTextConditionHits(
 	)
 }
 
-func (b *BleveDiskIndex) searchTextConditionHitsWithin(
+func (b *BleveDiskIndex) searchBoundedHitsWithin(
 	ctx context.Context,
 	req SearchRequest,
 	indexedDocuments int,

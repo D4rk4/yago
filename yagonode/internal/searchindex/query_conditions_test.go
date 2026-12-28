@@ -164,14 +164,14 @@ func TestDiskTextConditionBudgetReturnsConfirmedRows(t *testing.T) {
 		RequiredPhrases: []string{"amber lantern"},
 		MaxResults:      4,
 	}
-	partial, _, err := index.searchTextConditionHitsWithin(t.Context(), req, len(docs), 2)
+	partial, _, err := index.searchBoundedHitsWithin(t.Context(), req, len(docs), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !partial.Partial || len(partial.Results) != 2 || partial.Total != 2 {
 		t.Fatalf("partial = %#v", partial)
 	}
-	complete, _, err := index.searchTextConditionHitsWithin(t.Context(), req, len(docs), 10)
+	complete, _, err := index.searchBoundedHitsWithin(t.Context(), req, len(docs), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestDiskStopPhraseBudgetKeepsConfirmedRows(t *testing.T) {
 		RequiredPhrases: []string{"to be"},
 		MaxResults:      4,
 	}
-	partial, _, err := index.searchTextConditionHitsWithin(t.Context(), req, len(docs), 2)
+	partial, _, err := index.searchBoundedHitsWithin(t.Context(), req, len(docs), 2)
 	if err != nil || !partial.Partial || !partial.TotalLowerBound || len(partial.Results) == 0 ||
 		partial.Total != len(partial.Results) {
 		t.Fatalf(
@@ -223,7 +223,7 @@ func TestDiskStopPhraseBudgetKeepsConfirmedRows(t *testing.T) {
 			err,
 		)
 	}
-	complete, _, err := index.searchTextConditionHitsWithin(t.Context(), req, len(docs), 10)
+	complete, _, err := index.searchBoundedHitsWithin(t.Context(), req, len(docs), 10)
 	if err != nil || complete.Partial || complete.TotalLowerBound || len(complete.Results) != 2 ||
 		complete.Total != 2 {
 		t.Fatalf(

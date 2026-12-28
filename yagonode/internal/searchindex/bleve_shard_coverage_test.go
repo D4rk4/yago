@@ -191,7 +191,7 @@ func TestCompleteSearchRejectsIncompletePages(t *testing.T) {
 			index := &BleveDiskIndex{
 				alias: searchErrorBleveIndex{result: result}, documents: directory,
 			}
-			if _, _, err := index.searchCompleteHitsWithin(
+			if _, _, err := index.searchBoundedHitsWithin(
 				t.Context(),
 				SearchRequest{Query: "needle", MaxResults: 1, WithFacets: true},
 				2,

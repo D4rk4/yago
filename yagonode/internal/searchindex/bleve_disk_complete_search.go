@@ -1,7 +1,6 @@
 package searchindex
 
 import (
-	"context"
 	"errors"
 	"time"
 )
@@ -14,22 +13,3 @@ const (
 )
 
 var ErrCompleteSearchBudgetExceeded = errors.New("complete search scan budget exceeded")
-
-func (b *BleveDiskIndex) searchCompleteHits(
-	ctx context.Context,
-	req SearchRequest,
-	indexedDocuments int,
-) (SearchResultSet, []string, error) {
-	return b.searchCompleteHitsWithin(
-		ctx, req, indexedDocuments, completeDiskSearchMaximumHits,
-	)
-}
-
-func (b *BleveDiskIndex) searchCompleteHitsWithin(
-	ctx context.Context,
-	req SearchRequest,
-	indexedDocuments int,
-	maximumHits int,
-) (SearchResultSet, []string, error) {
-	return b.searchTextConditionHitsWithin(ctx, req, indexedDocuments, maximumHits)
-}

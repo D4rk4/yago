@@ -63,7 +63,7 @@ func TestCompleteSearchRetainsCollectedDocumentWithoutReload(t *testing.T) {
 		documents: directory,
 	}
 
-	result, _, err := index.searchCompleteHitsWithin(
+	result, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "needle", MaxResults: 1, WithFacets: true},
 		1,

@@ -443,7 +443,7 @@ func TestTextConditionSnapshotRawBoundaries(t *testing.T) {
 				index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, shards)
 				probe := &snapshotBoundaryProbe{bleveIndexContract: index.alias}
 				index.alias = probe
-				result, _, err := index.searchTextConditionHitsWithin(t.Context(), SearchRequest{
+				result, _, err := index.searchBoundedHitsWithin(t.Context(), SearchRequest{
 					Query: "shared observatory", RequiredPhrases: []string{"observatory compass"},
 					MaxResults: count + 1, WithFacets: true,
 				}, count, 300)

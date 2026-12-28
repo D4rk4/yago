@@ -753,7 +753,7 @@ func TestBleveDiskFacetsCoverMoreThanOneThousandHits(t *testing.T) {
 		facetTermCounts(result.Facets, "language")["en"] != len(documents) {
 		t.Fatalf("complete facet result = %#v", result)
 	}
-	partial, _, err := index.searchCompleteHitsWithin(
+	partial, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "common", MaxResults: 1, WithFacets: true},
 		len(documents),
@@ -780,7 +780,7 @@ func TestCompleteSearchAcceptsExactHitBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = index.Close() })
-	result, _, err := index.searchCompleteHitsWithin(
+	result, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{Query: "bounded", MaxResults: 1, WithFacets: true},
 		len(documents),

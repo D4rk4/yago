@@ -293,11 +293,8 @@ func (b *BleveDiskIndex) searchHits(
 		return SearchResultSet{}, nil, nil
 	}
 	indexedDocuments := bleveDocumentCount(count)
-	if hasRequiredTextConditions(req) {
-		return b.searchTextConditionHits(ctx, req, indexedDocuments)
-	}
-	if req.WithFacets || hasPostFilters(req) {
-		return b.searchCompleteHits(ctx, req, indexedDocuments)
+	if hasRequiredTextConditions(req) || req.WithFacets || hasPostFilters(req) {
+		return b.searchBoundedHits(ctx, req, indexedDocuments)
 	}
 
 	return b.searchRequestedHits(ctx, req, indexedDocuments)
