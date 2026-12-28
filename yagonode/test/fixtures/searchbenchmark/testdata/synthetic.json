@@ -1,0 +1,2910 @@
+{
+  "documents": [
+    {
+      "url": "https://averon.example.test/",
+      "language": "en",
+      "title": "Averon studio home",
+      "text": "Welcome to the official Averon studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/averon",
+      "language": "en",
+      "title": "Directory mentioning Averon studio",
+      "text": "This directory mentions Averon studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/",
+      "language": "en",
+      "title": "Belura studio home",
+      "text": "Welcome to the official Belura studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/belura",
+      "language": "en",
+      "title": "Directory mentioning Belura studio",
+      "text": "This directory mentions Belura studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/",
+      "language": "en",
+      "title": "Cevani studio home",
+      "text": "Welcome to the official Cevani studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/cevani",
+      "language": "en",
+      "title": "Directory mentioning Cevani studio",
+      "text": "This directory mentions Cevani studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/",
+      "language": "en",
+      "title": "Doruma studio home",
+      "text": "Welcome to the official Doruma studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/doruma",
+      "language": "en",
+      "title": "Directory mentioning Doruma studio",
+      "text": "This directory mentions Doruma studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/",
+      "language": "en",
+      "title": "Elvora studio home",
+      "text": "Welcome to the official Elvora studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/elvora",
+      "language": "en",
+      "title": "Directory mentioning Elvora studio",
+      "text": "This directory mentions Elvora studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/",
+      "language": "en",
+      "title": "Fesari studio home",
+      "text": "Welcome to the official Fesari studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/fesari",
+      "language": "en",
+      "title": "Directory mentioning Fesari studio",
+      "text": "This directory mentions Fesari studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/",
+      "language": "en",
+      "title": "Gavelo studio home",
+      "text": "Welcome to the official Gavelo studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/gavelo",
+      "language": "en",
+      "title": "Directory mentioning Gavelo studio",
+      "text": "This directory mentions Gavelo studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/",
+      "language": "en",
+      "title": "Hiranu studio home",
+      "text": "Welcome to the official Hiranu studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/hiranu",
+      "language": "en",
+      "title": "Directory mentioning Hiranu studio",
+      "text": "This directory mentions Hiranu studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/",
+      "language": "en",
+      "title": "Ivelor studio home",
+      "text": "Welcome to the official Ivelor studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/ivelor",
+      "language": "en",
+      "title": "Directory mentioning Ivelor studio",
+      "text": "This directory mentions Ivelor studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/",
+      "language": "en",
+      "title": "Jasemi studio home",
+      "text": "Welcome to the official Jasemi studio home page. The studio presents its archive, activities, and contact details here. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://directory.example.test/jasemi",
+      "language": "en",
+      "title": "Directory mentioning Jasemi studio",
+      "text": "This directory mentions Jasemi studio among other organizations. It is an independent directory and not the studio home page. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/informational/primary",
+      "language": "en",
+      "title": "Averon coastal towers use lamps",
+      "text": "The Averon explanation says that lamps guide ships past the shore. This answers why coastal towers use lamps. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "cluster": "copy-20"
+    },
+    {
+      "url": "https://averon.example.test/informational/other",
+      "language": "en",
+      "title": "Averon coastal towers use lamps catalog",
+      "text": "The Averon catalog mentions why coastal towers use lamps, but this entry concerns lamp maintenance schedules. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/informational/primary",
+      "language": "en",
+      "title": "Belura garden beds need drainage",
+      "text": "The Belura explanation says that drainage removes excess water from soil. This answers why garden beds need drainage. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "cluster": "copy-22"
+    },
+    {
+      "url": "https://belura.example.test/informational/other",
+      "language": "en",
+      "title": "Belura garden beds need drainage catalog",
+      "text": "The Belura catalog mentions why garden beds need drainage, but this entry concerns garden bed construction. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/informational/primary",
+      "language": "en",
+      "title": "Cevani water wheels turn",
+      "text": "The Cevani explanation says that flowing water transfers force to the wheel. This answers why water wheels turn. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/informational/other",
+      "language": "en",
+      "title": "Cevani water wheels turn catalog",
+      "text": "The Cevani catalog mentions why water wheels turn, but this entry concerns water wheel paint colors. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/informational/primary",
+      "language": "en",
+      "title": "Doruma stone walls have gaps",
+      "text": "The Doruma explanation says that gaps release water pressure behind the wall. This answers why stone walls have gaps. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/informational/other",
+      "language": "en",
+      "title": "Doruma stone walls have gaps catalog",
+      "text": "The Doruma catalog mentions why stone walls have gaps, but this entry concerns stone wall decoration. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/informational/primary",
+      "language": "en",
+      "title": "Elvora maps use contour lines",
+      "text": "The Elvora explanation says that contours connect places at the same elevation. This answers why maps use contour lines. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/informational/other",
+      "language": "en",
+      "title": "Elvora maps use contour lines catalog",
+      "text": "The Elvora catalog mentions why maps use contour lines, but this entry concerns map paper storage. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/informational/primary",
+      "language": "en",
+      "title": "Fesari bridges have expansion joints",
+      "text": "The Fesari explanation says that joints allow spans to change length with temperature. This answers why bridges have expansion joints. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/informational/other",
+      "language": "en",
+      "title": "Fesari bridges have expansion joints catalog",
+      "text": "The Fesari catalog mentions why bridges have expansion joints, but this entry concerns bridge inspection rosters. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/informational/primary",
+      "language": "en",
+      "title": "Gavelo seed trays have holes",
+      "text": "The Gavelo explanation says that holes let extra water leave the soil. This answers why seed trays have holes. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/informational/other",
+      "language": "en",
+      "title": "Gavelo seed trays have holes catalog",
+      "text": "The Gavelo catalog mentions why seed trays have holes, but this entry concerns seed tray manufacturing. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/informational/primary",
+      "language": "en",
+      "title": "Hiranu wind vanes rotate",
+      "text": "The Hiranu explanation says that wind pressure aligns the vane with airflow. This answers why wind vanes rotate. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/informational/other",
+      "language": "en",
+      "title": "Hiranu wind vanes rotate catalog",
+      "text": "The Hiranu catalog mentions why wind vanes rotate, but this entry concerns wind vane colors. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/informational/primary",
+      "language": "en",
+      "title": "Ivelor lantern glass has vents",
+      "text": "The Ivelor explanation says that vents provide air to the flame. This answers why lantern glass has vents. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/informational/other",
+      "language": "en",
+      "title": "Ivelor lantern glass has vents catalog",
+      "text": "The Ivelor catalog mentions why lantern glass has vents, but this entry concerns lantern glass polishing. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/informational/primary",
+      "language": "en",
+      "title": "Jasemi clocks use pendulums",
+      "text": "The Jasemi explanation says that pendulums provide a regular interval. This answers why clocks use pendulums. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/informational/other",
+      "language": "en",
+      "title": "Jasemi clocks use pendulums catalog",
+      "text": "The Jasemi catalog mentions why clocks use pendulums, but this entry concerns clock cabinet materials. It does not explain the reason. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/technical/primary",
+      "language": "en",
+      "title": "Averon C# specification",
+      "text": "The Averon specification describes C# and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/technical/other",
+      "language": "en",
+      "title": "Averon C specification",
+      "text": "The Averon specification describes C, not C#. A separate reference covers C#. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/technical/primary",
+      "language": "en",
+      "title": "Belura HTTP/2 specification",
+      "text": "The Belura specification describes HTTP/2 and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/technical/other",
+      "language": "en",
+      "title": "Belura HTTP/1 specification",
+      "text": "The Belura specification describes HTTP/1, not HTTP/2. A separate reference covers HTTP/2. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/technical/primary",
+      "language": "en",
+      "title": "Cevani USB-C specification",
+      "text": "The Cevani specification describes USB-C and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/technical/other",
+      "language": "en",
+      "title": "Cevani USB-A specification",
+      "text": "The Cevani specification describes USB-A, not USB-C. A separate reference covers USB-C. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/technical/primary",
+      "language": "en",
+      "title": "Doruma C# specification",
+      "text": "The Doruma specification describes C# and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/technical/other",
+      "language": "en",
+      "title": "Doruma C specification",
+      "text": "The Doruma specification describes C, not C#. A separate reference covers C#. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/technical/primary",
+      "language": "en",
+      "title": "Elvora HTTP/2 specification",
+      "text": "The Elvora specification describes HTTP/2 and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/technical/other",
+      "language": "en",
+      "title": "Elvora HTTP/1 specification",
+      "text": "The Elvora specification describes HTTP/1, not HTTP/2. A separate reference covers HTTP/2. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/technical/primary",
+      "language": "en",
+      "title": "Fesari USB-C specification",
+      "text": "The Fesari specification describes USB-C and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/technical/other",
+      "language": "en",
+      "title": "Fesari USB-A specification",
+      "text": "The Fesari specification describes USB-A, not USB-C. A separate reference covers USB-C. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/technical/primary",
+      "language": "en",
+      "title": "Gavelo C# specification",
+      "text": "The Gavelo specification describes C# and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/technical/other",
+      "language": "en",
+      "title": "Gavelo C specification",
+      "text": "The Gavelo specification describes C, not C#. A separate reference covers C#. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/technical/primary",
+      "language": "en",
+      "title": "Hiranu HTTP/2 specification",
+      "text": "The Hiranu specification describes HTTP/2 and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/technical/other",
+      "language": "en",
+      "title": "Hiranu HTTP/1 specification",
+      "text": "The Hiranu specification describes HTTP/1, not HTTP/2. A separate reference covers HTTP/2. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/technical/primary",
+      "language": "en",
+      "title": "Ivelor USB-C specification",
+      "text": "The Ivelor specification describes USB-C and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/technical/other",
+      "language": "en",
+      "title": "Ivelor USB-A specification",
+      "text": "The Ivelor specification describes USB-A, not USB-C. A separate reference covers USB-C. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/technical/primary",
+      "language": "en",
+      "title": "Jasemi HTTP/2 specification",
+      "text": "The Jasemi specification describes HTTP/2 and its defined interface. It gives the syntax and the behavior of this exact edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/technical/other",
+      "language": "en",
+      "title": "Jasemi HTTP/1 specification",
+      "text": "The Jasemi specification describes HTTP/1, not HTTP/2. A separate reference covers HTTP/2. This entry describes the other interface. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/short/primary",
+      "language": "en",
+      "title": "Avenor",
+      "text": "Avenor names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Avenor",
+      "text": "Avenor catalog listing offer repeat order value token Avenor catalog listing offer repeat order value token Avenor catalog listing offer repeat order value token Avenor catalog listing offer repeat order value token Avenor catalog listing offer repeat order value token",
+      "spam": true
+    },
+    {
+      "url": "https://belura.example.test/short/primary",
+      "language": "en",
+      "title": "Birela",
+      "text": "Birela names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Birela",
+      "text": "Birela catalog listing offer repeat order value token Birela catalog listing offer repeat order value token Birela catalog listing offer repeat order value token Birela catalog listing offer repeat order value token Birela catalog listing offer repeat order value token",
+      "spam": true
+    },
+    {
+      "url": "https://cevani.example.test/short/primary",
+      "language": "en",
+      "title": "Cadora",
+      "text": "Cadora names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Cadora",
+      "text": "Cadora catalog listing offer repeat order value token Cadora catalog listing offer repeat order value token Cadora catalog listing offer repeat order value token Cadora catalog listing offer repeat order value token Cadora catalog listing offer repeat order value token",
+      "spam": true
+    },
+    {
+      "url": "https://doruma.example.test/short/primary",
+      "language": "en",
+      "title": "Deluni",
+      "text": "Deluni names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Deluni",
+      "text": "Deluni catalog listing offer repeat order value token Deluni catalog listing offer repeat order value token Deluni catalog listing offer repeat order value token Deluni catalog listing offer repeat order value token Deluni catalog listing offer repeat order value token",
+      "spam": true
+    },
+    {
+      "url": "https://elvora.example.test/short/primary",
+      "language": "en",
+      "title": "Efrano",
+      "text": "Efrano names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Efrano",
+      "text": "Efrano Efrano Efrano Efrano Efrano Efrano. This directory mentions the word but does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "spam": true
+    },
+    {
+      "url": "https://fesari.example.test/short/primary",
+      "language": "en",
+      "title": "Fivora",
+      "text": "Fivora names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Fivora",
+      "text": "Fivora Fivora Fivora Fivora Fivora Fivora. This directory mentions the word but does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "spam": true
+    },
+    {
+      "url": "https://gavelo.example.test/short/primary",
+      "language": "en",
+      "title": "Gorali",
+      "text": "Gorali names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Gorali",
+      "text": "Gorali Gorali Gorali Gorali Gorali Gorali. This directory mentions the word but does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "spam": true
+    },
+    {
+      "url": "https://hiranu.example.test/short/primary",
+      "language": "en",
+      "title": "Haruni",
+      "text": "Haruni names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Haruni",
+      "text": "Haruni Haruni Haruni Haruni Haruni Haruni. This directory mentions the word but does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "spam": true
+    },
+    {
+      "url": "https://ivelor.example.test/short/primary",
+      "language": "en",
+      "title": "Isvero",
+      "text": "Isvero names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Isvero",
+      "text": "The directory mentions Isvero in an unrelated catalog of objects. It does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/short/primary",
+      "language": "en",
+      "title": "Jorena",
+      "text": "Jorena names an invented instrument used in this reference collection. Its title identifies the item and the entry describes it. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/short/other",
+      "language": "en",
+      "title": "A catalog that mentions Jorena",
+      "text": "The directory mentions Jorena in an unrelated catalog of objects. It does not describe the named item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/rare/primary",
+      "language": "en",
+      "title": "Averon bravunet",
+      "text": "bravunet is the unique name of an invented instrument in the Averon collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/rare/other",
+      "language": "en",
+      "title": "Averon bravunex",
+      "text": "The Averon collection also lists an unrelated instrument named bravunex. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Averon parivune compass",
+      "text": "The Averon parivune compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/misspelled/other",
+      "language": "en",
+      "title": "Averon parivuxy compass",
+      "text": "The Averon parivuxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/rare/primary",
+      "language": "en",
+      "title": "Belura calovent",
+      "text": "calovent is the unique name of an invented instrument in the Belura collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/rare/other",
+      "language": "en",
+      "title": "Belura calovenx",
+      "text": "The Belura collection also lists an unrelated instrument named calovenx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Belura qelomari compass",
+      "text": "The Belura qelomari compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/misspelled/other",
+      "language": "en",
+      "title": "Belura qelomaxy compass",
+      "text": "The Belura qelomaxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/rare/primary",
+      "language": "en",
+      "title": "Cevani derumina",
+      "text": "derumina is the unique name of an invented instrument in the Cevani collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/rare/other",
+      "language": "en",
+      "title": "Cevani deruminx",
+      "text": "The Cevani collection also lists an unrelated instrument named deruminx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Cevani ravuline compass",
+      "text": "The Cevani ravuline compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/misspelled/other",
+      "language": "en",
+      "title": "Cevani ravulixy compass",
+      "text": "The Cevani ravulixy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/rare/primary",
+      "language": "en",
+      "title": "Doruma fespiral",
+      "text": "fespiral is the unique name of an invented instrument in the Doruma collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/rare/other",
+      "language": "en",
+      "title": "Doruma fespirax",
+      "text": "The Doruma collection also lists an unrelated instrument named fespirax. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Doruma selovant compass",
+      "text": "The Doruma selovant compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/misspelled/other",
+      "language": "en",
+      "title": "Doruma selovaxy compass",
+      "text": "The Doruma selovaxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/rare/primary",
+      "language": "en",
+      "title": "Elvora garnovet",
+      "text": "garnovet is the unique name of an invented instrument in the Elvora collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/rare/other",
+      "language": "en",
+      "title": "Elvora garnovex",
+      "text": "The Elvora collection also lists an unrelated instrument named garnovex. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Elvora tivorana compass",
+      "text": "The Elvora tivorana compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/misspelled/other",
+      "language": "en",
+      "title": "Elvora tivoraxy compass",
+      "text": "The Elvora tivoraxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/rare/primary",
+      "language": "en",
+      "title": "Fesari hilomera",
+      "text": "hilomera is the unique name of an invented instrument in the Fesari collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/rare/other",
+      "language": "en",
+      "title": "Fesari hilomerx",
+      "text": "The Fesari collection also lists an unrelated instrument named hilomerx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Fesari varumeli compass",
+      "text": "The Fesari varumeli compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/misspelled/other",
+      "language": "en",
+      "title": "Fesari varumexy compass",
+      "text": "The Fesari varumexy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/rare/primary",
+      "language": "en",
+      "title": "Gavelo javurine",
+      "text": "javurine is the unique name of an invented instrument in the Gavelo collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/rare/other",
+      "language": "en",
+      "title": "Gavelo javurinx",
+      "text": "The Gavelo collection also lists an unrelated instrument named javurinx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Gavelo weflorin compass",
+      "text": "The Gavelo weflorin compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/misspelled/other",
+      "language": "en",
+      "title": "Gavelo weflorxy compass",
+      "text": "The Gavelo weflorxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/rare/primary",
+      "language": "en",
+      "title": "Hiranu kelosant",
+      "text": "kelosant is the unique name of an invented instrument in the Hiranu collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/rare/other",
+      "language": "en",
+      "title": "Hiranu kelosanx",
+      "text": "The Hiranu collection also lists an unrelated instrument named kelosanx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Hiranu xanoreli compass",
+      "text": "The Hiranu xanoreli compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/misspelled/other",
+      "language": "en",
+      "title": "Hiranu xanorexy compass",
+      "text": "The Hiranu xanorexy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/rare/primary",
+      "language": "en",
+      "title": "Ivelor mirevona",
+      "text": "mirevona is the unique name of an invented instrument in the Ivelor collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/rare/other",
+      "language": "en",
+      "title": "Ivelor mirevonx",
+      "text": "The Ivelor collection also lists an unrelated instrument named mirevonx. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Ivelor yefavuni compass",
+      "text": "The Ivelor yefavuni compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/misspelled/other",
+      "language": "en",
+      "title": "Ivelor yefavuxy compass",
+      "text": "The Ivelor yefavuxy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/rare/primary",
+      "language": "en",
+      "title": "Jasemi navuriel",
+      "text": "navuriel is the unique name of an invented instrument in the Jasemi collection. This entry describes that instrument. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/rare/other",
+      "language": "en",
+      "title": "Jasemi navuriex",
+      "text": "The Jasemi collection also lists an unrelated instrument named navuriex. This entry describes the other item. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/misspelled/primary",
+      "language": "en",
+      "title": "Jasemi zelomira compass",
+      "text": "The Jasemi zelomira compass is an invented navigation instrument. This entry explains that compass and its scale. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/misspelled/other",
+      "language": "en",
+      "title": "Jasemi zelomixy compass",
+      "text": "The Jasemi zelomixy compass is a different invented instrument. This entry explains a separate compass and its scale. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/quoted/primary",
+      "language": "en",
+      "title": "Averon copper lantern",
+      "text": "The collection records the exact phrase Averon copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/quoted/other",
+      "language": "en",
+      "title": "Averon lantern copper",
+      "text": "The collection says Averon lantern copper in a different order. Another sentence mentions Averon beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/version/primary",
+      "language": "en",
+      "title": "Averon control release 4",
+      "text": "The Averon control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://averon.example.test/version/other",
+      "language": "en",
+      "title": "Averon control release 5",
+      "text": "The Averon control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/fresh/primary",
+      "language": "en",
+      "title": "Averon harbor bulletin newer edition",
+      "text": "The Averon harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://averon.example.test/fresh/other",
+      "language": "en",
+      "title": "Averon harbor bulletin earlier edition",
+      "text": "The Averon harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://belura.example.test/quoted/primary",
+      "language": "en",
+      "title": "Belura copper lantern",
+      "text": "The collection records the exact phrase Belura copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/quoted/other",
+      "language": "en",
+      "title": "Belura lantern copper",
+      "text": "The collection says Belura lantern copper in a different order. Another sentence mentions Belura beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/version/primary",
+      "language": "en",
+      "title": "Belura control release 4",
+      "text": "The Belura control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/version/other",
+      "language": "en",
+      "title": "Belura control release 5",
+      "text": "The Belura control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/fresh/primary",
+      "language": "en",
+      "title": "Belura harbor bulletin newer edition",
+      "text": "The Belura harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://belura.example.test/fresh/other",
+      "language": "en",
+      "title": "Belura harbor bulletin earlier edition",
+      "text": "The Belura harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://cevani.example.test/quoted/primary",
+      "language": "en",
+      "title": "Cevani copper lantern",
+      "text": "The collection records the exact phrase Cevani copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/quoted/other",
+      "language": "en",
+      "title": "Cevani lantern copper",
+      "text": "The collection says Cevani lantern copper in a different order. Another sentence mentions Cevani beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/version/primary",
+      "language": "en",
+      "title": "Cevani control release 4",
+      "text": "The Cevani control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/version/other",
+      "language": "en",
+      "title": "Cevani control release 5",
+      "text": "The Cevani control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/fresh/primary",
+      "language": "en",
+      "title": "Cevani harbor bulletin newer edition",
+      "text": "The Cevani harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://cevani.example.test/fresh/other",
+      "language": "en",
+      "title": "Cevani harbor bulletin earlier edition",
+      "text": "The Cevani harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://doruma.example.test/quoted/primary",
+      "language": "en",
+      "title": "Doruma copper lantern",
+      "text": "The collection records the exact phrase Doruma copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/quoted/other",
+      "language": "en",
+      "title": "Doruma lantern copper",
+      "text": "The collection says Doruma lantern copper in a different order. Another sentence mentions Doruma beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/version/primary",
+      "language": "en",
+      "title": "Doruma control release 4",
+      "text": "The Doruma control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://doruma.example.test/version/other",
+      "language": "en",
+      "title": "Doruma control release 5",
+      "text": "The Doruma control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/fresh/primary",
+      "language": "en",
+      "title": "Doruma harbor bulletin newer edition",
+      "text": "The Doruma harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://doruma.example.test/fresh/other",
+      "language": "en",
+      "title": "Doruma harbor bulletin earlier edition",
+      "text": "The Doruma harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://elvora.example.test/quoted/primary",
+      "language": "en",
+      "title": "Elvora copper lantern",
+      "text": "The collection records the exact phrase Elvora copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/quoted/other",
+      "language": "en",
+      "title": "Elvora lantern copper",
+      "text": "The collection says Elvora lantern copper in a different order. Another sentence mentions Elvora beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/version/primary",
+      "language": "en",
+      "title": "Elvora control release 4",
+      "text": "The Elvora control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://elvora.example.test/version/other",
+      "language": "en",
+      "title": "Elvora control release 5",
+      "text": "The Elvora control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/fresh/primary",
+      "language": "en",
+      "title": "Elvora harbor bulletin newer edition",
+      "text": "The Elvora harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://elvora.example.test/fresh/other",
+      "language": "en",
+      "title": "Elvora harbor bulletin earlier edition",
+      "text": "The Elvora harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://fesari.example.test/quoted/primary",
+      "language": "en",
+      "title": "Fesari copper lantern",
+      "text": "The collection records the exact phrase Fesari copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/quoted/other",
+      "language": "en",
+      "title": "Fesari lantern copper",
+      "text": "The collection says Fesari lantern copper in a different order. Another sentence mentions Fesari beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/version/primary",
+      "language": "en",
+      "title": "Fesari control release 4",
+      "text": "The Fesari control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/version/other",
+      "language": "en",
+      "title": "Fesari control release 5",
+      "text": "The Fesari control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/fresh/primary",
+      "language": "en",
+      "title": "Fesari harbor bulletin newer edition",
+      "text": "The Fesari harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://fesari.example.test/fresh/other",
+      "language": "en",
+      "title": "Fesari harbor bulletin earlier edition",
+      "text": "The Fesari harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://gavelo.example.test/quoted/primary",
+      "language": "en",
+      "title": "Gavelo copper lantern",
+      "text": "The collection records the exact phrase Gavelo copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/quoted/other",
+      "language": "en",
+      "title": "Gavelo lantern copper",
+      "text": "The collection says Gavelo lantern copper in a different order. Another sentence mentions Gavelo beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/version/primary",
+      "language": "en",
+      "title": "Gavelo control release 4",
+      "text": "The Gavelo control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/version/other",
+      "language": "en",
+      "title": "Gavelo control release 5",
+      "text": "The Gavelo control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/fresh/primary",
+      "language": "en",
+      "title": "Gavelo harbor bulletin newer edition",
+      "text": "The Gavelo harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://gavelo.example.test/fresh/other",
+      "language": "en",
+      "title": "Gavelo harbor bulletin earlier edition",
+      "text": "The Gavelo harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://hiranu.example.test/quoted/primary",
+      "language": "en",
+      "title": "Hiranu copper lantern",
+      "text": "The collection records the exact phrase Hiranu copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/quoted/other",
+      "language": "en",
+      "title": "Hiranu lantern copper",
+      "text": "The collection says Hiranu lantern copper in a different order. Another sentence mentions Hiranu beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/version/primary",
+      "language": "en",
+      "title": "Hiranu control release 4",
+      "text": "The Hiranu control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://hiranu.example.test/version/other",
+      "language": "en",
+      "title": "Hiranu control release 5",
+      "text": "The Hiranu control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/fresh/primary",
+      "language": "en",
+      "title": "Hiranu harbor bulletin newer edition",
+      "text": "The Hiranu harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://hiranu.example.test/fresh/other",
+      "language": "en",
+      "title": "Hiranu harbor bulletin earlier edition",
+      "text": "The Hiranu harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://ivelor.example.test/quoted/primary",
+      "language": "en",
+      "title": "Ivelor copper lantern",
+      "text": "The collection records the exact phrase Ivelor copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/quoted/other",
+      "language": "en",
+      "title": "Ivelor lantern copper",
+      "text": "The collection says Ivelor lantern copper in a different order. Another sentence mentions Ivelor beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/version/primary",
+      "language": "en",
+      "title": "Ivelor control release 4",
+      "text": "The Ivelor control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://ivelor.example.test/version/other",
+      "language": "en",
+      "title": "Ivelor control release 5",
+      "text": "The Ivelor control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/fresh/primary",
+      "language": "en",
+      "title": "Ivelor harbor bulletin newer edition",
+      "text": "The Ivelor harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://ivelor.example.test/fresh/other",
+      "language": "en",
+      "title": "Ivelor harbor bulletin earlier edition",
+      "text": "The Ivelor harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://jasemi.example.test/quoted/primary",
+      "language": "en",
+      "title": "Jasemi copper lantern",
+      "text": "The collection records the exact phrase Jasemi copper lantern as the title of this entry. Its three words occur together in the requested order. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/quoted/other",
+      "language": "en",
+      "title": "Jasemi lantern copper",
+      "text": "The collection says Jasemi lantern copper in a different order. Another sentence mentions Jasemi beside a copper object and a separate lantern. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/version/primary",
+      "language": "en",
+      "title": "Jasemi control release 4",
+      "text": "The Jasemi control release 4 reference describes version 4. It records the interface and operating behavior of that release. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/version/other",
+      "language": "en",
+      "title": "Jasemi control release 5",
+      "text": "The Jasemi control release 5 reference describes version 5, not release 4. It records a different interface and its operating behavior. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/fresh/primary",
+      "language": "en",
+      "title": "Jasemi harbor bulletin newer edition",
+      "text": "The Jasemi harbor bulletin contains the later edition of this subject. Its recorded publication date is newer than the earlier edition. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions.",
+      "published_at": "2025-11-18T00:00:00Z"
+    },
+    {
+      "url": "https://jasemi.example.test/fresh/other",
+      "language": "en",
+      "title": "Jasemi harbor bulletin earlier edition",
+      "text": "The Jasemi harbor bulletin contains the earlier edition of this subject. Its recorded publication date is older than the later edition. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions.",
+      "published_at": "2022-04-12T00:00:00Z"
+    },
+    {
+      "url": "https://averon.example.test/multilingual/primary",
+      "language": "ru",
+      "title": "Averon маяк берег огни",
+      "text": "Averon. Маяк на берегу использует огни для безопасного прохода судов. Этот справочник описывает огни маяка и их значение для моряков. Он содержит сведения о береговой навигации и работе сигнальной станции."
+    },
+    {
+      "url": "https://averon.example.test/multilingual/other",
+      "language": "ru",
+      "title": "Averon маяк берег огни catalog",
+      "text": "Averon. Маяк и берег упомянуты в каталоге. Эта запись описывает покраску здания, а не значение огней. Справочник содержит отдельные сведения о хранении материалов и ремонте оборудования."
+    },
+    {
+      "url": "https://belura.example.test/multilingual/primary",
+      "language": "de",
+      "title": "Belura leuchtturm küste licht",
+      "text": "Belura. Der Leuchtturm an der Küste nutzt Licht zur sicheren Orientierung der Schiffe. Dieser Eintrag erklärt das Licht und seine Bedeutung für die Fahrt. Das Archiv enthält weitere Angaben zur Küste und Navigation."
+    },
+    {
+      "url": "https://belura.example.test/multilingual/other",
+      "language": "de",
+      "title": "Belura leuchtturm küste licht catalog",
+      "text": "Belura. Der Leuchtturm und die Küste stehen in einem Katalog. Dieser Eintrag beschreibt die Farbe des Gebäudes und nicht die Bedeutung des Lichts. Das Archiv enthält Angaben zur Lagerung von Material."
+    },
+    {
+      "url": "https://cevani.example.test/multilingual/primary",
+      "language": "fr",
+      "title": "Cevani phare côte lumière",
+      "text": "Cevani. Le phare sur la côte utilise une lumière pour guider les navires. Cette notice explique la lumière et son rôle dans la navigation. Les archives contiennent des détails sur la côte et la station."
+    },
+    {
+      "url": "https://cevani.example.test/multilingual/other",
+      "language": "fr",
+      "title": "Cevani phare côte lumière catalog",
+      "text": "Cevani. Le phare et la côte figurent dans un catalogue. Cette notice décrit la peinture du bâtiment et non le rôle de la lumière. Les archives contiennent des détails sur le stockage du matériel."
+    },
+    {
+      "url": "https://doruma.example.test/multilingual/primary",
+      "language": "ru",
+      "title": "Doruma маяк берег огни",
+      "text": "Doruma. Маяк на берегу использует огни для безопасного прохода судов. Этот справочник описывает огни маяка и их значение для моряков. Он содержит сведения о береговой навигации и работе сигнальной станции."
+    },
+    {
+      "url": "https://doruma.example.test/multilingual/other",
+      "language": "ru",
+      "title": "Doruma маяк берег огни catalog",
+      "text": "Doruma. Маяк и берег упомянуты в каталоге. Эта запись описывает покраску здания, а не значение огней. Справочник содержит отдельные сведения о хранении материалов и ремонте оборудования."
+    },
+    {
+      "url": "https://elvora.example.test/multilingual/primary",
+      "language": "de",
+      "title": "Elvora leuchtturm küste licht",
+      "text": "Elvora. Der Leuchtturm an der Küste nutzt Licht zur sicheren Orientierung der Schiffe. Dieser Eintrag erklärt das Licht und seine Bedeutung für die Fahrt. Das Archiv enthält weitere Angaben zur Küste und Navigation."
+    },
+    {
+      "url": "https://elvora.example.test/multilingual/other",
+      "language": "de",
+      "title": "Elvora leuchtturm küste licht catalog",
+      "text": "Elvora. Der Leuchtturm und die Küste stehen in einem Katalog. Dieser Eintrag beschreibt die Farbe des Gebäudes und nicht die Bedeutung des Lichts. Das Archiv enthält Angaben zur Lagerung von Material."
+    },
+    {
+      "url": "https://fesari.example.test/multilingual/primary",
+      "language": "fr",
+      "title": "Fesari phare côte lumière",
+      "text": "Fesari. Le phare sur la côte utilise une lumière pour guider les navires. Cette notice explique la lumière et son rôle dans la navigation. Les archives contiennent des détails sur la côte et la station."
+    },
+    {
+      "url": "https://fesari.example.test/multilingual/other",
+      "language": "fr",
+      "title": "Fesari phare côte lumière catalog",
+      "text": "Fesari. Le phare et la côte figurent dans un catalogue. Cette notice décrit la peinture du bâtiment et non le rôle de la lumière. Les archives contiennent des détails sur le stockage du matériel."
+    },
+    {
+      "url": "https://gavelo.example.test/multilingual/primary",
+      "language": "ru",
+      "title": "Gavelo маяк берег огни",
+      "text": "Gavelo. Маяк на берегу использует огни для безопасного прохода судов. Этот справочник описывает огни маяка и их значение для моряков. Он содержит сведения о береговой навигации и работе сигнальной станции."
+    },
+    {
+      "url": "https://gavelo.example.test/multilingual/other",
+      "language": "ru",
+      "title": "Gavelo маяк берег огни catalog",
+      "text": "Gavelo. Маяк и берег упомянуты в каталоге. Эта запись описывает покраску здания, а не значение огней. Справочник содержит отдельные сведения о хранении материалов и ремонте оборудования."
+    },
+    {
+      "url": "https://hiranu.example.test/multilingual/primary",
+      "language": "de",
+      "title": "Hiranu leuchtturm küste licht",
+      "text": "Hiranu. Der Leuchtturm an der Küste nutzt Licht zur sicheren Orientierung der Schiffe. Dieser Eintrag erklärt das Licht und seine Bedeutung für die Fahrt. Das Archiv enthält weitere Angaben zur Küste und Navigation."
+    },
+    {
+      "url": "https://hiranu.example.test/multilingual/other",
+      "language": "de",
+      "title": "Hiranu leuchtturm küste licht catalog",
+      "text": "Hiranu. Der Leuchtturm und die Küste stehen in einem Katalog. Dieser Eintrag beschreibt die Farbe des Gebäudes und nicht die Bedeutung des Lichts. Das Archiv enthält Angaben zur Lagerung von Material."
+    },
+    {
+      "url": "https://ivelor.example.test/multilingual/primary",
+      "language": "fr",
+      "title": "Ivelor phare côte lumière",
+      "text": "Ivelor. Le phare sur la côte utilise une lumière pour guider les navires. Cette notice explique la lumière et son rôle dans la navigation. Les archives contiennent des détails sur la côte et la station."
+    },
+    {
+      "url": "https://ivelor.example.test/multilingual/other",
+      "language": "fr",
+      "title": "Ivelor phare côte lumière catalog",
+      "text": "Ivelor. Le phare et la côte figurent dans un catalogue. Cette notice décrit la peinture du bâtiment et non le rôle de la lumière. Les archives contiennent des détails sur le stockage du matériel."
+    },
+    {
+      "url": "https://jasemi.example.test/multilingual/primary",
+      "language": "ru",
+      "title": "Jasemi маяк берег огни",
+      "text": "Jasemi. Маяк на берегу использует огни для безопасного прохода судов. Этот справочник описывает огни маяка и их значение для моряков. Он содержит сведения о береговой навигации и работе сигнальной станции."
+    },
+    {
+      "url": "https://jasemi.example.test/multilingual/other",
+      "language": "ru",
+      "title": "Jasemi маяк берег огни catalog",
+      "text": "Jasemi. Маяк и берег упомянуты в каталоге. Эта запись описывает покраску здания, а не значение огней. Справочник содержит отдельные сведения о хранении материалов и ремонте оборудования."
+    },
+    {
+      "url": "https://averon.example.test/atlas",
+      "language": "en",
+      "title": "Averon harbor atlas",
+      "text": "The Averon harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://other.example.test/averon/atlas",
+      "language": "en",
+      "title": "Averon harbor atlas",
+      "text": "The Averon harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://belura.example.test/atlas.pdf",
+      "language": "en",
+      "title": "Belura harbor atlas",
+      "text": "The Belura harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://belura.example.test/atlas.html",
+      "language": "en",
+      "title": "Belura harbor atlas",
+      "text": "The Belura harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://cevani.example.test/atlas-de",
+      "language": "de",
+      "title": "Cevani harbor atlas",
+      "text": "The Cevani harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://cevani.example.test/atlas-en",
+      "language": "en",
+      "title": "Cevani harbor atlas",
+      "text": "The Cevani harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://doruma.example.test/atlas",
+      "language": "en",
+      "title": "Doruma harbor atlas",
+      "text": "The Doruma harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://omitted.example.test/doruma/atlas",
+      "language": "en",
+      "title": "Doruma harbor atlas",
+      "text": "The Doruma harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://elvora.example.test/atlas",
+      "language": "en",
+      "title": "Elvora harbor atlas",
+      "text": "The Elvora harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://other.example.test/elvora/atlas",
+      "language": "en",
+      "title": "Elvora harbor atlas",
+      "text": "The Elvora harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://fesari.example.test/atlas.pdf",
+      "language": "en",
+      "title": "Fesari harbor atlas",
+      "text": "The Fesari harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://fesari.example.test/atlas.html",
+      "language": "en",
+      "title": "Fesari harbor atlas",
+      "text": "The Fesari harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://gavelo.example.test/atlas-de",
+      "language": "de",
+      "title": "Gavelo harbor atlas",
+      "text": "The Gavelo harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://gavelo.example.test/atlas-en",
+      "language": "en",
+      "title": "Gavelo harbor atlas",
+      "text": "The Gavelo harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://hiranu.example.test/atlas",
+      "language": "en",
+      "title": "Hiranu harbor atlas",
+      "text": "The Hiranu harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://omitted.example.test/hiranu/atlas",
+      "language": "en",
+      "title": "Hiranu harbor atlas",
+      "text": "The Hiranu harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://ivelor.example.test/atlas",
+      "language": "en",
+      "title": "Ivelor harbor atlas",
+      "text": "The Ivelor harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://other.example.test/ivelor/atlas",
+      "language": "en",
+      "title": "Ivelor harbor atlas",
+      "text": "The Ivelor harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://jasemi.example.test/atlas.pdf",
+      "language": "en",
+      "title": "Jasemi harbor atlas",
+      "text": "The Jasemi harbor atlas records a map of the harbor and its approaches. The document has the selected source, format, and language. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions."
+    },
+    {
+      "url": "https://jasemi.example.test/atlas.html",
+      "language": "en",
+      "title": "Jasemi harbor atlas",
+      "text": "The Jasemi harbor atlas records a map of the harbor and its approaches. This otherwise matching document has a different source, format, or language. The catalog records this separate subject in a reference entry for readers. It describes a different use and identifies the scope of that record. Related editions appear in the index with their own descriptions."
+    },
+    {
+      "url": "https://averon.example.test/informational/primary-copy",
+      "language": "en",
+      "title": "Averon coastal towers use lamps",
+      "text": "The Averon explanation says that lamps guide ships past the shore. This answers why coastal towers use lamps. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions. This copy adds a short archive note.",
+      "cluster": "copy-20"
+    },
+    {
+      "url": "https://belura.example.test/informational/primary-copy",
+      "language": "en",
+      "title": "Belura garden beds need drainage",
+      "text": "The Belura explanation says that drainage removes excess water from soil. This answers why garden beds need drainage. The archive records the topic in a short reference entry for readers. It describes the relevant use and identifies the scope of the record. The index contains related records for other subjects and separate editions. This copy adds a short archive note.",
+      "cluster": "copy-22"
+    }
+  ],
+  "queries": [
+    {
+      "id": "navigational-1",
+      "query": "Averon studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://averon.example.test/": 2,
+        "https://directory.example.test/averon": 0
+      }
+    },
+    {
+      "id": "navigational-2",
+      "query": "Belura studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://belura.example.test/": 2,
+        "https://directory.example.test/belura": 0
+      }
+    },
+    {
+      "id": "navigational-3",
+      "query": "Cevani studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://cevani.example.test/": 2,
+        "https://directory.example.test/cevani": 0
+      }
+    },
+    {
+      "id": "navigational-4",
+      "query": "Doruma studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://doruma.example.test/": 2,
+        "https://directory.example.test/doruma": 0
+      }
+    },
+    {
+      "id": "navigational-5",
+      "query": "Elvora studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://elvora.example.test/": 2,
+        "https://directory.example.test/elvora": 0
+      }
+    },
+    {
+      "id": "navigational-6",
+      "query": "Fesari studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://fesari.example.test/": 2,
+        "https://directory.example.test/fesari": 0
+      }
+    },
+    {
+      "id": "navigational-7",
+      "query": "Gavelo studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/": 2,
+        "https://directory.example.test/gavelo": 0
+      }
+    },
+    {
+      "id": "navigational-8",
+      "query": "Hiranu studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/": 2,
+        "https://directory.example.test/hiranu": 0
+      }
+    },
+    {
+      "id": "navigational-9",
+      "query": "Ivelor studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/": 2,
+        "https://directory.example.test/ivelor": 0
+      }
+    },
+    {
+      "id": "navigational-10",
+      "query": "Jasemi studio",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/": 2,
+        "https://directory.example.test/jasemi": 0
+      }
+    },
+    {
+      "id": "informational-1",
+      "query": "why Averon coastal towers use lamps",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://averon.example.test/informational/primary": 2,
+        "https://averon.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-2",
+      "query": "why Belura garden beds need drainage",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://belura.example.test/informational/primary": 2,
+        "https://belura.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-3",
+      "query": "why Cevani water wheels turn",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://cevani.example.test/informational/primary": 2,
+        "https://cevani.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-4",
+      "query": "why Doruma stone walls have gaps",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://doruma.example.test/informational/primary": 2,
+        "https://doruma.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-5",
+      "query": "why Elvora maps use contour lines",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://elvora.example.test/informational/primary": 2,
+        "https://elvora.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-6",
+      "query": "why Fesari bridges have expansion joints",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://fesari.example.test/informational/primary": 2,
+        "https://fesari.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-7",
+      "query": "why Gavelo seed trays have holes",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/informational/primary": 2,
+        "https://gavelo.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-8",
+      "query": "why Hiranu wind vanes rotate",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/informational/primary": 2,
+        "https://hiranu.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-9",
+      "query": "why Ivelor lantern glass has vents",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/informational/primary": 2,
+        "https://ivelor.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "informational-10",
+      "query": "why Jasemi clocks use pendulums",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/informational/primary": 2,
+        "https://jasemi.example.test/informational/other": 0
+      }
+    },
+    {
+      "id": "technical-1",
+      "query": "Averon C# specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://averon.example.test/technical/primary": 2,
+        "https://averon.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-2",
+      "query": "Belura HTTP/2 specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://belura.example.test/technical/primary": 2,
+        "https://belura.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-3",
+      "query": "Cevani USB-C specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://cevani.example.test/technical/primary": 2,
+        "https://cevani.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-4",
+      "query": "Doruma C# specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://doruma.example.test/technical/primary": 2,
+        "https://doruma.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-5",
+      "query": "Elvora HTTP/2 specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://elvora.example.test/technical/primary": 2,
+        "https://elvora.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-6",
+      "query": "Fesari USB-C specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://fesari.example.test/technical/primary": 2,
+        "https://fesari.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-7",
+      "query": "Gavelo C# specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/technical/primary": 2,
+        "https://gavelo.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-8",
+      "query": "Hiranu HTTP/2 specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/technical/primary": 2,
+        "https://hiranu.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-9",
+      "query": "Ivelor USB-C specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/technical/primary": 2,
+        "https://ivelor.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "technical-10",
+      "query": "Jasemi HTTP/2 specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/technical/primary": 2,
+        "https://jasemi.example.test/technical/other": 0
+      }
+    },
+    {
+      "id": "short-1",
+      "query": "Avenor",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://averon.example.test/short/primary": 2,
+        "https://averon.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-2",
+      "query": "Birela",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://belura.example.test/short/primary": 2,
+        "https://belura.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-3",
+      "query": "Cadora",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://cevani.example.test/short/primary": 2,
+        "https://cevani.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-4",
+      "query": "Deluni",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://doruma.example.test/short/primary": 2,
+        "https://doruma.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-5",
+      "query": "Efrano",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://elvora.example.test/short/primary": 2,
+        "https://elvora.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-6",
+      "query": "Fivora",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://fesari.example.test/short/primary": 2,
+        "https://fesari.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-7",
+      "query": "Gorali",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/short/primary": 2,
+        "https://gavelo.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-8",
+      "query": "Haruni",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/short/primary": 2,
+        "https://hiranu.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-9",
+      "query": "Isvero",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/short/primary": 2,
+        "https://ivelor.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "short-10",
+      "query": "Jorena",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/short/primary": 2,
+        "https://jasemi.example.test/short/other": 0
+      }
+    },
+    {
+      "id": "rare-1",
+      "query": "bravunet",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://averon.example.test/rare/primary": 2,
+        "https://averon.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-1",
+      "query": "Averon parivun compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://averon.example.test/misspelled/primary": 2,
+        "https://averon.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-2",
+      "query": "calovent",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://belura.example.test/rare/primary": 2,
+        "https://belura.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-2",
+      "query": "Belura qelomar compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://belura.example.test/misspelled/primary": 2,
+        "https://belura.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-3",
+      "query": "derumina",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://cevani.example.test/rare/primary": 2,
+        "https://cevani.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-3",
+      "query": "Cevani ravulin compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://cevani.example.test/misspelled/primary": 2,
+        "https://cevani.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-4",
+      "query": "fespiral",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://doruma.example.test/rare/primary": 2,
+        "https://doruma.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-4",
+      "query": "Doruma selovan compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://doruma.example.test/misspelled/primary": 2,
+        "https://doruma.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-5",
+      "query": "garnovet",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://elvora.example.test/rare/primary": 2,
+        "https://elvora.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-5",
+      "query": "Elvora tivoran compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://elvora.example.test/misspelled/primary": 2,
+        "https://elvora.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-6",
+      "query": "hilomera",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://fesari.example.test/rare/primary": 2,
+        "https://fesari.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-6",
+      "query": "Fesari varumel compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://fesari.example.test/misspelled/primary": 2,
+        "https://fesari.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-7",
+      "query": "javurine",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/rare/primary": 2,
+        "https://gavelo.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-7",
+      "query": "Gavelo weflori compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/misspelled/primary": 2,
+        "https://gavelo.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-8",
+      "query": "kelosant",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/rare/primary": 2,
+        "https://hiranu.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-8",
+      "query": "Hiranu xanorel compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/misspelled/primary": 2,
+        "https://hiranu.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-9",
+      "query": "mirevona",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/rare/primary": 2,
+        "https://ivelor.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-9",
+      "query": "Ivelor yefavun compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/misspelled/primary": 2,
+        "https://ivelor.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "rare-10",
+      "query": "navuriel",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/rare/primary": 2,
+        "https://jasemi.example.test/rare/other": 0
+      }
+    },
+    {
+      "id": "misspelled-10",
+      "query": "Jasemi zelomir compass",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/misspelled/primary": 2,
+        "https://jasemi.example.test/misspelled/other": 0
+      }
+    },
+    {
+      "id": "quoted-1",
+      "query": "\"Averon copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://averon.example.test/quoted/primary": 2,
+        "https://averon.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-1",
+      "query": "Averon control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://averon.example.test/version/primary": 2,
+        "https://averon.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-1",
+      "query": "Averon harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://averon.example.test/fresh/primary": 2,
+        "https://averon.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-2",
+      "query": "\"Belura copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://belura.example.test/quoted/primary": 2,
+        "https://belura.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-2",
+      "query": "Belura control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://belura.example.test/version/primary": 2,
+        "https://belura.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-2",
+      "query": "Belura harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://belura.example.test/fresh/primary": 2,
+        "https://belura.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-3",
+      "query": "\"Cevani copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://cevani.example.test/quoted/primary": 2,
+        "https://cevani.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-3",
+      "query": "Cevani control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://cevani.example.test/version/primary": 2,
+        "https://cevani.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-3",
+      "query": "Cevani harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://cevani.example.test/fresh/primary": 2,
+        "https://cevani.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-4",
+      "query": "\"Doruma copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://doruma.example.test/quoted/primary": 2,
+        "https://doruma.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-4",
+      "query": "Doruma control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://doruma.example.test/version/primary": 2,
+        "https://doruma.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-4",
+      "query": "Doruma harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://doruma.example.test/fresh/primary": 2,
+        "https://doruma.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-5",
+      "query": "\"Elvora copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://elvora.example.test/quoted/primary": 2,
+        "https://elvora.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-5",
+      "query": "Elvora control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://elvora.example.test/version/primary": 2,
+        "https://elvora.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-5",
+      "query": "Elvora harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://elvora.example.test/fresh/primary": 2,
+        "https://elvora.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-6",
+      "query": "\"Fesari copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://fesari.example.test/quoted/primary": 2,
+        "https://fesari.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-6",
+      "query": "Fesari control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://fesari.example.test/version/primary": 2,
+        "https://fesari.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-6",
+      "query": "Fesari harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://fesari.example.test/fresh/primary": 2,
+        "https://fesari.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-7",
+      "query": "\"Gavelo copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/quoted/primary": 2,
+        "https://gavelo.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-7",
+      "query": "Gavelo control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/version/primary": 2,
+        "https://gavelo.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-7",
+      "query": "Gavelo harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/fresh/primary": 2,
+        "https://gavelo.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-8",
+      "query": "\"Hiranu copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/quoted/primary": 2,
+        "https://hiranu.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-8",
+      "query": "Hiranu control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/version/primary": 2,
+        "https://hiranu.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-8",
+      "query": "Hiranu harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/fresh/primary": 2,
+        "https://hiranu.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-9",
+      "query": "\"Ivelor copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/quoted/primary": 2,
+        "https://ivelor.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-9",
+      "query": "Ivelor control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/version/primary": 2,
+        "https://ivelor.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-9",
+      "query": "Ivelor harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/fresh/primary": 2,
+        "https://ivelor.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "quoted-10",
+      "query": "\"Jasemi copper lantern\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/quoted/primary": 2,
+        "https://jasemi.example.test/quoted/other": 0
+      }
+    },
+    {
+      "id": "version-10",
+      "query": "Jasemi control release 4",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/version/primary": 2,
+        "https://jasemi.example.test/version/other": 0
+      }
+    },
+    {
+      "id": "fresh-10",
+      "query": "Jasemi harbor bulletin /date",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/fresh/primary": 2,
+        "https://jasemi.example.test/fresh/other": 0
+      }
+    },
+    {
+      "id": "multilingual-1",
+      "query": "Averon маяк берег огни",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://averon.example.test/multilingual/primary": 2,
+        "https://averon.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-2",
+      "query": "Belura leuchtturm küste licht",
+      "language": "de",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://belura.example.test/multilingual/primary": 2,
+        "https://belura.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-3",
+      "query": "Cevani phare côte lumière",
+      "language": "fr",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://cevani.example.test/multilingual/primary": 2,
+        "https://cevani.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-4",
+      "query": "Doruma маяк берег огни",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://doruma.example.test/multilingual/primary": 2,
+        "https://doruma.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-5",
+      "query": "Elvora leuchtturm küste licht",
+      "language": "de",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://elvora.example.test/multilingual/primary": 2,
+        "https://elvora.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-6",
+      "query": "Fesari phare côte lumière",
+      "language": "fr",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://fesari.example.test/multilingual/primary": 2,
+        "https://fesari.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-7",
+      "query": "Gavelo маяк берег огни",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/multilingual/primary": 2,
+        "https://gavelo.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-8",
+      "query": "Hiranu leuchtturm küste licht",
+      "language": "de",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/multilingual/primary": 2,
+        "https://hiranu.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-9",
+      "query": "Ivelor phare côte lumière",
+      "language": "fr",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/multilingual/primary": 2,
+        "https://ivelor.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "multilingual-10",
+      "query": "Jasemi маяк берег огни",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/multilingual/primary": 2,
+        "https://jasemi.example.test/multilingual/other": 0
+      }
+    },
+    {
+      "id": "filtered-1",
+      "query": "Averon harbor atlas site:averon.example.test",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://averon.example.test/atlas": 2,
+        "https://other.example.test/averon/atlas": 0
+      }
+    },
+    {
+      "id": "filtered-2",
+      "query": "Belura harbor atlas filetype:pdf",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://belura.example.test/atlas.pdf": 2,
+        "https://belura.example.test/atlas.html": 0
+      }
+    },
+    {
+      "id": "filtered-3",
+      "query": "Cevani harbor atlas language:de",
+      "language": "de",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://cevani.example.test/atlas-de": 2,
+        "https://cevani.example.test/atlas-en": 0
+      }
+    },
+    {
+      "id": "filtered-4",
+      "query": "Doruma harbor atlas -site:omitted.example.test",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://doruma.example.test/atlas": 2,
+        "https://omitted.example.test/doruma/atlas": 0
+      }
+    },
+    {
+      "id": "filtered-5",
+      "query": "Elvora harbor atlas site:elvora.example.test",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://elvora.example.test/atlas": 2,
+        "https://other.example.test/elvora/atlas": 0
+      }
+    },
+    {
+      "id": "filtered-6",
+      "query": "Fesari harbor atlas filetype:pdf",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://fesari.example.test/atlas.pdf": 2,
+        "https://fesari.example.test/atlas.html": 0
+      }
+    },
+    {
+      "id": "filtered-7",
+      "query": "Gavelo harbor atlas language:de",
+      "language": "de",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://gavelo.example.test/atlas-de": 2,
+        "https://gavelo.example.test/atlas-en": 0
+      }
+    },
+    {
+      "id": "filtered-8",
+      "query": "Hiranu harbor atlas -site:omitted.example.test",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://hiranu.example.test/atlas": 2,
+        "https://omitted.example.test/hiranu/atlas": 0
+      }
+    },
+    {
+      "id": "filtered-9",
+      "query": "Ivelor harbor atlas site:ivelor.example.test",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://ivelor.example.test/atlas": 2,
+        "https://other.example.test/ivelor/atlas": 0
+      }
+    },
+    {
+      "id": "filtered-10",
+      "query": "Jasemi harbor atlas filetype:pdf",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://jasemi.example.test/atlas.pdf": 2,
+        "https://jasemi.example.test/atlas.html": 0
+      }
+    }
+  ]
+}
