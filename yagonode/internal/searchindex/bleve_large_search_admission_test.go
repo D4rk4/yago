@@ -176,45 +176,49 @@ func TestLargeSearchAdmissionWaitPreservesFirstRows(t *testing.T) {
 		{name: "caller cancellation", cause: context.Canceled, wantError: context.Canceled},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				index, probe, _ := largeSearchFixture(t)
-				index.largeSearchAdmission <- struct{}{}
-				index.largeSearchAdmission <- struct{}{}
-				first := textConditionScan{
-					results: []SearchResult{{URL: "https://sample.invalid/first"}},
-				}
-				ctx, cancel := context.WithCancelCause(t.Context())
-				defer cancel(nil)
-				result := startLargeSearch(ctx, index, first)
-				synctest.Wait()
-				if probe.largeCalls.Load() != 0 {
-					t.Fatalf("large request started while slots were full")
-				}
-				cancel(tc.cause)
-				outcome := <-result
-				if !errors.Is(outcome.err, tc.wantError) || len(outcome.scan.results) != 1 ||
-					outcome.scan.results[0].URL != first.results[0].URL ||
-					outcome.scan.endedEarly != (tc.wantError == nil) {
-					t.Fatalf(
-						"rows=%v early=%t error=%v",
-						outcome.scan.results,
-						outcome.scan.endedEarly,
-						outcome.err,
-					)
-				}
-				if tc.wantError == nil {
-					set := outcome.scan.result(2)
-					if set.Total != 1 || !set.TotalLowerBound || !set.Partial ||
-						len(set.Facets) != 0 {
-						t.Fatalf("budget result=%#v", set)
-					}
-				}
-				if len(index.largeSearchAdmission) != 2 {
-					t.Fatalf("retained admissions=%d, want 2", len(index.largeSearchAdmission))
-				}
-			})
+			checkLargeSearchAdmissionWait(t, tc.cause, tc.wantError)
 		})
 	}
+}
+
+func checkLargeSearchAdmissionWait(t *testing.T, cause, wantError error) {
+	t.Helper()
+	synctest.Test(t, func(t *testing.T) {
+		index, probe, _ := largeSearchFixture(t)
+		index.largeSearchAdmission <- struct{}{}
+		index.largeSearchAdmission <- struct{}{}
+		first := textConditionScan{
+			results: []SearchResult{{URL: "https://sample.invalid/first"}},
+		}
+		ctx, cancel := context.WithCancelCause(t.Context())
+		defer cancel(nil)
+		result := startLargeSearch(ctx, index, first)
+		synctest.Wait()
+		if probe.largeCalls.Load() != 0 {
+			t.Fatalf("large request started while slots were full")
+		}
+		cancel(cause)
+		outcome := <-result
+		if !errors.Is(outcome.err, wantError) || len(outcome.scan.results) != 1 ||
+			outcome.scan.results[0].URL != first.results[0].URL ||
+			outcome.scan.endedEarly != (wantError == nil) {
+			t.Fatalf(
+				"rows=%v early=%t error=%v",
+				outcome.scan.results,
+				outcome.scan.endedEarly,
+				outcome.err,
+			)
+		}
+		if wantError == nil {
+			set := outcome.scan.result(2)
+			if set.Total != 1 || !set.TotalLowerBound || !set.Partial || len(set.Facets) != 0 {
+				t.Fatalf("budget result=%#v", set)
+			}
+		}
+		if len(index.largeSearchAdmission) != 2 {
+			t.Fatalf("retained admissions=%d, want 2", len(index.largeSearchAdmission))
+		}
+	})
 }
 
 func TestLargeSearchAdmissionReleasesAfterSecondRequestFailure(t *testing.T) {

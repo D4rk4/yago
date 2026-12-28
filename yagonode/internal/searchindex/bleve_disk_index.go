@@ -155,8 +155,7 @@ func NewBleveDiskIndex(
 		analyzerScope:        supportsAnalyzerScope(shards[0]),
 		storedCandidates:     supportsStoredCandidateProjection(shards[0]),
 		searchReadAdmission:  newBleveDiskSearchReadAdmission(),
-		largeSearchAdmission: make(chan struct{}, 2),
-		now:                  time.Now,
+		largeSearchAdmission: make(chan struct{}, 2), now: time.Now,
 	}
 	if rebuild && stored != nil {
 		if err := out.rebuild(ctx, stored, rebuildCoordinator); err != nil {
