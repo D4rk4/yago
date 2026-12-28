@@ -54,7 +54,7 @@ func (b *BleveDiskIndex) scanTextConditionSnapshots(
 		readErr := first.readError(ctx, err)
 		return first, readErr
 	}
-	first.aboveHitLimit = page.Total > uint64(maximumHits)
+	first.aboveHitLimit = bleveDocumentCount(page.Total) > maximumHits
 	complete := len(page.Hits) == bleveDocumentCount(page.Total)
 	needTotal := complete || textConditionNeedsTotal(req, page.Total, maximumHits)
 	if err := b.collectTextConditionPage(ctx, req, page, &first, needTotal); err != nil {
@@ -68,7 +68,7 @@ func (b *BleveDiskIndex) scanTextConditionSnapshots(
 		return first, nil
 	}
 	size := maximumHits
-	if page.Total > uint64(maximumHits) {
+	if first.aboveHitLimit {
 		size = min(maximumHits, completeDiskSearchBroadWindowHits)
 	}
 	return b.scanTextConditionSecondSnapshot(ctx, req, maximumHits, size, first)
@@ -109,7 +109,8 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 }
 
 func textConditionNeedsTotal(req SearchRequest, matched uint64, maximumHits int) bool {
-	return matched <= uint64(maximumHits) && (req.WithFacets || !hasRequiredTextConditions(req))
+	return bleveDocumentCount(matched) <= maximumHits &&
+		(req.WithFacets || !hasRequiredTextConditions(req))
 }
 
 func textConditionScanBudget(ctx context.Context, now time.Time) time.Duration {

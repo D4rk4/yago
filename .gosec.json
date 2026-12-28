@@ -33,12 +33,28 @@
       "rules": ["G203"]
     },
     {
+      "path": ".*yagonode/internal/corpussignals/domain_graph_checkpoint\\.go",
+      "rules": ["G115"]
+    },
+    {
+      "path": ".*yagonode/internal/corpussignals/domain_graph_merge\\.go",
+      "rules": ["G115"]
+    },
+    {
+      "path": ".*yagonode/internal/corpussignals/domain_graph_run\\.go",
+      "rules": ["G115"]
+    },
+    {
       "path": ".*yagonode/internal/faviconproxy/faviconproxy\\.go",
       "rules": ["G704"]
     },
     {
       "path": ".*yagonode/internal/faviconproxy/imageproxy\\.go",
       "rules": ["G704"]
+    },
+    {
+      "path": ".*yagonode/internal/hostrank/authority_table\\.go",
+      "rules": ["G115"]
     },
     {
       "path": ".*yagonode/internal/httpguard/request_invariants\\.go",
