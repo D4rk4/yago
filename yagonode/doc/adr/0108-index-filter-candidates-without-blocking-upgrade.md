@@ -78,6 +78,8 @@ A matching document below that window is not returned.
 The larger request uses more transient memory than a 256-hit request.
 In a synthetic 50,000-hit phrase search, one request had a sampled peak heap increase of 141 MB.
 In a synthetic 50,004-hit facet search, one request had a sampled peak heap increase of 162 MB.
+In a synthetic filtered search with 99,996 hits, one request had a sampled peak heap increase of 266 MB.
+Five such requests at the same time had an increase of 531 MB.
 These values are not memory limits and can differ with the corpus and workload.
 Concurrent document-store changes can still affect the stored-document checks.
 

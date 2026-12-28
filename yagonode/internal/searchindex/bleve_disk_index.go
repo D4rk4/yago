@@ -155,29 +155,15 @@ func NewBleveDiskIndex(
 		analyzerScope:        supportsAnalyzerScope(shards[0]),
 		storedCandidates:     supportsStoredCandidateProjection(shards[0]),
 		searchReadAdmission:  newBleveDiskSearchReadAdmission(),
-		largeSearchAdmission: make(chan struct{}, 2), now: time.Now,
-	}
-	if rebuild && stored != nil {
-		if err := out.rebuild(ctx, stored, rebuildCoordinator); err != nil {
-			closeBleveShards(shards)
-
-			return nil, err
-		}
+		largeSearchAdmission: make(chan struct{}, 2),
+		now:                  time.Now,
 	}
 	if rebuild {
-		if err := persistBleveDiskSegmentGeneration(path); err != nil {
+		if err := out.finishRebuild(ctx, path, stored, rebuildCoordinator); err != nil {
 			closeBleveShards(shards)
 
 			return nil, err
 		}
-	}
-	if rebuild && stored != nil {
-		if err := completeBleveRebuild(path); err != nil {
-			closeBleveShards(shards)
-
-			return nil, err
-		}
-		rebuildCoordinator.complete(ctx)
 	}
 	if err := out.prepareBleveReads(ctx, path, rebuildAdmission); err != nil {
 		closeBleveShards(shards)
@@ -189,6 +175,28 @@ func NewBleveDiskIndex(
 	}
 
 	return out, nil
+}
+
+func (b *BleveDiskIndex) finishRebuild(
+	ctx context.Context,
+	path string,
+	stored documentstore.StoredDocuments,
+	coordinator *bleveRebuildCoordinator,
+) error {
+	if stored != nil {
+		if err := b.rebuild(ctx, stored, coordinator); err != nil {
+			return err
+		}
+	}
+	if err := persistBleveDiskSegmentGeneration(path); err != nil || stored == nil {
+		return err
+	}
+	if err := completeBleveRebuild(path); err != nil {
+		return err
+	}
+	coordinator.complete(ctx)
+
+	return nil
 }
 
 func (b *BleveDiskIndex) Index(

@@ -144,6 +144,45 @@ func TestCachedSearchUpgradeSeparatesInFlightGenerations(t *testing.T) {
 	}
 }
 
+func TestCachedSearchRejectsInFlightEntryAfterWrapperWrite(t *testing.T) {
+	added := batchDoc("https://cache-test.invalid/added", "amber lantern")
+	for name, write := range map[string]func(*CachedSearchIndex) error{
+		"index":  func(cache *CachedSearchIndex) error { return cache.Index(t.Context(), added) },
+		"delete": func(cache *CachedSearchIndex) error { return cache.Delete(t.Context(), documentID(added)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			index, request := cachedUpgradeFixture(t, 1)
+			index.documents.(*fakeDocumentDirectory).documents[documentID(added)] = added
+			request.MinFirstSeen = time.Time{}
+			want := 2
+			if name == "delete" {
+				want = 1
+				if err := index.Index(t.Context(), added); err != nil {
+					t.Fatal(err)
+				}
+			}
+			index.started, index.resume = make(chan struct{}), make(chan struct{})
+			cache := NewCachedSearchIndex(index, 4)
+			answer := make(chan cachedSearchAnswer, 1)
+			go func() {
+				result, err := cache.Search(context.Background(), request)
+				answer <- cachedSearchAnswer{SearchResultSet: result, err: err}
+			}()
+			<-index.started
+			err := write(cache)
+			close(index.resume)
+			first := <-answer
+			if err != nil || first.err != nil || first.Total != 3-want {
+				t.Fatalf("write error=%v, in-flight result=%+v", err, first)
+			}
+			result, err := cache.Search(t.Context(), request)
+			if err != nil || result.Total != want || index.searches.Load() != 2 {
+				t.Fatalf("new result=%+v searches=%d error=%v", result, index.searches.Load(), err)
+			}
+		})
+	}
+}
+
 func TestCachedSearchUpgradeAfterWrapperWriteInvalidatesEntry(t *testing.T) {
 	index, request := cachedUpgradeFixture(t, 1)
 	cache := NewCachedSearchIndex(index, 4)
