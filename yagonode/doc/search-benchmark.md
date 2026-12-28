@@ -143,10 +143,12 @@ decode error also stops the run.
 
 ## Human judgments and limits
 
-The local MIRACL development copy has 787 English and 1,247 Russian queries. It
-has human relevance judgments for natural informational questions. Non-English
-queries also enter the multilingual class. It does not provide judgments for the
-navigational, technical, short, rare, misspelled, quoted, version, fresh, or
+The local MIRACL development copy has 787 English and 1,247 Russian queries.
+Of these, 705 English and 997 Russian queries have a positive judgment. The
+importer accepts only those queries. They are natural informational questions
+with human relevance judgments. Non-English queries also enter the multilingual
+class. The copy does not provide judgments for the navigational, technical,
+short, rare, misspelled, quoted, version, fresh, or
 filtered classes in this importer. Each of those nine classes is short of the
 500-query target by 500 human queries. The validator reports missing counts for
 other supplied sets. The MIRACL passages are not full web pages. Judgments are
@@ -159,6 +161,10 @@ The dataset lists Apache-2.0. The passages derive from Wikipedia and carry its
 attribution and share-alike terms. Check the dataset and source licenses before
 redistribution. Convert the chosen data to the JSON Lines format above. Do not
 copy its queries, passages, or identifiers into the repository.
+
+The runner does not populate content-quality evidence or supply a ranking-weight
+provider. Its local search does not apply the production quality prior or other
+post-retrieval priors. Use a separate controlled test to measure those priors.
 
 The synthetic set is small and the latency run is not isolated from other host
 work. Its percentiles do not predict production latency. The page walk can
