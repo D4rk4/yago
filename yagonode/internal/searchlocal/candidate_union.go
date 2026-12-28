@@ -95,8 +95,8 @@ func finishCandidateBranch(
 	set searchindex.SearchResultSet,
 ) (searchindex.SearchResultSet, error) {
 	retained, err := finishCandidateEvidence(ctx, evidence, deferred, req, set)
-	if set.Partial {
-		return retained, errors.Join(searchindex.ErrCompleteSearchBudgetExceeded, err)
+	if err == nil && set.Partial {
+		return retained, searchindex.ErrCompleteSearchBudgetExceeded
 	}
 	return retained, err
 }
