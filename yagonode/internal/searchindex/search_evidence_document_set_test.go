@@ -59,9 +59,9 @@ func (d *evidenceDocumentSetDirectory) Count(context.Context) (int, error) {
 	return len(d.documents), d.failure
 }
 
-func TestSearchEvidenceReadsVisibleDocumentsAsOneSet(t *testing.T) {
-	results := make([]SearchResult, maximumSearchEvidenceResults+2)
-	documents := make(map[string]documentstore.Document, maximumSearchEvidenceResults)
+func TestSearchEvidenceReadsVisibleDocumentsInSets(t *testing.T) {
+	results := make([]SearchResult, minimumSearchEvidenceCandidates+2)
+	documents := make(map[string]documentstore.Document, minimumSearchEvidenceCandidates)
 	for index := range results {
 		identity := fmt.Sprintf("https://example.org/%02d", index)
 		results[index] = SearchResult{
@@ -70,7 +70,7 @@ func TestSearchEvidenceReadsVisibleDocumentsAsOneSet(t *testing.T) {
 			Score:      float64(len(results) - index),
 			Analyzer:   searchTextAnalyzer,
 		}
-		if index < maximumSearchEvidenceResults {
+		if index < minimumSearchEvidenceCandidates {
 			documents[identity] = documentstore.Document{
 				NormalizedURL: identity,
 				ExtractedText: strings.Repeat("leading material ", 20) + "needle evidence",
@@ -87,7 +87,7 @@ func TestSearchEvidenceReadsVisibleDocumentsAsOneSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if directory.setReads != 1 || directory.individualReads != 0 ||
+	if directory.setReads != 3 || directory.individualReads != 0 ||
 		len(directory.requested) != maximumSearchEvidenceResults {
 		t.Fatalf(
 			"set/individual/requested=%d/%d/%d",
@@ -97,8 +97,9 @@ func TestSearchEvidenceReadsVisibleDocumentsAsOneSet(t *testing.T) {
 		)
 	}
 	for index, requested := range directory.requested {
-		if requested != results[index].DocumentID {
-			t.Fatalf("requested[%d]=%q, want=%q", index, requested, results[index].DocumentID)
+		want := results[minimumSearchEvidenceCandidates-maximumSearchEvidenceResults+index].DocumentID
+		if requested != want {
+			t.Fatalf("requested[%d]=%q, want=%q", index, requested, want)
 		}
 	}
 	if len(enriched) != len(results) ||

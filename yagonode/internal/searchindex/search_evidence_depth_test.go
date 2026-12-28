@@ -43,9 +43,9 @@ func TestSearchEvidenceChecksFurtherGroupsUntilTenRowsAreKept(t *testing.T) {
 		candidates, proven, loads, kept int
 	}{
 		{"row at position 11", 11, 10, 11, 1},
-		{"ten rows in the first group", 100, 0, 10, 10},
-		{"tenth row in the second group", 100, 9, 20, 11},
-		{"ten rows at the end of the second group", 100, 10, 20, 10},
+		{"ten rows in the first group", 100, 0, 30, 30},
+		{"tenth row in the second group", 100, 9, 30, 21},
+		{"ten rows at the end of the second group", 100, 10, 30, 20},
 		{"row at position 50", 100, 49, 50, 1},
 		{"no row before the candidate limit", 100, 50, 50, 0},
 	} {

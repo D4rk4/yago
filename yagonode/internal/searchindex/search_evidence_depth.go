@@ -1,6 +1,9 @@
 package searchindex
 
-const maximumSearchEvidenceCandidates = 5 * maximumSearchEvidenceResults
+const (
+	minimumSearchEvidenceCandidates = 3 * maximumSearchEvidenceResults
+	maximumSearchEvidenceCandidates = 5 * maximumSearchEvidenceResults
+)
 
 func searchEvidenceDepthReached(
 	req SearchRequest,
@@ -8,7 +11,7 @@ func searchEvidenceDepthReached(
 	inspected int,
 	kept int,
 ) bool {
-	if inspected == 0 || inspected%maximumSearchEvidenceResults != 0 {
+	if inspected < minimumSearchEvidenceCandidates || inspected%maximumSearchEvidenceResults != 0 {
 		return false
 	}
 	if kept >= maximumSearchEvidenceResults || inspected >= maximumSearchEvidenceCandidates {

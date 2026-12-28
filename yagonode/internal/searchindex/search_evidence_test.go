@@ -12,7 +12,7 @@ import (
 
 func TestSearchEvidenceIsBoundedAndRestoresRawContent(t *testing.T) {
 	body := strings.Repeat("unrelated filler text ", 40) + "needle evidence"
-	results := make([]SearchResult, maximumSearchEvidenceResults+5)
+	results := make([]SearchResult, minimumSearchEvidenceCandidates+5)
 	for index := range results {
 		results[index] = SearchResult{
 			DocumentID: fmt.Sprintf("doc-%02d", index),
@@ -36,16 +36,16 @@ func TestSearchEvidenceIsBoundedAndRestoresRawContent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchEvidenceResults: %v", err)
 	}
-	if loads != maximumSearchEvidenceResults || len(enriched) != len(results) {
+	if loads != minimumSearchEvidenceCandidates || len(enriched) != len(results) {
 		t.Fatalf("loads=%d results=%d", loads, len(enriched))
 	}
 	if !strings.Contains(enriched[0].Snippet, "needle evidence") ||
 		enriched[0].RawContent != body {
 		t.Fatalf("enriched result = %#v", enriched[0])
 	}
-	if enriched[maximumSearchEvidenceResults].Snippet != "candidate snippet" ||
-		enriched[maximumSearchEvidenceResults].RawContent != "" {
-		t.Fatalf("bounded tail = %#v", enriched[maximumSearchEvidenceResults])
+	if enriched[minimumSearchEvidenceCandidates].Snippet != "candidate snippet" ||
+		enriched[minimumSearchEvidenceCandidates].RawContent != "" {
+		t.Fatalf("bounded tail = %#v", enriched[minimumSearchEvidenceCandidates])
 	}
 }
 
@@ -90,7 +90,7 @@ func TestSearchEvidencePreservesCandidatesAtDeadline(t *testing.T) {
 }
 
 func TestSearchEvidenceDropsUnvalidatedRelaxedTail(t *testing.T) {
-	results := make([]SearchResult, maximumSearchEvidenceResults+1)
+	results := make([]SearchResult, minimumSearchEvidenceCandidates+1)
 	for index := range results {
 		results[index] = SearchResult{
 			DocumentID:  fmt.Sprintf("relaxed-%02d", index),
@@ -115,7 +115,7 @@ func TestSearchEvidenceDropsUnvalidatedRelaxedTail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchEvidenceResults: %v", err)
 	}
-	if loads != maximumSearchEvidenceResults || len(enriched) != maximumSearchEvidenceResults {
+	if loads != minimumSearchEvidenceCandidates || len(enriched) != minimumSearchEvidenceCandidates {
 		t.Fatalf("loads=%d results=%#v", loads, enriched)
 	}
 	for _, result := range enriched {

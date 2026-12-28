@@ -40,9 +40,9 @@ func TestSearchEvidenceLogsCandidateCounts(t *testing.T) {
 			inspected: 2, admitted: 2, uninspected: 0,
 		},
 		{
-			name: "rows admitted with an uninspected tail", candidates: 12,
+			name: "rows admitted with an uninspected tail", candidates: 32,
 			text: "needle", level: "DEBUG",
-			inspected: 10, admitted: 12, uninspected: 2,
+			inspected: 30, admitted: 32, uninspected: 2,
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
