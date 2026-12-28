@@ -5,6 +5,27 @@ import (
 	"testing"
 )
 
+func TestLexicalRankingKeepsUnknownSignalsWithoutRequirements(t *testing.T) {
+	results := []Result{
+		{URL: "first", Score: 3},
+		{URL: "second", Score: 2},
+		{URL: "third", Score: 1},
+	}
+	got := rerankLexicalProximity(results, Request{})
+	if !reflect.DeepEqual(urls(got), []string{"first", "second", "third"}) {
+		t.Fatalf("order without requirements = %v", urls(got))
+	}
+	for _, result := range got {
+		for _, signal := range []RankingSignal{
+			SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
+		} {
+			if value, known := result.Evidence.Value(signal); known {
+				t.Errorf("%s signal %s = %v, want unknown", result.URL, signal.Name(), value)
+			}
+		}
+	}
+}
+
 func TestUnmeasuredLocalTextUsesFallbackFloorAndUnknownSignals(t *testing.T) {
 	results := []Result{
 		{URL: "anchor", DocumentID: "anchor", Source: SourceLocal, Score: 1,
