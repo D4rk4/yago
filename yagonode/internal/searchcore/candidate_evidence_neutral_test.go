@@ -5,17 +5,25 @@ import (
 	"testing"
 )
 
-func TestUnmeasuredLocalTextKeepsRetrievalOrderAndUnknownSignals(t *testing.T) {
+func TestUnmeasuredLocalTextUsesFallbackFloorAndUnknownSignals(t *testing.T) {
 	results := []Result{
-		{URL: "first", DocumentID: "first", Source: SourceLocal, Score: 1, Title: "unrelated"},
-		{URL: "second", DocumentID: "second", Source: SourceLocal, Score: 0.99, Title: "alpha beta"},
-		{URL: "third", DocumentID: "third", Source: SourceLocal, Score: 0.98, Title: "unrelated"},
+		{URL: "anchor", DocumentID: "anchor", Source: SourceLocal, Score: 1,
+			EvidenceReady: true, FieldTermPositions: bodyPositions(map[string][]int{
+				"alpha": {2}, "beta": {3},
+			})},
+		{URL: "first", DocumentID: "first", Source: SourceLocal, Score: 0.80, Title: "unrelated"},
+		{URL: "second", DocumentID: "second", Source: SourceLocal, Score: 0.79, Title: "alpha beta"},
+		{URL: "third", DocumentID: "third", Source: SourceLocal, Score: 0.78, Title: "unrelated"},
+		{URL: "fourth", DocumentID: "fourth", Source: SourceLocal, Score: 0.77, Title: "unrelated"},
 	}
 	got := rerankLexicalProximity(results, Request{Terms: []string{"alpha", "beta"}})
-	if !reflect.DeepEqual(urls(got), []string{"first", "second", "third"}) {
+	if !reflect.DeepEqual(urls(got), []string{"anchor", "second", "first", "third", "fourth"}) {
 		t.Fatalf("unmeasured order = %v", urls(got))
 	}
-	for _, result := range got {
+	for _, result := range got[1:] {
+		if relevance := DiversityRelevance(result); relevance < result.Score {
+			t.Errorf("%s fallback relevance = %v, below retrieval score %v", result.URL, relevance, result.Score)
+		}
 		for _, signal := range []RankingSignal{
 			SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
 		} {

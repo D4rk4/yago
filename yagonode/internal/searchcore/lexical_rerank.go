@@ -143,28 +143,32 @@ func rerankLexicalProximityWithWeights(
 	for i, result := range top {
 		requirements := rerankResultRequirements(req, result)
 		terms := rerankRequirementTerms(requirements)
-		gapAgreement := 0.0
 		normScore := 0.0
 		if maxScore > 0 {
 			normScore = max(0, result.Score/maxScore)
 		}
 		keys[i] = normScore
-		if len(terms) > 0 && (result.EvidenceReady || len(result.FieldTermPositions) > 0 ||
-			!result.StoredLocally() || result.DocumentID == "") {
-			coverage, proximity, orderedValue, gapValue := lexicalDependenceComponents(
-				result,
-				terms,
-				requirements,
-			)
-			coverages[i] = coverage
-			proximities[i] = proximity
-			ordered[i] = orderedValue
-			gapAgreement = gapValue
-			measured[i] = true
-			lexical := (coverage + proximity + orderedValue) / 3
-			lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
-			keys[i] = (1-weights.Blend)*normScore + weights.Blend*lexical
+		if len(terms) == 0 {
+			continue
 		}
+		coverage, proximity, orderedValue, gapAgreement := lexicalDependenceComponents(
+			result,
+			terms,
+			requirements,
+		)
+		lexical := (coverage + proximity + orderedValue) / 3
+		lexical += weights.GapAgreement * gapAgreement * (1 - lexical)
+		blended := (1-weights.Blend)*normScore + weights.Blend*lexical
+		if !result.EvidenceReady && len(result.FieldTermPositions) == 0 &&
+			result.StoredLocally() && result.DocumentID != "" {
+			keys[i] = max(normScore, blended)
+			continue
+		}
+		keys[i] = blended
+		coverages[i] = coverage
+		proximities[i] = proximity
+		ordered[i] = orderedValue
+		measured[i] = true
 	}
 
 	order := make([]int, window)
