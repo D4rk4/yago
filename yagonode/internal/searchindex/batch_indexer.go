@@ -70,7 +70,7 @@ func (b *BleveDiskIndex) IndexBatch(
 	if len(staged) == 0 {
 		return nil
 	}
-	b.recordWriteAttempt()
+	defer b.recordWrite()()
 	err := commitBleveShardBatches(b.shards, batches)
 	b.unconfirmedWrites.recordBatches(batches, err)
 	if err != nil {

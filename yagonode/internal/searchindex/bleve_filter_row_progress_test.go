@@ -51,7 +51,12 @@ func (probe *filterRowProgressProbe) SearchInContext(
 				probe.deleted++
 			}
 		}
-		if err := probe.index.shards[0].Batch(batch); err != nil {
+		probe.index.mutationMu.Lock()
+		finish := probe.index.recordWrite()
+		err := probe.index.shards[0].Batch(batch)
+		finish()
+		probe.index.mutationMu.Unlock()
+		if err != nil {
 			return nil, fmt.Errorf("delete scanned documents: %w", err)
 		}
 	}

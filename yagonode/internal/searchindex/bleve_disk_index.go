@@ -222,7 +222,7 @@ func (b *BleveDiskIndex) Index(
 	if err := stageBleveFilterDocument(batch, shard, id, indexed, doc); err != nil {
 		return fmt.Errorf("stage document: %w", err)
 	}
-	b.recordWriteAttempt()
+	defer b.recordWrite()()
 	err = shard.Batch(batch)
 	b.unconfirmedWrites.record(shardNumber, err)
 	if err != nil {
@@ -249,7 +249,7 @@ func (b *BleveDiskIndex) Delete(ctx context.Context, docID string) error {
 	}
 	b.mutationMu.Lock()
 	defer b.mutationMu.Unlock()
-	b.recordWriteAttempt()
+	defer b.recordWrite()()
 	if err := diskShard(b.shards, docID).Delete(docID); err != nil {
 		return fmt.Errorf("delete document: %w", err)
 	}

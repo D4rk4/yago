@@ -65,6 +65,7 @@ func (b *BleveDiskIndex) scanTextConditionPages(
 	matched, maximumHits int,
 	scan *textConditionScan,
 ) error {
+	version := b.ChangeVersion()
 	var searchAfter []string
 	for offset := 0; matched > 0; {
 		if offset >= maximumHits {
@@ -91,7 +92,7 @@ func (b *BleveDiskIndex) scanTextConditionPages(
 		}
 		if complete {
 			scan.rowPartial = offset > 0 && len(scan.results) < scan.maximumResults &&
-				len(scan.seen) != pageTotal
+				(version%2 != 0 || version != b.ChangeVersion())
 			break
 		}
 		offset += len(page.Hits)
