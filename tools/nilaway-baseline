@@ -67,7 +67,7 @@ yagonode/internal/publicratelimit/publicratelimit.go:155:6
 yagonode/internal/publicratelimit/publicratelimit.go:80:24
 yagonode/internal/rankfit/tree_model.go:222:25
 yagonode/internal/rankingtrain/evaluation.go:52:4
-yagonode/internal/searchindex/bleve_text_condition_search.go:209:47
+yagonode/internal/searchindex/bleve_text_condition_search.go:219:47
 yagonode/internal/searchindex/raw_requirement_positions.go:60:14
 yagonode/internal/searchindex/stored_hit_evidence.go:346:15
 yagonode/internal/searchindex/stored_requirement_evidence.go:208:27

@@ -102,6 +102,7 @@ func (b *BleveDiskIndex) scanTextConditionSecondSnapshot(
 	}
 	if second.endedEarly && len(first.results) > len(second.results) {
 		first.endedEarly = true
+		first.outOfTime = second.outOfTime
 		return first, nil
 	}
 	return second, nil
@@ -126,6 +127,7 @@ type textConditionScan struct {
 	orphans    []string
 	total      int
 	endedEarly bool
+	outOfTime  bool
 }
 
 func newTextConditionScan(req SearchRequest, indexedDocuments int) textConditionScan {
@@ -137,22 +139,30 @@ func newTextConditionScan(req SearchRequest, indexedDocuments int) textCondition
 
 func (scan *textConditionScan) result(maximumResults int) SearchResultSet {
 	if scan.endedEarly {
+		partial := len(scan.results) < maximumResults
 		return SearchResultSet{
 			Results:         scan.results,
 			Total:           len(scan.results),
 			TotalLowerBound: true,
-			Partial:         len(scan.results) < maximumResults,
+			Partial:         partial,
+			OutOfTime:       partial && scan.outOfTime,
 		}
 	}
 	return SearchResultSet{Results: scan.results, Total: scan.total, Facets: scan.facets.groups()}
 }
 
 func (scan *textConditionScan) readError(ctx context.Context, err error) error {
-	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) {
+	if errors.Is(context.Cause(ctx), ErrCompleteSearchBudgetExceeded) && reportsContextEnd(err) {
 		scan.endedEarly = true
+		scan.outOfTime = true
 		return nil
 	}
 	return err
+}
+
+func reportsContextEnd(err error) bool {
+	return errors.Is(err, ErrCompleteSearchBudgetExceeded) ||
+		errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled)
 }
 
 func (b *BleveDiskIndex) collectTextConditionPage(

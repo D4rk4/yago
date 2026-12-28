@@ -19,9 +19,16 @@ func TestAgentSearchAnswersWhenOnlyTheFuzzyScanRunsOutOfTime(t *testing.T) {
 		status int
 	}{
 		{
-			"fuzzy scan budget",
-			budgetedScanIndex{set: searchindex.SearchResultSet{Partial: true, TotalLowerBound: true}},
+			"fuzzy scan time limit",
+			budgetedScanIndex{set: searchindex.SearchResultSet{
+				Partial: true, OutOfTime: true, TotalLowerBound: true,
+			}},
 			http.StatusOK,
+		},
+		{
+			"fuzzy scan hit window",
+			budgetedScanIndex{set: searchindex.SearchResultSet{Partial: true, TotalLowerBound: true}},
+			http.StatusConflict,
 		},
 		{
 			"fuzzy storage failure",

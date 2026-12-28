@@ -14,6 +14,10 @@ import (
 
 const candidateFusionK = 60
 
+var errCandidateScanOutOfTime = fmt.Errorf(
+	"%w: %w", searchindex.ErrCompleteSearchBudgetExceeded, context.DeadlineExceeded,
+)
+
 func (s localSearcher) searchCandidates(
 	ctx context.Context,
 	req searchindex.SearchRequest,
@@ -95,6 +99,9 @@ func finishCandidateBranch(
 	set searchindex.SearchResultSet,
 ) (searchindex.SearchResultSet, error) {
 	retained, err := finishCandidateEvidence(ctx, evidence, deferred, req, set)
+	if err == nil && set.OutOfTime {
+		return retained, errCandidateScanOutOfTime
+	}
 	if err == nil && set.Partial {
 		return retained, searchindex.ErrCompleteSearchBudgetExceeded
 	}
@@ -206,7 +213,8 @@ func fuseCandidateSets(
 		Total:   len(window),
 		TotalLowerBound: strict.TotalLowerBound || relaxed.TotalLowerBound || relaxed.Partial ||
 			relaxed.Total > len(relaxed.Results) || len(window) < len(results),
-		Partial: relaxed.Partial,
+		Partial:   relaxed.Partial,
+		OutOfTime: relaxed.OutOfTime,
 	}
 }
 

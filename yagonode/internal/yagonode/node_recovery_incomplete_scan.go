@@ -13,7 +13,7 @@ func incompleteScanAsRecoveryDeadline(
 	named := slices.Clone(failures)
 	for position, failure := range named {
 		if failure.Source == searchcore.PartialFailureSourceLocalSearch &&
-			failure.Diagnostic.Cause == searchcore.FailureCauseBudget {
+			failure.Diagnostic.Cause == searchcore.FailureCauseDeadline {
 			named[position] = recoverySearchFailure(
 				searchcore.Request{}, profile, profile.timeoutFailure,
 				searchcore.FailureCauseDeadline,

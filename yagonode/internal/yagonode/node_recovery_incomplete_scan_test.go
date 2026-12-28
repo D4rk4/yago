@@ -35,9 +35,16 @@ func TestFuzzyRecoveryNamesAnIncompleteScanAsItsDeadline(t *testing.T) {
 		cause  searchcore.FailureCause
 	}{
 		{
-			"scan budget",
-			budgetedScanIndex{set: searchindex.SearchResultSet{Partial: true, TotalLowerBound: true}},
+			"scan time limit",
+			budgetedScanIndex{set: searchindex.SearchResultSet{
+				Partial: true, OutOfTime: true, TotalLowerBound: true,
+			}},
 			searchcore.PartialFailureSourceFuzzyStage, searchcore.FailureCauseDeadline,
+		},
+		{
+			"scan hit window",
+			budgetedScanIndex{set: searchindex.SearchResultSet{Partial: true, TotalLowerBound: true}},
+			searchcore.PartialFailureSourceLocalSearch, searchcore.FailureCauseBudget,
 		},
 		{
 			"storage failure",
@@ -64,7 +71,8 @@ func TestFuzzyRecoveryNamesAnIncompleteScanAsItsDeadline(t *testing.T) {
 			}
 			if len(response.PartialFailures) != 1 ||
 				response.PartialFailures[0].Source != tc.source ||
-				response.PartialFailures[0].Diagnostic.Stage != searchcore.FailureStageFuzzySearch ||
+				response.PartialFailures[0].Diagnostic.Stage !=
+					searchcore.FailureStageForSource(tc.source) ||
 				response.PartialFailures[0].Diagnostic.Cause != tc.cause {
 				t.Fatalf("failures = %+v", response.PartialFailures)
 			}
@@ -89,18 +97,21 @@ func TestRecoveryStageKeepsFailuresOfOtherSources(t *testing.T) {
 			Cause: searchcore.FailureCauseBackend,
 		},
 	}
+	window := storage
+	window.Diagnostic.Cause = searchcore.FailureCauseBudget
 	scan := storage
-	scan.Diagnostic.Cause = searchcore.FailureCauseBudget
+	scan.Diagnostic.Cause = searchcore.FailureCauseDeadline
 	response := recoverySearchOutcomeResult(
 		t.Context(), searchcore.Request{}, localExactRecoveryProfile,
 		recoverySearchOutcome{response: searchcore.Response{
 			Results:         []searchcore.Result{{URL: "https://example.test/"}},
-			PartialFailures: []searchcore.PartialFailure{other, storage, scan},
+			PartialFailures: []searchcore.PartialFailure{other, storage, window, scan},
 		}},
 	)
-	if len(response.Results) != 1 || len(response.PartialFailures) != 3 ||
+	if len(response.Results) != 1 || len(response.PartialFailures) != 4 ||
 		response.PartialFailures[0] != other || response.PartialFailures[1] != storage ||
-		response.PartialFailures[2] != (searchcore.PartialFailure{
+		response.PartialFailures[2] != window ||
+		response.PartialFailures[3] != (searchcore.PartialFailure{
 			Source: searchcore.PartialFailureSourceLocalExactStage,
 			Reason: localExactRecoveryTimeoutFailure,
 			Diagnostic: searchcore.PartialFailureDiagnostic{
