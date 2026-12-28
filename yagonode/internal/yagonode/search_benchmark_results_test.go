@@ -15,31 +15,40 @@ type benchmarkCandidate struct {
 	Spam    bool   `json:"spam,omitempty"`
 }
 
+type benchmarkFailure struct {
+	Source string `json:"source"`
+	Stage  string `json:"stage"`
+	Cause  string `json:"cause"`
+}
+
 type benchmarkResult struct {
-	ID              string                       `json:"id"`
-	Query           string                       `json:"query_identity"`
-	Labels          string                       `json:"label_identity"`
-	Scope           string                       `json:"scope"`
-	Origin          string                       `json:"origin"`
-	Split           string                       `json:"split"`
-	Classes         []string                     `json:"classes"`
-	Language        string                       `json:"language"`
-	Judgment        searcheval.CanonicalJudgment `json:"judgment"`
-	Results         []benchmarkCandidate         `json:"results"`
-	DeepResults     []benchmarkCandidate         `json:"deep_results"`
-	WalkFailed      bool                         `json:"walk_failed"`
-	IntakeTotal     int                          `json:"intake_total"`
-	IntakeAdmitted  int                          `json:"intake_admitted"`
-	Status          int                          `json:"status"`
-	LatencyNanos    int64                        `json:"latency_ns"`
-	Reads           int64                        `json:"document_reads"`
-	Partial         *bool                        `json:"partial"`
-	LowerBound      *bool                        `json:"lower_bound"`
-	LostSource      bool                         `json:"lost_source"`
-	PartialFailures bool                         `json:"partial_failures"`
-	HeapBytes       uint64                       `json:"heap_in_use_bytes"`
-	VmHWMBytes      *uint64                      `json:"vm_hwm_bytes"`
-	ReadBytes       *uint64                      `json:"read_bytes"`
+	ID               string                           `json:"id"`
+	Query            string                           `json:"query_identity"`
+	Labels           string                           `json:"label_identity"`
+	Scope            string                           `json:"scope"`
+	Origin           string                           `json:"origin"`
+	Split            string                           `json:"split"`
+	Classes          []string                         `json:"classes"`
+	Language         string                           `json:"language"`
+	JudgmentSummary  *searchbenchmark.JudgmentSummary `json:"judgment_summary"`
+	Judgment         searcheval.CanonicalJudgment     `json:"judgment"`
+	Results          []benchmarkCandidate             `json:"results"`
+	DeepResults      []benchmarkCandidate             `json:"deep_results"`
+	WalkFailed       bool                             `json:"walk_failed"`
+	IntakeTotal      int                              `json:"intake_total"`
+	IntakeAdmitted   int                              `json:"intake_admitted"`
+	Status           int                              `json:"status"`
+	LatencyNanos     int64                            `json:"latency_ns"`
+	Reads            int64                            `json:"document_reads"`
+	Partial          *bool                            `json:"partial"`
+	LowerBound       *bool                            `json:"lower_bound"`
+	LostSource       bool                             `json:"lost_source"`
+	RecordedWebEmpty bool                             `json:"recorded_web_empty"`
+	PartialFailures  bool                             `json:"partial_failures"`
+	FailureNames     []benchmarkFailure               `json:"failure_names"`
+	HeapBytes        uint64                           `json:"heap_in_use_bytes"`
+	VmHWMBytes       *uint64                          `json:"vm_hwm_bytes"`
+	ReadBytes        *uint64                          `json:"read_bytes"`
 }
 
 func benchmarkMakeResult(
@@ -71,7 +80,11 @@ func benchmarkMakeResult(
 		if benchmarkAdmissionRule(docs[rawURL]) == "" {
 			row.IntakeAdmitted++
 		}
-		row.Judgment.RelevantClusters[benchmarkIdentity(rawURL)] = grade
+		cluster := benchmarkIdentity(rawURL)
+		if docs[rawURL].Cluster != "" {
+			cluster = benchmarkIdentity(docs[rawURL].Cluster)
+		}
+		row.Judgment.RelevantClusters[cluster] = max(row.Judgment.RelevantClusters[cluster], grade)
 	}
 	row.Results = benchmarkCandidates(query.Origin, urls, docs)
 	return row
@@ -108,7 +121,7 @@ func benchmarkObservation(
 	for _, candidate := range candidates {
 		observation.Candidates = append(
 			observation.Candidates,
-			searcheval.RankedCandidate{URL: candidate.ID},
+			searcheval.RankedCandidate{URL: candidate.ID, CanonicalCluster: candidate.Cluster},
 		)
 	}
 	return observation

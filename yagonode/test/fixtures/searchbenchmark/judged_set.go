@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	bleveunicode "github.com/blevesearch/bleve/v2/analysis/tokenizer/unicode"
@@ -12,6 +13,8 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/stopwords"
 )
+
+const ObservationDate = "2026-01-01T00:00:00Z"
 
 const (
 	maximumDocuments = 250000
@@ -72,6 +75,9 @@ func ValidateJudgedSet(set JudgedSet) (JudgmentSummary, error) {
 		if strings.TrimSpace(document.Language) == "" {
 			return summary, fmt.Errorf("document language is empty")
 		}
+		if err := validatePublicationDate(document.PublishedAt); err != nil {
+			return summary, err
+		}
 		if documents[document.URL] {
 			return summary, fmt.Errorf("duplicate document URL")
 		}
@@ -87,6 +93,11 @@ func ValidateJudgedSet(set JudgedSet) (JudgmentSummary, error) {
 	if err := validateSplitQueries(set.Queries); err != nil {
 		return summary, err
 	}
+	finishJudgmentSummary(&summary, judgedSplits)
+	return summary, nil
+}
+
+func finishJudgmentSummary(summary *JudgmentSummary, judgedSplits map[string]uint8) {
 	for _, split := range judgedSplits {
 		if split == 3 {
 			summary.SharedDocuments++
@@ -95,8 +106,18 @@ func ValidateJudgedSet(set JudgedSet) (JudgmentSummary, error) {
 	for _, class := range queryClasses {
 		summary.MissingByClass[class] = max(0, humanTarget-summary.HumanByClass[class])
 	}
+}
 
-	return summary, nil
+func validatePublicationDate(value string) error {
+	if value == "" {
+		return nil
+	}
+	published, err := time.Parse(time.RFC3339, value)
+	observed, _ := time.Parse(time.RFC3339, ObservationDate)
+	if err != nil || published.After(observed) {
+		return fmt.Errorf("document publication date is invalid")
+	}
+	return nil
 }
 
 func validateQuery(

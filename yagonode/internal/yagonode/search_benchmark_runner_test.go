@@ -16,10 +16,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/contentprior"
 	"github.com/D4rk4/yago/yagonode/internal/contentquality"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
@@ -67,8 +69,10 @@ func (d *benchmarkDirectory) Documents(
 }
 
 type benchmarkCapture struct {
-	searchcore.Searcher
+	searchcore.Searcher  `json:"-"`
 	partial, lower, lost atomic.Bool
+	mutex                sync.Mutex
+	FailureNames         []benchmarkFailure `json:"failure_names"`
 }
 
 func (s *benchmarkCapture) Search(
@@ -78,6 +82,24 @@ func (s *benchmarkCapture) Search(
 	response, err := s.Searcher.Search(ctx, req)
 	if len(response.PartialFailures) > 0 {
 		s.partial.Store(true)
+		s.mutex.Lock()
+		for _, failure := range response.PartialFailures {
+			labels := searchcore.FailureDiagnosticCounts([]searchcore.PartialFailure{failure})
+			stage, cause := "other", searchcore.FailureCauseLabel(failure.Diagnostic.Cause)
+			if len(labels) != 0 {
+				stage = labels[0].Stage
+			}
+			source := "other"
+			if searchcore.FailureStageForSource(failure.Source) != searchcore.FailureStageUnknown {
+				source = failure.SourceLabel()
+			} else if failure.Diagnostic.Stage == searchcore.FailureStageRemotePeer {
+				source = "remote-peer"
+			}
+			s.FailureNames = append(s.FailureNames, benchmarkFailure{
+				Source: source, Stage: stage, Cause: cause,
+			})
+		}
+		s.mutex.Unlock()
 	}
 	if benchmarkLowerBound(response) {
 		s.lower.Store(true)
@@ -103,16 +125,27 @@ func benchmarkLocal(rawURL string) bool {
 
 func benchmarkDocument(source searchbenchmark.Document) documentstore.Document {
 	published, _ := time.Parse(time.RFC3339, source.PublishedAt)
+	observed, _ := time.Parse(time.RFC3339, searchbenchmark.ObservationDate)
 	contentType := "text/html"
 	if strings.HasSuffix(source.URL, ".pdf") {
 		contentType = "application/pdf"
 	}
+	evidence := contentprior.Analyze(source.Text)
 	return documentstore.Document{
 		NormalizedURL: source.URL, Title: source.Title, ExtractedText: source.Text,
 		Language: source.Language, ContentType: contentType, PublishedAt: published,
-		FetchedAt:      time.Date(2020, time.January, 1, 0, 0, 0, 0, time.UTC),
+		FetchedAt:      observed,
 		DateConfidence: 1, DateSource: "fixture", ContentHash: benchmarkIdentity(source.Text),
 		ClusterID: source.Cluster,
+		ContentQuality: documentstore.ContentQualityEvidence{
+			Known:                evidence.Known,
+			Score:                evidence.Score,
+			FunctionWordFraction: evidence.FunctionWordFraction,
+			SymbolFraction:       evidence.SymbolFraction,
+			AlphabeticFraction:   evidence.AlphabeticFraction,
+			UniqueTokenFraction:  evidence.UniqueTokenFraction,
+			SpamRisk:             evidence.SpamRisk,
+		},
 	}
 }
 
@@ -220,16 +253,7 @@ func runBenchmark(
 			admitted = append(admitted, benchmarkDocument(source))
 		}
 	}
-	for start := 0; start < len(admitted); start += 100 {
-		batch := admitted[start:min(start+100, len(admitted))]
-		receipt, receiveErr := receiver.Receive(t.Context(), batch)
-		if receiveErr != nil || receipt.Stored != len(batch) {
-			t.Fatalf("store benchmark documents: stored=%d error=%v", receipt.Stored, receiveErr)
-		}
-		if err := index.IndexBatch(t.Context(), batch); err != nil {
-			t.Fatal(err)
-		}
-	}
+	benchmarkIndexDocuments(t, receiver, index, admitted)
 	docs := make(map[string]searchbenchmark.Document, len(set.Documents))
 	for _, doc := range set.Documents {
 		docs[doc.URL] = doc
@@ -257,6 +281,29 @@ func runBenchmark(
 	return rows
 }
 
+func benchmarkIndexDocuments(
+	t *testing.T, receiver documentstore.DocumentReceiver, index searchindex.BatchIndexer,
+	admitted []documentstore.Document,
+) {
+	t.Helper()
+	for start := 0; start < len(admitted); start += 100 {
+		batch := admitted[start:min(start+100, len(admitted))]
+		receipt, receiveErr := receiver.Receive(t.Context(), batch)
+		if receiveErr != nil || receipt.Stored != len(batch) ||
+			len(receipt.CommittedDocuments) != len(batch) {
+			t.Fatalf(
+				"store benchmark documents: stored=%d committed=%d error=%v",
+				receipt.Stored,
+				len(receipt.CommittedDocuments),
+				receiveErr,
+			)
+		}
+		if err := index.IndexBatch(t.Context(), receipt.CommittedDocuments); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func (public benchmarkPublic) mount(
 	remote searchcore.Searcher,
 	client *http.Client,
@@ -276,10 +323,11 @@ func (public benchmarkPublic) mount(
 	assembly := publicSearchAssembly{
 		storage: nodeStorage{searchIndex: index, documentDirectory: directory},
 		toggles: newRuntimeToggles(nodeConfig{WebFallback: web}), client: client, webFallback: web,
+		rankingWeights: searchindex.DefaultRankingWeights,
 	}
 	capture := &benchmarkCapture{
 		Searcher: assemblePublicSearcher(
-			newLocalRankingSearcher(index, nil, nil),
+			newLocalRankingSearcher(index, assembly.rankingWeights, nil),
 			remote,
 			assembly,
 		),
@@ -300,13 +348,7 @@ func (public benchmarkPublic) query(
 		identity := benchmarkIdentity(query.ID)
 		public.sources.present.Store(&identity)
 	}
-	public.capture.partial.Store(false)
-	public.capture.lower.Store(false)
-	public.capture.lost.Store(false)
-	public.index.partial.Store(false)
-	public.index.failed.Store(false)
-	public.directory.failed.Store(false)
-	public.directory.reads.Store(0)
+	public.reset()
 	beforeIO, ioOK := benchmarkReadBytes()
 	started := time.Now()
 	first, status := public.page(t, query, scope, 0)
@@ -315,6 +357,13 @@ func (public benchmarkPublic) query(
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
 	row := benchmarkMakeResult(query, scope, first, public.docs)
+	if public.sources != nil {
+		answer, err := public.sources.answer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		row.RecordedWebEmpty = len(answer.Web) == 0
+	}
 	row.Status, row.LatencyNanos, row.Reads = status, elapsed.Nanoseconds(), public.directory.reads.Load()
 	if benchmarkPartialAvailable() {
 		value := public.index.partial.Load()
@@ -325,6 +374,9 @@ func (public benchmarkPublic) query(
 		row.LowerBound = &value
 	}
 	row.LostSource, row.PartialFailures = public.capture.lost.Load(), public.capture.partial.Load()
+	public.capture.mutex.Lock()
+	row.FailureNames = slices.Clone(public.capture.FailureNames)
+	public.capture.mutex.Unlock()
 	row.HeapBytes, row.VmHWMBytes = memory.HeapInuse, benchmarkVmHWM()
 	if ioOK && afterOK && afterIO >= beforeIO {
 		value := afterIO - beforeIO
@@ -345,6 +397,19 @@ func (public benchmarkPublic) query(
 	}
 	row.DeepResults = benchmarkCandidates(query.Origin, deep, public.docs)
 	return row
+}
+
+func (public benchmarkPublic) reset() {
+	public.capture.partial.Store(false)
+	public.capture.lower.Store(false)
+	public.capture.lost.Store(false)
+	public.capture.mutex.Lock()
+	public.capture.FailureNames = nil
+	public.capture.mutex.Unlock()
+	public.index.partial.Store(false)
+	public.index.failed.Store(false)
+	public.directory.failed.Store(false)
+	public.directory.reads.Store(0)
 }
 
 func (public benchmarkPublic) page(
@@ -426,7 +491,14 @@ func TestSearchBenchmarkRun(t *testing.T) {
 		return
 	}
 	set := loadBenchmarkSet(t)
+	summary, err := searchbenchmark.ValidateJudgedSet(set)
+	if err != nil {
+		t.Fatal(err)
+	}
 	rows := runBenchmark(t, set, loadBenchmarkAnswers(t, set))
+	for index := range rows {
+		rows[index].JudgmentSummary = &summary
+	}
 	data, err := json.MarshalIndent(rows, "", "  ")
 	if err != nil {
 		t.Fatal(err)

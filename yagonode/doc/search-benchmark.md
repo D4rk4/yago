@@ -11,11 +11,9 @@ The included synthetic set has 110 queries and 222 documents. Each of the 11
 classes has ten queries. The classes are navigational, informational, technical,
 short, rare, multilingual, misspelled, quoted, version, fresh, and filtered.
 Synthetic labels are not human judgments. Do not use this set alone to approve a
-ranking change. On this 222-document corpus with eight shards, two judged
-positives lost one rank after the intake change. The affected cases are
-`informational-4` and `misspelled-2`. The new intake admitted other documents.
-Those documents changed BM25 corpus statistics. Human-label results are needed
-to assess the effect on relevance.
+ranking change. The fresh class grades only the newest bulletin as positive. It
+measures whether the newest page comes first. Its recall does not measure whether
+older pages are found. Human-label results are needed to assess relevance.
 
 ## Inputs and recorded sources
 
@@ -37,7 +35,9 @@ identities, missing documents, and invalid input. The limits are 250,000
 documents, 10,000 queries, and one MiB per line.
 
 The URL hash assigns about 70% of the corpus to local storage. Peer 3 duplicates
-local pages. The local pages use one fixed fetch time. The remaining pages go to
+local pages. The local pages use the fixed fetch time 2026-01-01 UTC. The runner
+refuses publication dates after that time. The index receives the normalized
+records from the document store. The remaining pages go to
 the web partition or peers 1 and 2. Peer partitions can overlap. The recorder
 applies the recording version's intake rule
 and searches each partition for its top ten rows. It stores URLs and peer match
@@ -48,8 +48,11 @@ stops the run.
 Peer 4 exceeds the 25 ms peer limit. Peer 5 fails. These peers can cause
 `lost_source` when a query contacts them. Some queries do not contact peers.
 The peer timeout can increase swarm latency. An empty recorded web answer is an
-empty HTML page. The provider parser reports that page as a lost source. The
-runner creates a new public assembly, peer search, and search cache per query and
+empty HTML page. The provider parser reports that page as a lost source. It cannot
+distinguish an honest empty web answer from an unavailable source. The runner
+records whether the web answer was empty for each query. The comparison separates
+source-loss shares for empty and nonempty recorded web answers. The runner
+creates a new public assembly, peer search, and search cache per query and
 scope. Peer health, peer cooldown, and the web-provider circuit start new for
 each query. The page walk shares the query's cache. The runner does not model
 persistent peer health or a persistent web-provider circuit.
@@ -93,8 +96,11 @@ YAGO_SEARCH_BENCHMARK_COMPARISON=/outside/comparison.json \
 
 For the synthetic set, unset `YAGO_SEARCH_BENCHMARK_CORPUS` and
 `YAGO_SEARCH_BENCHMARK_QUERIES` before recording and running. A normal test run
-also records the synthetic answers in memory for the smoke test. The comparison
-refuses missing pairs and different query or judgment identities.
+also records the synthetic answers in memory for the smoke test. The run output
+includes human judgment counts by class, missing counts, and shared judged-document
+counts across splits. The comparison repeats those counts. It refuses missing
+pairs and different query identities, evaluated judgments, web flags, or summaries.
+If you combine blocks, assign the validated full-set summary to each row first.
 
 ## Columns
 
@@ -116,9 +122,13 @@ The walk does not change first-page measurements.
 | `navigational_mrr` | Mean reciprocal rank of the first positive on the first page for judged navigational queries. |
 | `empty_share` | Empty first pages divided by all queries. |
 | `failed_share` | Non-200 first requests or failed page walks divided by all queries. |
+| `incomplete_empty_share` | HTTP 200 empty first pages with source loss or partial failure, divided by all queries. |
+| `failure_names` | Counts of first-page partial failure source, stage, and cause names. |
 | `walk_failed_share` | Failed page walks divided by all queries. |
 | `partial_share`, `lower_bound_share` | Queries with each first-page flag divided by all queries. A baseline without the field reports null. |
 | `lost_source_share`, `partial_failures_share` | Queries with a first-page source loss or partial failure divided by all queries. |
+| `lost_source_share_recorded_web_empty`, `lost_source_share_recorded_web_nonempty` | Source-loss shares for each recorded web-answer group. |
+| `recorded_web_empty_queries`, `recorded_web_nonempty_queries` | Query counts for each recorded web-answer group. |
 | `duplicate_url_share_at_10` | Repeated URL rows divided by all first-page rows. |
 | `duplicate_content_or_cluster_share_at_10` | Repeated content or cluster rows divided by labeled first-page rows. |
 | `spam_share_at_10` | Synthetic rows labeled spam divided by labeled first-page rows. Human sets have no spam labels. |
@@ -134,6 +144,8 @@ The walk does not change first-page measurements.
 
 Local relevance denominators use judged positives assigned to local storage,
 including positives refused at intake. Swarm and global use all judged positives.
+A relevant cluster earns gain once. Its first returned page earns the cluster
+grade. Later pages in that cluster earn no gain and count as duplicates.
 Coverage is a separate hypothetical intake check for each version. Frozen peer
 and web answers still reflect the recording version. They do not reflect the
 candidate's hypothetical admission of remote pages. A non-200 request is an
@@ -162,9 +174,9 @@ attribution and share-alike terms. Check the dataset and source licenses before
 redistribution. Convert the chosen data to the JSON Lines format above. Do not
 copy its queries, passages, or identifiers into the repository.
 
-The runner does not populate content-quality evidence or supply a ranking-weight
-provider. Its local search does not apply the production quality prior or other
-post-retrieval priors. Use a separate controlled test to measure those priors.
+Each version computes content-quality evidence with its own intake analyzer.
+The runner supplies that version's default ranking weights to the public search
+assembly and local searcher. It does not model a changed operator ranking profile.
 
 The synthetic set is small and the latency run is not isolated from other host
 work. Its percentiles do not predict production latency. The page walk can

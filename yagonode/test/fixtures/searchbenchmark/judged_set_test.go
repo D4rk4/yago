@@ -159,6 +159,26 @@ func TestValidateJudgedSet(t *testing.T) {
 	}
 }
 
+func TestValidatePublicationObservation(t *testing.T) {
+	set := validSet()
+	for _, tc := range []struct {
+		date    string
+		refused bool
+	}{
+		{"2025-12-31T23:59:59Z", false},
+		{"2026-01-01T00:00:00Z", false},
+		{"2026-01-01T00:00:01Z", true},
+		{"invalid", true},
+		{"", false},
+	} {
+		set.Documents[0].PublishedAt = tc.date
+		_, err := ValidateJudgedSet(set)
+		if (err != nil) != tc.refused {
+			t.Errorf("publication %q: error = %v, refused = %t", tc.date, err, tc.refused)
+		}
+	}
+}
+
 func TestValidateRefusesInvalidJudgments(t *testing.T) {
 	cases := []struct {
 		name, message string

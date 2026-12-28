@@ -4,8 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
-	"math/rand"
+	"math/rand" // nosemgrep: go.lang.security.audit.crypto.math_random.math-random-used -- seeded PRNG for a reproducible bootstrap, not security-sensitive
 	"net/http"
 	"os"
 	"slices"
@@ -13,52 +14,60 @@ import (
 	"testing"
 
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
+	"github.com/D4rk4/yago/yagonode/test/fixtures/searchbenchmark"
 )
 
 type benchmarkSummary struct {
-	Queries             int      `json:"queries"`
-	JudgedQueries       int      `json:"judged_queries"`
-	RecallQueries       int      `json:"recall_queries"`
-	NavigationalQueries int      `json:"navigational_queries"`
-	ResultsAt10         int      `json:"results_at_10"`
-	LabeledAt10         int      `json:"labeled_at_10"`
-	IntakeAdmitted      int      `json:"intake_admitted"`
-	IntakeTotal         int      `json:"intake_total"`
-	Coverage            *float64 `json:"coverage"`
-	Recall              *float64 `json:"public_recall_at_100"`
-	NDCG                *float64 `json:"ndcg_at_10"`
-	MRR                 *float64 `json:"navigational_mrr"`
-	Empty               float64  `json:"empty_share"`
-	Failed              float64  `json:"failed_share"`
-	WalkFailed          float64  `json:"walk_failed_share"`
-	Partial             *float64 `json:"partial_share"`
-	LowerBound          *float64 `json:"lower_bound_share"`
-	LostSource          float64  `json:"lost_source_share"`
-	PartialFailures     float64  `json:"partial_failures_share"`
-	DuplicateURL        float64  `json:"duplicate_url_share_at_10"`
-	DuplicateContent    *float64 `json:"duplicate_content_or_cluster_share_at_10"`
-	Spam                *float64 `json:"spam_share_at_10"`
-	LatencyP50          int64    `json:"latency_p50_ns"`
-	LatencyP95          int64    `json:"latency_p95_ns"`
-	HeapP95             uint64   `json:"heap_in_use_p95_bytes"`
-	VmHWM               *uint64  `json:"vm_hwm_max_bytes"`
-	ReadsP95            int64    `json:"document_reads_p95"`
-	ReadBytesP95        *uint64  `json:"read_bytes_p95"`
+	Queries             int            `json:"queries"`
+	JudgedQueries       int            `json:"judged_queries"`
+	RecallQueries       int            `json:"recall_queries"`
+	NavigationalQueries int            `json:"navigational_queries"`
+	ResultsAt10         int            `json:"results_at_10"`
+	LabeledAt10         int            `json:"labeled_at_10"`
+	IntakeAdmitted      int            `json:"intake_admitted"`
+	IntakeTotal         int            `json:"intake_total"`
+	Coverage            *float64       `json:"coverage"`
+	Recall              *float64       `json:"public_recall_at_100"`
+	NDCG                *float64       `json:"ndcg_at_10"`
+	MRR                 *float64       `json:"navigational_mrr"`
+	Empty               float64        `json:"empty_share"`
+	Failed              float64        `json:"failed_share"`
+	IncompleteEmpty     float64        `json:"incomplete_empty_share"`
+	FailureNames        map[string]int `json:"failure_names"`
+	WalkFailed          float64        `json:"walk_failed_share"`
+	Partial             *float64       `json:"partial_share"`
+	LowerBound          *float64       `json:"lower_bound_share"`
+	LostSource          float64        `json:"lost_source_share"`
+	LostWebEmpty        *float64       `json:"lost_source_share_recorded_web_empty"`
+	LostWebNonempty     *float64       `json:"lost_source_share_recorded_web_nonempty"`
+	WebEmptyQueries     int            `json:"recorded_web_empty_queries"`
+	WebNonemptyQueries  int            `json:"recorded_web_nonempty_queries"`
+	PartialFailures     float64        `json:"partial_failures_share"`
+	DuplicateURL        float64        `json:"duplicate_url_share_at_10"`
+	DuplicateContent    *float64       `json:"duplicate_content_or_cluster_share_at_10"`
+	Spam                *float64       `json:"spam_share_at_10"`
+	LatencyP50          int64          `json:"latency_p50_ns"`
+	LatencyP95          int64          `json:"latency_p95_ns"`
+	HeapP95             uint64         `json:"heap_in_use_p95_bytes"`
+	VmHWM               *uint64        `json:"vm_hwm_max_bytes"`
+	ReadsP95            int64          `json:"document_reads_p95"`
+	ReadBytesP95        *uint64        `json:"read_bytes_p95"`
 }
 
 type benchmarkTable struct {
-	Scope               string           `json:"scope"`
-	Class               string           `json:"class"`
-	Language            string           `json:"language"`
-	Origin              string           `json:"origin"`
-	Baseline            benchmarkSummary `json:"baseline"`
-	Candidate           benchmarkSummary `json:"candidate"`
-	NDCGInterval        *[2]float64      `json:"ndcg_difference_95_percent"`
-	RecallInterval      *[2]float64      `json:"public_recall_difference_95_percent"`
-	PairedJudgedQueries int              `json:"paired_judged_queries"`
-	PairedRecallQueries int              `json:"paired_recall_queries"`
-	PreRerankRecall     string           `json:"pre_rerank_recall"`
-	SpamAvailability    string           `json:"spam_availability"`
+	Scope               string                           `json:"scope"`
+	Class               string                           `json:"class"`
+	Language            string                           `json:"language"`
+	Origin              string                           `json:"origin"`
+	JudgmentSummary     *searchbenchmark.JudgmentSummary `json:"judgment_summary"`
+	Baseline            benchmarkSummary                 `json:"baseline"`
+	Candidate           benchmarkSummary                 `json:"candidate"`
+	NDCGInterval        *[2]float64                      `json:"ndcg_difference_95_percent"`
+	RecallInterval      *[2]float64                      `json:"public_recall_difference_95_percent"`
+	PairedJudgedQueries int                              `json:"paired_judged_queries"`
+	PairedRecallQueries int                              `json:"paired_recall_queries"`
+	PreRerankRecall     string                           `json:"pre_rerank_recall"`
+	SpamAvailability    string                           `json:"spam_availability"`
 }
 
 type (
@@ -78,11 +87,14 @@ func compareBenchmarkResults(baseline, candidate []benchmarkResult) ([]benchmark
 		}
 		candidates[key] = row
 	}
+	summary := baseline[0].JudgmentSummary
 	groups, seen := map[benchmarkGroup][]benchmarkPair{}, map[string]bool{}
 	for _, row := range baseline {
 		key := row.ID + "\x00" + row.Scope
 		other, found := candidates[key]
-		if !found || seen[key] || !benchmarkRowsPair(row, other) {
+		if !found || seen[key] || !benchmarkRowsPair(row, other) ||
+			!benchmarkSummariesEqual(summary, row.JudgmentSummary) ||
+			!benchmarkSummariesEqual(summary, other.JudgmentSummary) {
 			return nil, errors.New("benchmark rows do not pair")
 		}
 		seen[key] = true
@@ -112,10 +124,23 @@ func compareBenchmarkResults(baseline, candidate []benchmarkResult) ([]benchmark
 	return tables, nil
 }
 
+func benchmarkSummariesEqual(left, right *searchbenchmark.JudgmentSummary) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return left.SharedDocuments == right.SharedDocuments &&
+		maps.Equal(
+			left.HumanByClass,
+			right.HumanByClass,
+		) && maps.Equal(left.MissingByClass, right.MissingByClass)
+}
+
 func benchmarkRowsPair(row, other benchmarkResult) bool {
 	return row.Query == other.Query && row.Labels == other.Labels && row.Origin == other.Origin &&
 		row.Language == other.Language && row.Split == other.Split && slices.Equal(row.Classes, other.Classes) &&
-		row.Judgment.Navigational == other.Judgment.Navigational
+		row.RecordedWebEmpty == other.RecordedWebEmpty &&
+		row.Judgment.Navigational == other.Judgment.Navigational &&
+		maps.Equal(row.Judgment.RelevantClusters, other.Judgment.RelevantClusters)
 }
 
 func benchmarkCompareGroup(key benchmarkGroup, pairs []benchmarkPair) (benchmarkTable, error) {
@@ -143,13 +168,14 @@ func benchmarkCompareGroup(key benchmarkGroup, pairs []benchmarkPair) (benchmark
 		spam = "not available: no spam labels"
 	}
 	return benchmarkTable{
-		Scope:        key.scope,
-		Class:        key.class,
-		Language:     key.language,
-		Origin:       key.origin,
-		Baseline:     baseline,
-		Candidate:    candidate,
-		NDCGInterval: benchmarkBootstrap(ndcg),
+		Scope:           key.scope,
+		Class:           key.class,
+		Language:        key.language,
+		Origin:          key.origin,
+		JudgmentSummary: pairs[0].baseline.JudgmentSummary,
+		Baseline:        baseline,
+		Candidate:       candidate,
+		NDCGInterval:    benchmarkBootstrap(ndcg),
 		RecallInterval: benchmarkBootstrap(
 			recall,
 		),
@@ -166,6 +192,7 @@ type benchmarkTotals struct {
 	latencies, reads                    []int64
 	heaps, readBytes, highWater         []uint64
 	partial, lower, urls, content, spam int
+	lostWebEmpty, lostWebNonempty       int
 	partialKnown, lowerKnown            bool
 	ndcg, recall, mrr                   float64
 }
@@ -174,7 +201,7 @@ func benchmarkSummarize(
 	rows []benchmarkResult,
 ) (benchmarkSummary, []*searcheval.QueryMetrics, error) {
 	totals := benchmarkTotals{
-		summary:      benchmarkSummary{Queries: len(rows)},
+		summary:      benchmarkSummary{Queries: len(rows), FailureNames: map[string]int{}},
 		metrics:      make([]*searcheval.QueryMetrics, len(rows)),
 		partialKnown: true,
 		lowerKnown:   true,
@@ -227,9 +254,26 @@ func (totals *benchmarkTotals) addResources(row benchmarkResult) {
 	s.IntakeAdmitted += row.IntakeAdmitted
 	if len(row.Results) == 0 {
 		s.Empty++
+		if row.Status == http.StatusOK && (row.LostSource || row.PartialFailures) {
+			s.IncompleteEmpty++
+		}
+	}
+	for _, failure := range row.FailureNames {
+		s.FailureNames[failure.Source+"/"+failure.Stage+"/"+failure.Cause]++
 	}
 	if row.WalkFailed {
 		s.WalkFailed++
+	}
+	if row.RecordedWebEmpty {
+		s.WebEmptyQueries++
+		if row.LostSource {
+			totals.lostWebEmpty++
+		}
+	} else {
+		s.WebNonemptyQueries++
+		if row.LostSource {
+			totals.lostWebNonempty++
+		}
 	}
 	if row.LostSource {
 		s.LostSource++
@@ -280,7 +324,16 @@ func (totals *benchmarkTotals) finish(origin string) {
 	}
 	n := float64(s.Queries)
 	s.Empty, s.Failed, s.WalkFailed = s.Empty/n, s.Failed/n, s.WalkFailed/n
+	s.IncompleteEmpty /= n
 	s.LostSource, s.PartialFailures = s.LostSource/n, s.PartialFailures/n
+	if s.WebEmptyQueries > 0 {
+		s.LostWebEmpty = benchmarkFloat(float64(totals.lostWebEmpty) / float64(s.WebEmptyQueries))
+	}
+	if s.WebNonemptyQueries > 0 {
+		s.LostWebNonempty = benchmarkFloat(
+			float64(totals.lostWebNonempty) / float64(s.WebNonemptyQueries),
+		)
+	}
 	if totals.partialKnown {
 		s.Partial = benchmarkFloat(float64(totals.partial) / n)
 	}

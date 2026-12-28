@@ -9,12 +9,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/D4rk4/yago/yagonode/internal/contentprior"
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/searchcore"
 	"github.com/D4rk4/yago/yagonode/internal/searcheval"
@@ -23,6 +26,138 @@ import (
 	"github.com/D4rk4/yago/yagonode/internal/yacysearch"
 	"github.com/D4rk4/yago/yagonode/test/fixtures/searchbenchmark"
 )
+
+type benchmarkWeightProbe struct {
+	searchindex.SearchIndex
+	request atomic.Pointer[searchindex.SearchRequest]
+}
+
+func (probe *benchmarkWeightProbe) Search(
+	_ context.Context, request searchindex.SearchRequest,
+) (searchindex.SearchResultSet, error) {
+	probe.request.Store(&request)
+	return searchindex.SearchResultSet{}, nil
+}
+
+func TestSearchBenchmarkDefaultRankingWeights(t *testing.T) {
+	probe := &benchmarkWeightProbe{}
+	index := &benchmarkIndex{CachedSearchIndex: searchindex.NewCachedSearchIndex(probe, 0)}
+	identity := benchmarkIdentity("weights")
+	sources := &benchmarkRecordedSources{answers: benchmarkAnswers{identity: {}}}
+	sources.present.Store(&identity)
+	public := benchmarkPublic{index: index, directory: &benchmarkDirectory{}, sources: sources}
+	public = public.mount(nil, benchmarkWebClient(sources, nil), "local")
+	public.page(t, searchbenchmark.JudgedQuery{Query: "amber fixture"}, "local", 0)
+	request := probe.request.Load()
+	if request == nil || request.Weights != searchindex.DefaultRankingWeights() {
+		t.Fatalf("index request = %#v, want default ranking weights", request)
+	}
+}
+
+func TestSearchBenchmarkStoredQuality(t *testing.T) {
+	vault, err := shardvault.Open(filepath.Join(t.TempDir(), "vault"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = vault.Close() }()
+	directory, receiver, err := documentstore.Open(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := loadBenchmarkSet(t).Documents[0]
+	evidence := contentprior.Analyze(source.Text)
+	if !evidence.Known {
+		t.Fatal("fixture quality is unknown")
+	}
+	want := documentstore.ContentQualityEvidence{
+		Known:                evidence.Known,
+		Score:                evidence.Score,
+		FunctionWordFraction: evidence.FunctionWordFraction,
+		SymbolFraction:       evidence.SymbolFraction,
+		AlphabeticFraction:   evidence.AlphabeticFraction,
+		UniqueTokenFraction:  evidence.UniqueTokenFraction,
+		SpamRisk:             evidence.SpamRisk,
+	}
+	receipt, err := receiver.Receive(
+		t.Context(),
+		[]documentstore.Document{benchmarkDocument(source)},
+	)
+	if err != nil || receipt.Stored != 1 {
+		t.Fatalf("store local document: stored=%d error=%v", receipt.Stored, err)
+	}
+	stored, found, err := directory.Document(t.Context(), source.URL)
+	if err != nil || !found || stored.ContentQuality != want {
+		t.Fatalf(
+			"stored quality = %#v, want %#v, found=%t error=%v",
+			stored.ContentQuality,
+			want,
+			found,
+			err,
+		)
+	}
+}
+
+func TestSearchBenchmarkObservationDate(t *testing.T) {
+	set := loadBenchmarkSet(t)
+	for _, source := range set.Documents {
+		document := benchmarkDocument(source)
+		if document.FetchedAt.After(time.Now()) || document.FetchedAt.Before(document.PublishedAt) {
+			t.Fatalf(
+				"observation %v does not cover publication %v",
+				document.FetchedAt,
+				document.PublishedAt,
+			)
+		}
+	}
+}
+
+type benchmarkStoredIndex struct {
+	searchindex.SearchIndex
+	directory documentstore.DocumentDirectory
+	seen      int
+	mismatch  bool
+}
+
+func (index *benchmarkStoredIndex) IndexBatch(
+	ctx context.Context,
+	docs []documentstore.Document,
+) error {
+	for _, doc := range docs {
+		stored, found, err := index.directory.Document(ctx, doc.NormalizedURL)
+		if err != nil || !found || stored.CanonicalURL != doc.CanonicalURL ||
+			!stored.FirstSeenAt.Equal(
+				doc.FirstSeenAt,
+			) || !stored.PublishedAt.Equal(doc.PublishedAt) ||
+			stored.DateConfidence != doc.DateConfidence || stored.ContentQuality != doc.ContentQuality {
+			index.mismatch = true
+		}
+		index.seen++
+	}
+	return nil
+}
+
+func TestSearchBenchmarkIndexesStoredDocuments(t *testing.T) {
+	vault, err := shardvault.Open(filepath.Join(t.TempDir(), "vault"), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = vault.Close() }()
+	directory, receiver, err := documentstore.Open(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := loadBenchmarkSet(t).Documents[0]
+	source.PublishedAt = "2025-01-01T00:00:00Z"
+	index := &benchmarkStoredIndex{directory: directory}
+	benchmarkIndexDocuments(t, receiver, index, []documentstore.Document{benchmarkDocument(source)})
+	stored, found, err := directory.Document(t.Context(), source.URL)
+	published, parseErr := time.Parse(time.RFC3339, source.PublishedAt)
+	if index.seen != 1 || index.mismatch || err != nil || !found || parseErr != nil ||
+		stored.PublishedAt.IsZero() || !stored.PublishedAt.Equal(published) {
+		t.Fatalf("indexed documents = %d, mismatch = %t, publication = %v, found = %t, error = %v",
+			index.seen, index.mismatch, stored.PublishedAt, found, err)
+	}
+}
 
 func TestSearchBenchmarkStoredLocalFetchTime(t *testing.T) {
 	vault, err := shardvault.Open(filepath.Join(t.TempDir(), "vault"), 0)
@@ -48,6 +183,164 @@ func TestSearchBenchmarkStoredLocalFetchTime(t *testing.T) {
 			stored.FetchedAt,
 			err,
 		)
+	}
+}
+
+func benchmarkSummaryFixture() searchbenchmark.JudgedSet {
+	return searchbenchmark.JudgedSet{
+		Documents: []searchbenchmark.Document{
+			{URL: "https://shared.example.test/", Language: "en"},
+		},
+		Queries: []searchbenchmark.JudgedQuery{
+			{
+				ID:       "one",
+				Query:    "amber compass",
+				Language: "en",
+				Origin:   "human",
+				Split:    "training",
+				Classes: []string{
+					"informational",
+				},
+				Judgments: map[string]int{"https://shared.example.test/": 1},
+			},
+			{
+				ID:       "two",
+				Query:    "copper atlas",
+				Language: "en",
+				Origin:   "synthetic",
+				Split:    "control",
+				Classes: []string{
+					"technical",
+				},
+				Judgments: map[string]int{"https://shared.example.test/": 1},
+			},
+		},
+	}
+}
+
+func TestSearchBenchmarkReportsJudgmentSummary(t *testing.T) {
+	set := benchmarkSummaryFixture()
+	directory := t.TempDir()
+	corpus := filepath.Join(directory, "corpus.jsonl")
+	queries := filepath.Join(directory, "queries.jsonl")
+	corpusFile, err := os.Create(corpus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(corpusFile).Encode(set.Documents[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := corpusFile.Close(); err != nil {
+		t.Fatal(err)
+	}
+	queryFile, err := os.Create(queries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewEncoder(queryFile).Encode(struct {
+		ID, Query, Language, Origin string
+		Judgments                   map[string]int
+	}{"one", "amber compass", "en", "human", set.Queries[0].Judgments}); err != nil {
+		t.Fatal(err)
+	}
+	if err := queryFile.Close(); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(directory, "rows.json")
+	answers := filepath.Join(directory, "answers.json")
+	if err := os.WriteFile(
+		answers,
+		[]byte(fmt.Sprintf(`{"%s":{}}`, benchmarkIdentity("one"))),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("YAGO_SEARCH_BENCHMARK_CORPUS", corpus)
+	t.Setenv("YAGO_SEARCH_BENCHMARK_QUERIES", queries)
+	t.Setenv("YAGO_SEARCH_BENCHMARK_ANSWERS", answers)
+	t.Setenv("YAGO_SEARCH_BENCHMARK_OUTPUT", output)
+	TestSearchBenchmarkRun(t)
+	data, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) == 0 {
+		t.Fatalf("decode rows: %v", err)
+	}
+	var summary searchbenchmark.JudgmentSummary
+	if err := json.Unmarshal(rows[0]["judgment_summary"], &summary); err != nil ||
+		summary.HumanByClass["informational"] != 1 || summary.MissingByClass["informational"] != 499 ||
+		summary.SharedDocuments != 0 {
+		t.Fatalf("run judgment summary = %#v, error = %v", summary, err)
+	}
+	shared, err := searchbenchmark.ValidateJudgedSet(set)
+	if err != nil || shared.SharedDocuments != 1 {
+		t.Fatalf("shared judgment summary = %#v, error = %v", shared, err)
+	}
+	var results []benchmarkResult
+	if err := json.Unmarshal(data, &results); err != nil {
+		t.Fatal(err)
+	}
+	for index := range results {
+		results[index].JudgmentSummary = &shared
+	}
+	tables, err := compareBenchmarkResults(results, results)
+	if err != nil || len(tables) == 0 || tables[0].JudgmentSummary == nil ||
+		tables[0].JudgmentSummary.SharedDocuments != 1 ||
+		tables[0].JudgmentSummary.HumanByClass["informational"] != 1 ||
+		tables[0].JudgmentSummary.MissingByClass["informational"] != 499 {
+		t.Fatalf("comparison judgment summary = %#v, error = %v", tables, err)
+	}
+}
+
+func TestSearchBenchmarkComparisonRequiresOneJudgmentSummary(t *testing.T) {
+	first := &searchbenchmark.JudgmentSummary{
+		HumanByClass: map[string]int{
+			"informational": 1,
+		},
+		MissingByClass: map[string]int{"informational": 499},
+	}
+	second := &searchbenchmark.JudgmentSummary{
+		HumanByClass: map[string]int{
+			"informational": 2,
+		},
+		MissingByClass: map[string]int{"informational": 498},
+	}
+	one := benchmarkResult{
+		ID:              "one",
+		Scope:           "local",
+		Language:        "en",
+		Origin:          "human",
+		JudgmentSummary: first,
+	}
+	two := benchmarkResult{
+		ID:              "two",
+		Scope:           "local",
+		Language:        "en",
+		Origin:          "human",
+		JudgmentSummary: second,
+	}
+	if _, err := compareBenchmarkResults(
+		[]benchmarkResult{one, two},
+		[]benchmarkResult{one, two},
+	); err == nil {
+		t.Fatal("comparison accepted different block summaries")
+	}
+	two.JudgmentSummary = first
+	other := two
+	other.JudgmentSummary = second
+	if _, err := compareBenchmarkResults(
+		[]benchmarkResult{one, two},
+		[]benchmarkResult{one, other},
+	); err == nil {
+		t.Fatal("comparison accepted different version summaries")
+	}
+	if _, err := compareBenchmarkResults(
+		[]benchmarkResult{one, two},
+		[]benchmarkResult{one, two},
+	); err != nil {
+		t.Fatalf("comparison refused equal summaries: %v", err)
 	}
 }
 
@@ -183,6 +476,120 @@ func TestSearchBenchmarkAssignedPositives(t *testing.T) {
 	}
 }
 
+func TestSearchBenchmarkClusterCredit(t *testing.T) {
+	original, copyURL := "https://cluster.example.test/original", "https://cluster.example.test/copy"
+	documents := map[string]searchbenchmark.Document{
+		original: {URL: original, Text: "original text", Cluster: "answer"},
+		copyURL:  {URL: copyURL, Text: "copy text", Cluster: "answer"},
+	}
+	query := searchbenchmark.JudgedQuery{
+		ID: "cluster", Origin: "synthetic", Judgments: map[string]int{original: 2},
+	}
+	for _, tc := range []struct {
+		name       string
+		urls       []string
+		ndcg       float64
+		duplicates int
+	}{
+		{"original then copy", []string{original, copyURL}, 1, 1},
+		{"copy alone", []string{copyURL}, 1, 0},
+		{"copy then original", []string{copyURL, original}, 1, 1},
+		{"unrelated", []string{"https://cluster.example.test/other"}, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			row := benchmarkMakeResult(query, "global", tc.urls, documents)
+			row.Status, row.DeepResults = http.StatusOK, row.Results
+			summary, _, err := benchmarkSummarize([]benchmarkResult{row})
+			if err != nil || summary.NDCG == nil || *summary.NDCG != tc.ndcg ||
+				summary.Recall == nil || *summary.Recall != tc.ndcg {
+				t.Fatalf("cluster metrics = %#v, error = %v", summary, err)
+			}
+			_, duplicateContent, _, _, _ := benchmarkDuplicates(row.Results)
+			if duplicateContent != tc.duplicates {
+				t.Fatalf("duplicates = %d, want %d", duplicateContent, tc.duplicates)
+			}
+		})
+	}
+}
+
+func TestSearchBenchmarkIncompleteEmptyAndFailureNames(t *testing.T) {
+	failure := searchcore.PartialFailure{
+		Source: searchcore.PartialFailureSourceLocalExactStage,
+		Reason: "private detail must not be recorded",
+		Diagnostic: searchcore.PartialFailureDiagnostic{
+			Stage: searchcore.FailureStageLocalExactSearch, Cause: searchcore.FailureCauseDeadline,
+		},
+	}
+	capture := &benchmarkCapture{Searcher: staticSearcher{resp: searchcore.Response{
+		PartialFailures: []searchcore.PartialFailure{failure, {
+			Source: "private source must not be recorded",
+			Diagnostic: searchcore.PartialFailureDiagnostic{
+				Stage: searchcore.FailureStageRemotePeer, Cause: searchcore.FailureCauseDeadline,
+			},
+		}},
+	}}}
+	_, err := capture.Search(t.Context(), searchcore.Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(capture)
+	if err != nil || !strings.Contains(string(encoded), `"local-exact-stage"`) ||
+		!strings.Contains(
+			string(encoded),
+			`"deadline"`,
+		) || !strings.Contains(string(encoded), `"remote-peer"`) ||
+		strings.Contains(
+			string(encoded),
+			"private detail",
+		) || strings.Contains(string(encoded), "private source") {
+		t.Fatalf("captured failure names = %s, error = %v", encoded, err)
+	}
+	rows := []benchmarkResult{
+		{ID: "incomplete", Scope: "local", Status: http.StatusOK, LostSource: true},
+		{ID: "partial", Scope: "local", Status: http.StatusOK, PartialFailures: true},
+		{ID: "empty", Scope: "local", Status: http.StatusOK},
+		{ID: "failed", Scope: "local", Status: http.StatusServiceUnavailable, LostSource: true},
+		{
+			ID:         "answer",
+			Scope:      "local",
+			Status:     http.StatusOK,
+			LostSource: true,
+			Results:    []benchmarkCandidate{{ID: "row"}},
+		},
+	}
+	data, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var input []map[string]any
+	if err := json.Unmarshal(data, &input); err != nil {
+		t.Fatal(err)
+	}
+	input[0]["failure_names"] = []map[string]string{
+		{"source": "local-exact-stage", "stage": "local-exact-stage", "cause": "deadline"},
+	}
+	data, _ = json.Marshal(input)
+	if err := json.Unmarshal(data, &rows); err != nil {
+		t.Fatal(err)
+	}
+	summary, _, err := benchmarkSummarize(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ = json.Marshal(summary)
+	var result map[string]any
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatal(err)
+	}
+	if result["incomplete_empty_share"] != 0.4 || result["failed_share"] != 0.2 ||
+		!strings.Contains(
+			string(data),
+			"local-exact-stage",
+		) || !strings.Contains(string(data), "deadline") {
+		t.Fatalf("incomplete summary = %s", data)
+	}
+}
+
 func TestSearchBenchmarkFailedRequestsAreMeasured(t *testing.T) {
 	row := benchmarkResult{
 		ID: "failed", Scope: "local", Origin: "synthetic", Classes: []string{"short"},
@@ -304,15 +711,33 @@ func TestSearchBenchmarkAllGroupsAndJudgments(t *testing.T) {
 	if err != nil || len(tables) != 4 {
 		t.Fatalf("groups = %d, error = %v", len(tables), err)
 	}
-	other := row
-	other.Judgment.RelevantClusters = map[string]int{"different": 1}
-	for _, pair := range [][2]benchmarkResult{{row, other}, {other, row}} {
-		if _, err := compareBenchmarkResults(
-			[]benchmarkResult{pair[0]},
-			[]benchmarkResult{pair[1]},
-		); err != nil {
-			t.Fatal("version-dependent judgments did not pair")
+	otherWeb := row
+	otherWeb.RecordedWebEmpty = true
+	if _, err := compareBenchmarkResults(
+		[]benchmarkResult{row},
+		[]benchmarkResult{otherWeb},
+	); err == nil {
+		t.Fatal("different recorded web answers were paired")
+	}
+	for _, relevant := range []map[string]int{{"different": 1}, {"positive": 2}} {
+		other := row
+		other.Judgment.RelevantClusters = relevant
+		for _, pair := range [][2]benchmarkResult{{row, other}, {other, row}} {
+			if _, err := compareBenchmarkResults(
+				[]benchmarkResult{pair[0]},
+				[]benchmarkResult{pair[1]},
+			); err == nil {
+				t.Fatal("different evaluated judgments were paired")
+			}
 		}
+	}
+	other := row
+	other.Judgment.RelevantClusters = map[string]int{"positive": 1}
+	if _, err := compareBenchmarkResults(
+		[]benchmarkResult{row},
+		[]benchmarkResult{other},
+	); err != nil {
+		t.Fatal("equal evaluated judgments did not pair")
 	}
 	other.Labels = "different"
 	for _, pair := range [][2]benchmarkResult{{row, other}, {other, row}} {
@@ -718,6 +1143,15 @@ func TestSearchBenchmarkWebAfterEmpty(t *testing.T) {
 		answers,
 	)
 	for _, row := range rows {
+		encoded, err := json.Marshal(row)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(encoded, &fields); err != nil ||
+			fields["recorded_web_empty"] != (row.ID == benchmarkIdentity("empty")) {
+			t.Fatalf("recorded web flag = %s, error = %v", encoded, err)
+		}
 		if row.Scope == "global" && row.ID == benchmarkIdentity("answer") &&
 			!slices.ContainsFunc(
 				row.Results,
@@ -727,6 +1161,21 @@ func TestSearchBenchmarkWebAfterEmpty(t *testing.T) {
 		}
 	}
 	checkBenchmarkWebAnswers(t, queries, answers, doc)
+	data := []byte(
+		`[{"id":"a","scope":"global","status":200,"recorded_web_empty":true,"lost_source":true},{"id":"b","scope":"global","status":200,"recorded_web_empty":true},{"id":"c","scope":"global","status":200,"recorded_web_empty":false,"lost_source":true}]`,
+	)
+	var samples []benchmarkResult
+	if err := json.Unmarshal(data, &samples); err != nil {
+		t.Fatal(err)
+	}
+	summary, _, err := benchmarkSummarize(samples)
+	encoded, _ := json.Marshal(summary)
+	var fields map[string]any
+	if err != nil || json.Unmarshal(encoded, &fields) != nil ||
+		fields["lost_source_share_recorded_web_empty"] != 0.5 ||
+		fields["lost_source_share_recorded_web_nonempty"] != 1.0 {
+		t.Fatalf("web source shares = %s, error = %v", encoded, err)
+	}
 }
 
 func checkBenchmarkWebAnswers(
