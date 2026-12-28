@@ -8,7 +8,12 @@ import (
 
 func TestVisibleEvidenceDoesNotReplaceMissingStoredText(t *testing.T) {
 	results := []searchcore.Result{
-		{URL: "https://local.example/", DocumentID: "local", Source: searchcore.SourceLocal, Title: "alpha beta"},
+		{
+			URL:        "https://local.example/",
+			DocumentID: "local",
+			Source:     searchcore.SourceLocal,
+			Title:      "alpha beta",
+		},
 		{URL: "https://peer.example/", Source: searchcore.SourceRemote, Title: "alpha beta"},
 		{URL: "https://web.example/", Source: searchcore.SourceWeb, Title: "alpha beta"},
 		{URL: "https://legacy.example/", Source: searchcore.SourceGlobal, Title: "alpha beta"},

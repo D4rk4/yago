@@ -8,18 +8,31 @@ import (
 )
 
 func TestLocalRankingEvidenceCarriesKnownSignals(t *testing.T) {
-	evidence := localRankingEvidence(searchcore.Request{Terms: []string{"one", "two"}, RankingFeatures: true},
+	evidence := localRankingEvidence(
+		searchcore.Request{Terms: []string{"one", "two"}, RankingFeatures: true},
 		searchindex.SearchResult{
-			EvidenceReady: true, Score: 2, StrictScore: 3, StrictRank: 1, RelaxedScore: 4, RelaxedRank: 2,
-			Quality: 0.5, QualityKnown: true, SpamRisk: 0.25,
-			FunctionWordFraction: 0.2, SymbolFraction: 0.1,
-			AlphabeticFraction: 0.8, UniqueTokenFraction: 0.7,
-			DateConfidence: 0.9, Proximity: 0.6, OrderedProximity: 0.4,
+			EvidenceReady:        true,
+			Score:                2,
+			StrictScore:          3,
+			StrictRank:           1,
+			RelaxedScore:         4,
+			RelaxedRank:          2,
+			Quality:              0.5,
+			QualityKnown:         true,
+			SpamRisk:             0.25,
+			FunctionWordFraction: 0.2,
+			SymbolFraction:       0.1,
+			AlphabeticFraction:   0.8,
+			UniqueTokenFraction:  0.7,
+			DateConfidence:       0.9,
+			Proximity:            0.6,
+			OrderedProximity:     0.4,
 			FieldScores: map[string]float64{
 				"title": 5, "headings": 4, "anchors": 3, "url": 2, "body": 1,
 				"unknown": 99,
 			},
-		})
+		},
+	)
 	want := map[searchcore.RankingSignal]float64{
 		searchcore.SignalRetrievalScore:       2,
 		searchcore.SignalStrictScore:          3,

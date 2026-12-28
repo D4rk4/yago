@@ -34,12 +34,22 @@ func TestDeepCandidateRisesWithStoredTextEvidence(t *testing.T) {
 			t.Logf("candidate position before=%d after=%d, evidence ready=%t", before, after, ready)
 			if position <= 30 {
 				if !ready || !positions || after >= before {
-					t.Fatalf("candidate position before=%d after=%d, evidence ready=%t, body positions=%t",
-						before, after, ready, positions)
+					t.Fatalf(
+						"candidate position before=%d after=%d, evidence ready=%t, body positions=%t",
+						before,
+						after,
+						ready,
+						positions,
+					)
 				}
 			} else if ready || positions || after != before {
-				t.Fatalf("unmeasured candidate position before=%d after=%d, evidence ready=%t, body positions=%t",
-					before, after, ready, positions)
+				t.Fatalf(
+					"unmeasured candidate position before=%d after=%d, evidence ready=%t, body positions=%t",
+					before,
+					after,
+					ready,
+					positions,
+				)
 			}
 		})
 	}
@@ -64,8 +74,12 @@ func deepCandidatePosition(t *testing.T, position int) (int, int, bool, bool) {
 	for position := range candidates {
 		url := fmt.Sprintf("https://example.test/entry-%02d", position)
 		candidates[position] = searchindex.SearchResult{
-			DocumentID: url, URL: url, Title: "Similar entry", Snippet: "ordinary introductory material",
-			Score: 1 - float64(position)/1000, Analyzer: "en",
+			DocumentID: url,
+			URL:        url,
+			Title:      "Similar entry",
+			Snippet:    "ordinary introductory material",
+			Score:      1 - float64(position)/1000,
+			Analyzer:   "en",
 		}
 		if err := index.Index(t.Context(), documentstore.Document{
 			NormalizedURL: url, Title: "Similar entry", ExtractedText: weak, Language: "en",

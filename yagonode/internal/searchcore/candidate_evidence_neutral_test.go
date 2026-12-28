@@ -28,12 +28,20 @@ func TestLexicalRankingKeepsUnknownSignalsWithoutRequirements(t *testing.T) {
 
 func TestUnmeasuredLocalTextUsesFallbackFloorAndUnknownSignals(t *testing.T) {
 	results := []Result{
-		{URL: "anchor", DocumentID: "anchor", Source: SourceLocal, Score: 1,
+		{
+			URL: "anchor", DocumentID: "anchor", Source: SourceLocal, Score: 1,
 			EvidenceReady: true, FieldTermPositions: bodyPositions(map[string][]int{
 				"alpha": {2}, "beta": {3},
-			})},
+			}),
+		},
 		{URL: "first", DocumentID: "first", Source: SourceLocal, Score: 0.80, Title: "unrelated"},
-		{URL: "second", DocumentID: "second", Source: SourceLocal, Score: 0.79, Title: "alpha beta"},
+		{
+			URL:        "second",
+			DocumentID: "second",
+			Source:     SourceLocal,
+			Score:      0.79,
+			Title:      "alpha beta",
+		},
 		{URL: "third", DocumentID: "third", Source: SourceLocal, Score: 0.78, Title: "unrelated"},
 		{URL: "fourth", DocumentID: "fourth", Source: SourceLocal, Score: 0.77, Title: "unrelated"},
 	}
@@ -43,7 +51,12 @@ func TestUnmeasuredLocalTextUsesFallbackFloorAndUnknownSignals(t *testing.T) {
 	}
 	for _, result := range got[1:] {
 		if relevance := DiversityRelevance(result); relevance < result.Score {
-			t.Errorf("%s fallback relevance = %v, below retrieval score %v", result.URL, relevance, result.Score)
+			t.Errorf(
+				"%s fallback relevance = %v, below retrieval score %v",
+				result.URL,
+				relevance,
+				result.Score,
+			)
 		}
 		for _, signal := range []RankingSignal{
 			SignalTermCoverage, SignalGlobalProximity, SignalOrderedProximity,
@@ -58,12 +71,16 @@ func TestUnmeasuredLocalTextUsesFallbackFloorAndUnknownSignals(t *testing.T) {
 func TestUnmeasuredLocalTextIsNeutralAgainstMeasuredText(t *testing.T) {
 	results := []Result{
 		{URL: "unknown", DocumentID: "unknown", Source: SourceLocal, Score: 1},
-		{URL: "measured", DocumentID: "measured", Source: SourceLocal, Score: 0.99,
+		{
+			URL: "measured", DocumentID: "measured", Source: SourceLocal, Score: 0.99,
 			EvidenceReady: true, FieldTermPositions: bodyPositions(map[string][]int{
 				"alpha": {2}, "beta": {3},
-			})},
-		{URL: "absent", DocumentID: "absent", Source: SourceLocal, Score: 0.98,
-			EvidenceReady: true, FieldTermPositions: map[string]map[string][]int{}},
+			}),
+		},
+		{
+			URL: "absent", DocumentID: "absent", Source: SourceLocal, Score: 0.98,
+			EvidenceReady: true, FieldTermPositions: map[string]map[string][]int{},
+		},
 	}
 	got := rerankLexicalProximity(results, Request{Terms: []string{"alpha", "beta"}})
 	if got[0].URL != "unknown" || got[1].URL != "measured" {

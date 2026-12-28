@@ -40,12 +40,21 @@ func TestReciprocalRankFusionKeepsSelectedPayloadTextEvidence(t *testing.T) {
 					}
 					value, known := fused[0].Evidence.Value(signal)
 					if known != test.known || value != test.value {
-						t.Errorf("text evidence = %v/%t, want %v/%t", value, known, test.value, test.known)
+						t.Errorf(
+							"text evidence = %v/%t, want %v/%t",
+							value,
+							known,
+							test.value,
+							test.known,
+						)
 					}
 					for nonText, want := range map[RankingSignal]float64{
 						SignalSourceCount: 2, SignalPeerSupport: 1, SignalPeerReputation: 0.75,
 					} {
-						if value, known := fused[0].Evidence.Value(nonText); !known || value != want {
+						if value, known := fused[0].Evidence.Value(
+							nonText,
+						); !known ||
+							value != want {
 							t.Errorf("%s = %v/%t, want %v", nonText.Name(), value, known, want)
 						}
 					}

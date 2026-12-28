@@ -115,7 +115,8 @@ func TestSearchEvidenceDropsUnvalidatedRelaxedTail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("searchEvidenceResults: %v", err)
 	}
-	if loads != minimumSearchEvidenceCandidates || len(enriched) != minimumSearchEvidenceCandidates {
+	if loads != minimumSearchEvidenceCandidates ||
+		len(enriched) != minimumSearchEvidenceCandidates {
 		t.Fatalf("loads=%d results=%#v", loads, enriched)
 	}
 	for _, result := range enriched {

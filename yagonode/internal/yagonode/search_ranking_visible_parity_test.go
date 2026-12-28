@@ -107,7 +107,8 @@ func rankingVisibleEvidenceParity(
 			servingIndex.pools,
 		)
 	}
-	if !reflect.DeepEqual(trainingIndex.evidence, servingIndex.evidence) || len(trainingIndex.evidence) == 0 {
+	if !reflect.DeepEqual(trainingIndex.evidence, servingIndex.evidence) ||
+		len(trainingIndex.evidence) == 0 {
 		t.Fatal("training and serving evidence differs")
 	}
 	measured, unknown := 0, 0
