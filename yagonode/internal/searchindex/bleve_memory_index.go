@@ -521,7 +521,7 @@ func allowsDocumentLocation(doc documentstore.Document, req SearchRequest, host 
 		!strings.Contains(strings.ToLower(documentURL(doc)), strings.ToLower(req.InURL)) {
 		return false
 	}
-	if req.TLD != "" && !hostMatchesTLD(host, req.TLD) {
+	if req.TLD != "" && !sitehost.Under(host, req.TLD) {
 		return false
 	}
 	if !allowsDocumentDate(doc, req) {
@@ -541,15 +541,6 @@ func allowsSafeDocument(doc documentstore.Document, contentDomain string) bool {
 	}
 
 	return true
-}
-
-// hostMatchesTLD reports whether host sits under the given top-level domain,
-// matching the host itself or any subdomain of it.
-func hostMatchesTLD(host, tld string) bool {
-	host = strings.ToLower(host)
-	tld = strings.TrimPrefix(strings.ToLower(tld), ".")
-
-	return host == tld || strings.HasSuffix(host, "."+tld)
 }
 
 // allowsDocumentDate applies the optional document-date bounds; when a bound
@@ -615,7 +606,7 @@ func includedDomain(host string, domains []string) bool {
 		return true
 	}
 	for _, domain := range domains {
-		if domainMatches(host, domain) {
+		if sitehost.Under(host, domain) {
 			return true
 		}
 	}
@@ -625,22 +616,12 @@ func includedDomain(host string, domains []string) bool {
 
 func excludedDomain(host string, domains []string) bool {
 	for _, domain := range domains {
-		if domainMatches(host, domain) {
+		if sitehost.Under(host, domain) {
 			return true
 		}
 	}
 
 	return false
-}
-
-func domainMatches(host string, domain string) bool {
-	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-	domain = strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
-	if host == "" || domain == "" {
-		return false
-	}
-
-	return host == domain || strings.HasSuffix(host, "."+domain)
 }
 
 func documentID(doc documentstore.Document) string {

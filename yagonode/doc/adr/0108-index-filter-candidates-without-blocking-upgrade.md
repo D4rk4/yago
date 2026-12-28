@@ -19,6 +19,7 @@ Add versioned filter postings for site, domain, language, file type, dates, and 
 Use these postings to select candidates before stored-document checks.
 Keep the existing exact checks as the authority for each result.
 Keep domain label boundaries, date boundaries, and unknown-value behavior unchanged.
+Compare an international host name in its ASCII form, so that its Unicode and ASCII spellings are one name.
 Use the same candidate rules for memory and disk indexes.
 
 Check each shard for the current filter version in the reader that runs the query.

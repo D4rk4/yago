@@ -5,8 +5,6 @@ import (
 	"net/url"
 	"strings"
 
-	"golang.org/x/net/idna"
-
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
 	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
@@ -108,7 +106,7 @@ func responseSatisfyingDomainConstraints(req Request, response Response) Respons
 func normalizedDomainHost(result Result) string {
 	parsed, err := url.Parse(result.URL)
 	if err == nil {
-		if host := normalizedDomainName(parsed.Hostname()); host != "" {
+		if host := sitehost.DomainName(parsed.Hostname()); host != "" {
 			return host
 		}
 	}
@@ -127,16 +125,7 @@ func normalizedDomainAuthority(value string) string {
 		return ""
 	}
 
-	return normalizedDomainName(parsed.Hostname())
-}
-
-func normalizedDomainName(value string) string {
-	value = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(value)), ".")
-	if ascii, err := idna.Lookup.ToASCII(value); err == nil {
-		return ascii
-	}
-
-	return value
+	return sitehost.DomainName(parsed.Hostname())
 }
 
 func hostSatisfiesDomain(host, domain string) bool {
@@ -176,5 +165,5 @@ func normalizeDomainConstraint(domain string) string {
 		return address.String()
 	}
 
-	return normalizedDomainName(domain)
+	return sitehost.DomainName(domain)
 }

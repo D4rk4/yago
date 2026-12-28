@@ -6,6 +6,8 @@ import (
 
 	"github.com/blevesearch/bleve/v2"
 	blevequery "github.com/blevesearch/bleve/v2/search/query"
+
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 func bleveQueryWithIncludeDomainCandidates(
@@ -23,11 +25,11 @@ func bleveQueryWithIncludeDomainCandidates(
 func bleveIncludeDomainCandidateQuery(domains []string) blevequery.Query {
 	candidates := make([]blevequery.Query, 0, len(domains))
 	for _, domain := range domains {
-		domain = strings.Trim(strings.TrimSpace(domain), ".")
+		domain = sitehost.DomainConstraint(domain)
 		if domain == "" {
 			continue
 		}
-		if !containsURLAnalyzerToken(domain) {
+		if !containsURLAnalyzerToken(domain) || strings.Contains(domain, "xn--") {
 			return nil
 		}
 		candidates = append(candidates, fieldMatch("url", domain, 0))

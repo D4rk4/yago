@@ -515,3 +515,16 @@ func (d fakeDocumentDirectory) Document(
 func (d fakeDocumentDirectory) Count(context.Context) (int, error) {
 	return len(d.documents), d.err
 }
+
+func TestCoreResultMatchersAcceptAnInternationalSuffix(t *testing.T) {
+	matchers, err := newCoreResultMatchers(searchcore.Request{TLD: "xn--p1ai"})
+	if err != nil {
+		t.Fatalf("newCoreResultMatchers: %v", err)
+	}
+	if !matchers.match(searchcore.Result{URL: "https://пример.рф/", Host: "пример.рф"}) {
+		t.Fatal("international suffix was refused")
+	}
+	if matchers.match(searchcore.Result{URL: "https://пример.test/", Host: "пример.test"}) {
+		t.Fatal("different suffix was accepted")
+	}
+}

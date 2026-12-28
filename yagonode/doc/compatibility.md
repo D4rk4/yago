@@ -85,6 +85,8 @@ excluded. A negative `-site:` excludes the named host and its subdomains.
 Exclusions treat the bare and `www.` forms as equivalent. Tavily
 `exclude_domains` uses the same exclusion rule and merges with `-site:`.
 An exclusion wins when it overlaps an inclusion.
+The Unicode and ASCII spellings of an international host name are equivalent in
+each host, domain, and suffix constraint.
 
 Straight single and double quotes delimit phrases. Typographic quotes separate
 ordinary words. A single-quoted group with one word remains ordinary. A closed

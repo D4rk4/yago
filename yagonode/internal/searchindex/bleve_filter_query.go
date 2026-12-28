@@ -75,7 +75,7 @@ func bleveFilterLocationCandidates(req SearchRequest) []blevequery.Query {
 	if len(req.IncludeDomain) > 0 {
 		domains := make([]blevequery.Query, 0, len(req.IncludeDomain))
 		for _, domain := range req.IncludeDomain {
-			if domain = bleveFilterDomain(domain); domain != "" {
+			if domain = sitehost.DomainConstraint(domain); domain != "" {
 				domains = append(domains, bleveFilterTerm(bleveFilterDomainField, domain))
 			}
 		}
@@ -85,7 +85,7 @@ func bleveFilterLocationCandidates(req SearchRequest) []blevequery.Query {
 		query := bleve.NewBooleanQuery()
 		query.AddMust(bleve.NewMatchAllQuery())
 		for _, domain := range req.ExcludeDomain {
-			if domain = bleveFilterDomain(domain); domain != "" {
+			if domain = sitehost.DomainConstraint(domain); domain != "" {
 				query.AddMustNot(bleveFilterTerm(bleveFilterDomainField, domain))
 			}
 		}
@@ -107,16 +107,8 @@ func bleveFilterAny(queries []blevequery.Query) blevequery.Query {
 	return bleve.NewDisjunctionQuery(queries...)
 }
 
-func bleveFilterHost(host string) string {
-	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
-}
-
-func bleveFilterDomain(domain string) string {
-	return strings.ToLower(strings.Trim(strings.TrimSpace(domain), "."))
-}
-
 func bleveFilterDomainSuffixes(host string) []string {
-	host = bleveFilterHost(host)
+	host = sitehost.DomainName(host)
 	var suffixes []string
 	for host != "" {
 		suffixes = append(suffixes, host)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 	"github.com/D4rk4/yago/yagonode/internal/filetypeclass"
+	"github.com/D4rk4/yago/yagonode/internal/sitehost"
 )
 
 const (
@@ -70,7 +71,7 @@ func stageBleveFilterDocument(
 func addBleveFilterFields(indexed *document.Document, doc documentstore.Document) {
 	addBleveFilterTerm(indexed, bleveFilterSchemaField, bleveFilterSchema)
 	host := documentHost(doc)
-	site := bleveFilterHost(host)
+	site := sitehost.DomainName(host)
 	if site != "" {
 		addBleveFilterTerm(indexed, bleveFilterSiteField, site)
 	}

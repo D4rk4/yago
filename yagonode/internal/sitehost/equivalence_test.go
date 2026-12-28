@@ -8,6 +8,7 @@ func TestUnderNormalizesDomainSuffix(t *testing.T) {
 		want             bool
 	}{
 		{"docs.example.test", ".TEST.", true},
+		{"docs.example.test", " ..example.test.. ", true},
 		{"test", "test", true},
 		{"docs.example.test", "invalid", false},
 		{"test.evil", "test", false},

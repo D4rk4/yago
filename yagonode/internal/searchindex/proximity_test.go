@@ -70,7 +70,4 @@ func TestAllowsDocumentFileTypeInURLTLD(t *testing.T) {
 	if allowsDocument(pdf, SearchRequest{TLD: "net"}) {
 		t.Fatal("tld must reject a different top-level domain")
 	}
-	if !hostMatchesTLD("org", "org") || hostMatchesTLD("arxiv.net", "org") {
-		t.Fatal("hostMatchesTLD exact/negative branches failed")
-	}
 }
