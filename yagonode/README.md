@@ -24,6 +24,7 @@ Existing ranking snapshots and indexes remain readable without a rebuild.
 Serving now treats missing values as unknown for legacy models as well. A model
 trained with earlier zero-filled evidence can change its order. Retrain and
 evaluate it before promotion. See `doc/yagorank.md` for the ranking limits.
+Use `doc/search-benchmark.md` to compare public search results with judged data.
 
 ## Search conditions
 
