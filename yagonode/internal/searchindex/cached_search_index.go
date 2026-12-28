@@ -79,7 +79,7 @@ func (c *CachedSearchIndex) Search(
 	key := cacheKey(req)
 
 	c.mu.Lock()
-	generation := c.generation
+	generation := c.cacheGeneration()
 	if entry, ok := c.entries[key]; ok && entry.generation == generation {
 		c.order.MoveToFront(entry.element)
 		results := entry.results
@@ -170,7 +170,7 @@ func (c *CachedSearchIndex) store(key string, generation uint64, results SearchR
 	probe := &cachedSearchEntry{generation: generation, key: key, results: results}
 	probe.retained = retainedSearchEntryBytes(probe)
 	c.mu.Lock()
-	if c.generation != generation {
+	if c.cacheGeneration() != generation {
 		c.mu.Unlock()
 		return
 	}
@@ -191,7 +191,7 @@ func (c *CachedSearchIndex) store(key string, generation uint64, results SearchR
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.generation != generation {
+	if c.cacheGeneration() != generation {
 		return
 	}
 	if existing, exists := c.entries[key]; exists {

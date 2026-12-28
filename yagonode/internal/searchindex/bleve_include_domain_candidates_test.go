@@ -60,7 +60,7 @@ func TestDiskIncludeDomainStaysWithinCompleteSearchBudget(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = index.Close() })
 
-	result, _, err := index.searchCompleteHitsWithin(
+	result, _, err := index.searchBoundedHitsWithin(
 		t.Context(),
 		SearchRequest{
 			Query:         "official documentation",

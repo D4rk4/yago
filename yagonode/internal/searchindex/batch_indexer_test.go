@@ -272,8 +272,11 @@ func TestSearchStopsHydratingAtFullPageWithoutFilters(t *testing.T) {
 	if err != nil {
 		t.Fatalf("filtered Search: %v", err)
 	}
-	if directory.loads <= 3 {
-		t.Fatalf("filtered query hydrated %d documents, must scan past the page", directory.loads)
+	if directory.loads != 0 {
+		t.Fatalf(
+			"filtered query hydrated %d documents, want no rejected candidates",
+			directory.loads,
+		)
 	}
 	if filtered.Total != 0 {
 		t.Fatalf("filtered total = %d, want 0 (no Russian docs)", filtered.Total)
@@ -284,7 +287,7 @@ func TestBleveDiskIndexBatchStageDocumentError(t *testing.T) {
 	saved := stageBatchDocument
 	t.Cleanup(func() { stageBatchDocument = saved })
 	sentinel := errors.New("stage boom")
-	stageBatchDocument = func(*bleve.Batch, string, bleveDocument) error { return sentinel }
+	stageBatchDocument = func(*bleve.Batch, bleve.Index, string, bleveDocument, documentstore.Document) error { return sentinel }
 
 	docs := []documentstore.Document{batchDoc("https://a.example/one", "alpha")}
 	index, err := NewBleveDiskIndex(
@@ -321,11 +324,11 @@ func TestBleveDiskIndexSerializesMutations(t *testing.T) {
 	t.Cleanup(func() { stageBatchDocument = saved })
 	staging := make(chan struct{})
 	release := make(chan struct{})
-	stageBatchDocument = func(batch *bleve.Batch, id string, doc bleveDocument) error {
+	stageBatchDocument = func(batch *bleve.Batch, shard bleve.Index, id string, indexed bleveDocument, source documentstore.Document) error {
 		close(staging)
 		<-release
 
-		return saved(batch, id, doc)
+		return saved(batch, shard, id, indexed, source)
 	}
 
 	batchDone := make(chan error, 1)

@@ -17,9 +17,7 @@ type BatchIndexer interface {
 	IndexBatch(ctx context.Context, docs []documentstore.Document) error
 }
 
-var stageBatchDocument = func(batch *bleve.Batch, id string, doc bleveDocument) error {
-	return batch.Index(id, doc)
-}
+var stageBatchDocument = stageBleveFilterDocument
 
 // IndexBatch indexes the documents through one bleve batch per shard. An empty
 // slice is a no-op; a document without an id fails the whole batch, matching
@@ -51,7 +49,7 @@ func (b *BleveDiskIndex) IndexBatch(
 		}
 		shardNumber := diskShardNumber(b.shards, id)
 		shard := b.shards[shardNumber]
-		indexed, err := bleveDocumentFromStore(doc)
+		indexed, err := newBleveFilterDocument(doc)
 		if err != nil {
 			return err
 		}
@@ -65,14 +63,14 @@ func (b *BleveDiskIndex) IndexBatch(
 			batch = shard.NewBatch()
 			batches[shardNumber] = batch
 		}
-		if err := stageBatchDocument(batch, id, indexed); err != nil {
+		if err := stageBatchDocument(batch, shard, id, indexed, doc); err != nil {
 			return fmt.Errorf("stage document: %w", err)
 		}
 	}
 	if len(staged) == 0 {
 		return nil
 	}
-	b.recordWriteAttempt()
+	defer b.recordWrite()
 	err := commitBleveShardBatches(b.shards, batches)
 	b.unconfirmedWrites.recordBatches(batches, err)
 	if err != nil {

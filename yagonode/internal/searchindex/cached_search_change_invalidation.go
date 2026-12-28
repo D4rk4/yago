@@ -14,6 +14,10 @@ func (c *CachedSearchIndex) innerChangeVersion() innerIndexChange {
 	return innerIndexChange{version: source.ChangeVersion(), versioned: true}
 }
 
+func (c *CachedSearchIndex) cacheGeneration() uint64 {
+	return c.generation + c.innerChangeVersion().version
+}
+
 func (c *CachedSearchIndex) invalidateAfterChange(before innerIndexChange) {
 	if before.versioned && c.innerChangeVersion().version == before.version {
 		return

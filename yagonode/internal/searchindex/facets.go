@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	facetTermLimit       = 8
-	facetSynopsisEntries = 256
-	facetMaxLabel        = 48
+	facetTermLimit                 = 8
+	facetMaximumLabelsPerDimension = 16384
+	facetMaxLabel                  = 48
 )
 
 // FacetGroup is one facet dimension with its most frequent terms among every
@@ -29,7 +29,8 @@ type FacetTerm struct {
 
 // facetCollector tallies facet dimensions over matching documents.
 type facetCollector struct {
-	counts map[string]*facetFrequencySynopsis
+	counts   map[string]map[string]int
+	overflow map[string]bool
 }
 
 func newFacetCollector(enabled bool) *facetCollector {
@@ -37,7 +38,7 @@ func newFacetCollector(enabled bool) *facetCollector {
 		return nil
 	}
 
-	return &facetCollector{counts: map[string]*facetFrequencySynopsis{}}
+	return &facetCollector{counts: map[string]map[string]int{}, overflow: map[string]bool{}}
 }
 
 func (c *facetCollector) observe(doc documentstore.Document) {
@@ -54,15 +55,22 @@ func (c *facetCollector) observe(doc documentstore.Document) {
 
 func (c *facetCollector) add(name, term string) {
 	term = strings.TrimSpace(term)
-	if term == "" || len(term) > facetMaxLabel {
+	if c.overflow[name] || term == "" || len(term) > facetMaxLabel {
 		return
 	}
 	group := c.counts[name]
 	if group == nil {
-		group = newFacetFrequencySynopsis(facetSynopsisEntries)
+		group = map[string]int{}
 		c.counts[name] = group
 	}
-	group.observe(term)
+	if count, found := group[term]; found {
+		group[term] = count + 1
+	} else if len(group) < facetMaximumLabelsPerDimension {
+		group[strings.Clone(term)] = 1
+	} else {
+		delete(c.counts, name)
+		c.overflow[name] = true
+	}
 }
 
 // groups renders the tallied dimensions in a stable order with their most
@@ -74,10 +82,13 @@ func (c *facetCollector) groups() []FacetGroup {
 	out := make([]FacetGroup, 0, len(c.counts))
 	for _, name := range []string{"host", "filetype", "language", "author", "protocol", "month"} {
 		group := c.counts[name]
-		if group == nil || len(group.entries) == 0 {
+		if len(group) == 0 {
 			continue
 		}
-		terms := group.terms()
+		terms := make([]FacetTerm, 0, len(group))
+		for term, count := range group {
+			terms = append(terms, FacetTerm{Term: term, Count: count})
+		}
 		sort.Slice(terms, func(i, j int) bool {
 			if terms[i].Count != terms[j].Count {
 				return terms[i].Count > terms[j].Count
