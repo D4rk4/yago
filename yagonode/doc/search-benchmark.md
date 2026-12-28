@@ -45,14 +45,14 @@ evidence. The web provider returns the stored passage as its snippet. One
 recorded answer file must serve both versions. A missing query or corpus URL
 stops the run.
 
-Peer 4 exceeds the 25 ms peer limit. Peer 5 fails. Swarm and global searches
-therefore report `lost_source` for every query by construction. Swarm latency
-includes the peer timeout. An empty recorded web answer is an empty HTML page.
-The provider parser reports that page as a lost source. The runner creates a new
-public assembly, peer search, and search cache per query and scope. Peer health,
-peer cooldown, and the web-provider circuit start new for each query. The page
-walk shares the query's cache. The runner does not model persistent peer health
-or a persistent web-provider circuit.
+Peer 4 exceeds the 25 ms peer limit. Peer 5 fails. These peers can cause
+`lost_source` when a query contacts them. Some queries do not contact peers.
+The peer timeout can increase swarm latency. An empty recorded web answer is an
+empty HTML page. The provider parser reports that page as a lost source. The
+runner creates a new public assembly, peer search, and search cache per query and
+scope. Peer health, peer cooldown, and the web-provider circuit start new for
+each query. The page walk shares the query's cache. The runner does not model
+persistent peer health or a persistent web-provider circuit.
 
 The peer recording uses content words for evidence. In a stopword probe, both
 versions sent the same content words for an ordinary query. For a query with a
