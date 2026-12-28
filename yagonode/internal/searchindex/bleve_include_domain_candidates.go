@@ -29,7 +29,8 @@ func bleveIncludeDomainCandidateQuery(domains []string) blevequery.Query {
 		if domain == "" {
 			continue
 		}
-		if !containsURLAnalyzerToken(domain) || strings.Contains(domain, "xn--") {
+		if !containsURLAnalyzerToken(domain) || strings.Contains(domain, "xn--") ||
+			strings.Contains(domain, ":") {
 			return nil
 		}
 		candidates = append(candidates, fieldMatch("url", domain, 0))
