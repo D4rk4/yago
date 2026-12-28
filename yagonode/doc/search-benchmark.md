@@ -44,7 +44,10 @@ Peer 4 exceeds the 25 ms peer limit. Peer 5 fails. Swarm and global searches
 therefore report `lost_source` for every query by construction. Swarm latency
 includes the peer timeout. An empty recorded web answer is an empty HTML page.
 The provider parser reports that page as a lost source. The runner creates a new
-public assembly per query. It does not model a persistent web-provider circuit.
+public assembly, peer search, and search cache per query and scope. Peer health,
+peer cooldown, and the web-provider circuit start new for each query. The page
+walk shares the query's cache. The runner does not model persistent peer health
+or a persistent web-provider circuit.
 
 The peer recording uses content words for evidence. In a stopword probe, both
 versions sent the same content words for an ordinary query. For a query with a
@@ -130,7 +133,8 @@ Coverage is a separate hypothetical intake check for each version. Frozen peer
 and web answers still reflect the recording version. They do not reflect the
 candidate's hypothetical admission of remote pages. A non-200 request is an
 empty measured failure. A failed walk gives zero recall. Index and document errors
-other than context cancellation stop the run. A decode error also stops the run.
+other than context cancellation or a complete-search budget end stop the run. A
+decode error also stops the run.
 
 ## Human judgments and limits
 

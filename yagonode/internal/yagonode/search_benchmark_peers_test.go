@@ -336,25 +336,32 @@ func loadBenchmarkAnswers(t *testing.T, set searchbenchmark.JudgedSet) benchmark
 		if !found {
 			t.Fatal("recorded answer is missing")
 		}
-		for peer, urls := range answer.Peers {
-			for _, rawURL := range urls {
-				if _, found := documents[rawURL]; !found {
-					t.Fatal("recorded peer URL is invalid")
-				}
-			}
-			for rawURL := range answer.Evidence[peer] {
-				if _, found := documents[rawURL]; !found {
-					t.Fatal("recorded evidence URL is invalid")
-				}
+		validateBenchmarkAnswer(t, answer, documents)
+	}
+	return answers
+}
+
+func validateBenchmarkAnswer(
+	t *testing.T, answer benchmarkAnswer, documents map[string]searchbenchmark.Document,
+) {
+	t.Helper()
+	for peer, urls := range answer.Peers {
+		for _, rawURL := range urls {
+			if _, found := documents[rawURL]; !found {
+				t.Fatal("recorded peer URL is invalid")
 			}
 		}
-		for _, rawURL := range answer.Web {
+		for rawURL := range answer.Evidence[peer] {
 			if _, found := documents[rawURL]; !found {
-				t.Fatal("recorded web URL is invalid")
+				t.Fatal("recorded evidence URL is invalid")
 			}
 		}
 	}
-	return answers
+	for _, rawURL := range answer.Web {
+		if _, found := documents[rawURL]; !found {
+			t.Fatal("recorded web URL is invalid")
+		}
+	}
 }
 
 func TestSearchBenchmarkRecord(t *testing.T) {

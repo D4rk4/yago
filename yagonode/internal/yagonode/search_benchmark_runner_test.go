@@ -229,24 +229,27 @@ func runBenchmark(
 			t.Fatal(err)
 		}
 	}
-	measured := &benchmarkIndex{CachedSearchIndex: searchindex.NewCachedSearchIndex(index, 0)}
 	docs := make(map[string]searchbenchmark.Document, len(set.Documents))
 	for _, doc := range set.Documents {
 		docs[doc.URL] = doc
 	}
 	sources := &benchmarkRecordedSources{answers: answers}
-	remote := newBenchmarkPeerSearch(t, sources, docs)
-	client := benchmarkWebClient(sources, docs)
 	rows := make([]benchmarkResult, 0, len(set.Queries)*3)
 	for _, scope := range []string{"local", "swarm", "global"} {
 		for _, query := range set.Queries {
 			public := benchmarkPublic{
-				index:     measured,
+				index: &benchmarkIndex{
+					CachedSearchIndex: searchindex.NewCachedSearchIndex(index, 0),
+				},
 				directory: directory,
 				docs:      docs,
 				sources:   sources,
 			}
-			public = public.mount(remote, client, scope)
+			public = public.mount(
+				newBenchmarkPeerSearch(t, sources, docs),
+				benchmarkWebClient(sources, docs),
+				scope,
+			)
 			rows = append(rows, public.query(t, query, scope))
 		}
 	}

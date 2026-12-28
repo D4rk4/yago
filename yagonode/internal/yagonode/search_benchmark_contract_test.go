@@ -297,7 +297,7 @@ func TestSearchBenchmarkAllGroupsAndJudgments(t *testing.T) {
 
 type benchmarkEvidenceIndex struct {
 	searchindex.SearchIndex
-	fail bool
+	err error
 }
 
 func (index benchmarkEvidenceIndex) SearchEvidence(
@@ -305,23 +305,38 @@ func (index benchmarkEvidenceIndex) SearchEvidence(
 	_ searchindex.SearchRequest,
 	results []searchindex.SearchResult,
 ) ([]searchindex.SearchResult, error) {
-	if index.fail {
-		return nil, errors.New("synthetic evidence failure")
+	if index.err != nil {
+		return nil, fmt.Errorf("synthetic evidence: %w", index.err)
 	}
 	return results, nil
 }
 
 func TestSearchBenchmarkEvidenceErrors(t *testing.T) {
-	for _, fail := range []bool{false, true} {
+	for _, tc := range []struct {
+		err    error
+		failed bool
+	}{
+		{nil, false},
+		{context.Canceled, false},
+		{context.DeadlineExceeded, false},
+		{searchindex.ErrCompleteSearchBudgetExceeded, false},
+		{errors.New("synthetic evidence failure"), true},
+	} {
 		index := &benchmarkIndex{
 			CachedSearchIndex: searchindex.NewCachedSearchIndex(
-				benchmarkEvidenceIndex{fail: fail},
+				benchmarkEvidenceIndex{err: tc.err},
 				0,
 			),
 		}
 		_, err := index.SearchEvidence(t.Context(), searchindex.SearchRequest{}, nil)
-		if (err != nil) != fail || index.failed.Load() != fail {
-			t.Fatalf("fail=%t, error=%v, recorded=%t", fail, err, index.failed.Load())
+		if !errors.Is(err, tc.err) || index.failed.Load() != tc.failed {
+			t.Fatalf(
+				"error=%v, recorded=%t, want=%v/%t",
+				err,
+				index.failed.Load(),
+				tc.err,
+				tc.failed,
+			)
 		}
 	}
 }
@@ -391,24 +406,7 @@ func TestSearchBenchmarkRecordedQueryIdentity(t *testing.T) {
 		{ID: "plain", Query: "amber fixture", Language: "en"},
 		{ID: "filtered", Query: "amber fixture site:filtered.example.test", Language: "en"},
 	}
-	passage := "amber fixture " + loadBenchmarkSet(t).Documents[0].Text
-	var documents []searchbenchmark.Document
-	for _, host := range []string{"plain.example.test", "filtered.example.test"} {
-		for _, part := range []int{1, 4} {
-			for number := 0; ; number++ {
-				doc := searchbenchmark.Document{
-					URL:      fmt.Sprintf("https://%s/%d", host, number),
-					Title:    "amber fixture",
-					Text:     passage,
-					Language: "en",
-				}
-				if benchmarkPartition(doc, part) {
-					documents = append(documents, doc)
-					break
-				}
-			}
-		}
-	}
+	documents := benchmarkIdentityDocuments(t)
 	set := searchbenchmark.JudgedSet{Documents: documents, Queries: queries}
 	answers := recordBenchmarkAnswers(t, set)
 	sources := &benchmarkRecordedSources{answers: answers}
@@ -431,25 +429,50 @@ func TestSearchBenchmarkRecordedQueryIdentity(t *testing.T) {
 		}
 	}
 	for _, row := range runBenchmark(t, set, answers) {
-		if row.Scope == "local" {
-			continue
+		if row.Scope != "local" {
+			checkBenchmarkIdentityResults(t, row, documents)
 		}
-		for index, doc := range documents {
-			present := slices.ContainsFunc(row.Results, func(candidate benchmarkCandidate) bool {
-				return candidate.ID == benchmarkIdentity(doc.URL)
-			})
-			want := (row.ID == benchmarkIdentity("plain") || index >= 2) &&
-				(row.Scope == "global" || index%2 == 0)
-			if present != want {
-				t.Errorf(
-					"scope %s query %s document %d: present = %t, want %t",
-					row.Scope,
-					row.ID,
-					index,
-					present,
-					want,
-				)
+	}
+}
+
+func benchmarkIdentityDocuments(t *testing.T) []searchbenchmark.Document {
+	t.Helper()
+	passage := "amber fixture " + loadBenchmarkSet(t).Documents[0].Text
+	var documents []searchbenchmark.Document
+	for _, host := range []string{"plain.example.test", "filtered.example.test"} {
+		for _, part := range []int{1, 4} {
+			for number := 0; ; number++ {
+				doc := searchbenchmark.Document{
+					URL:      fmt.Sprintf("https://%s/%d", host, number),
+					Title:    "amber fixture",
+					Text:     passage,
+					Language: "en",
+				}
+				if benchmarkPartition(doc, part) {
+					documents = append(documents, doc)
+					break
+				}
 			}
+		}
+	}
+	return documents
+}
+
+func checkBenchmarkIdentityResults(
+	t *testing.T, row benchmarkResult, documents []searchbenchmark.Document,
+) {
+	t.Helper()
+	for index, doc := range documents {
+		present := slices.ContainsFunc(row.Results, func(candidate benchmarkCandidate) bool {
+			return candidate.ID == benchmarkIdentity(doc.URL)
+		})
+		want := (row.ID == benchmarkIdentity("plain") || index >= 2) &&
+			(row.Scope == "global" || index%2 == 0)
+		if present != want {
+			t.Errorf(
+				"scope %s query %s document %d: present = %t, want %t",
+				row.Scope, row.ID, index, present, want,
+			)
 		}
 	}
 }
@@ -528,26 +551,7 @@ func TestSearchBenchmarkPublicSources(t *testing.T) {
 		Classes:  []string{"short"},
 	}
 	set.Queries = []searchbenchmark.JudgedQuery{query}
-	passage := "amber fixture " + loadBenchmarkSet(t).Documents[0].Text
-	var role [4]searchbenchmark.Document
-	for n := 0; role[0].URL == "" || role[1].URL == "" || role[2].URL == "" || role[3].URL == ""; n++ {
-		doc := searchbenchmark.Document{
-			URL:      fmt.Sprintf("https://role-%d.example.test/amber", n),
-			Language: "en",
-			Title:    "amber fixture",
-			Text:     passage,
-		}
-		switch {
-		case benchmarkPartition(doc, 4):
-			role[3] = doc
-		case benchmarkPartition(doc, 1) && !benchmarkPartition(doc, 2):
-			role[0] = doc
-		case benchmarkPartition(doc, 2) && !benchmarkPartition(doc, 1):
-			role[1] = doc
-		case benchmarkPartition(doc, 3):
-			role[2] = doc
-		}
-	}
+	role := benchmarkSourceDocuments(t)
 	set.Documents = role[:]
 	answers := recordBenchmarkAnswers(t, set)
 	answer := answers[benchmarkIdentity(query.ID)]
@@ -588,7 +592,38 @@ func TestSearchBenchmarkPublicSources(t *testing.T) {
 	if !causes[searchcore.FailureCauseDeadline] || !causes[searchcore.FailureCauseBackend] {
 		t.Fatalf("peer 4 and 5 failures = %#v", response.PartialFailures)
 	}
-	rows := runBenchmark(t, set, answers)
+	checkBenchmarkSourceResults(t, runBenchmark(t, set, answers), role)
+}
+
+func benchmarkSourceDocuments(t *testing.T) [4]searchbenchmark.Document {
+	t.Helper()
+	passage := "amber fixture " + loadBenchmarkSet(t).Documents[0].Text
+	var role [4]searchbenchmark.Document
+	for n := 0; role[0].URL == "" || role[1].URL == "" || role[2].URL == "" || role[3].URL == ""; n++ {
+		doc := searchbenchmark.Document{
+			URL:      fmt.Sprintf("https://role-%d.example.test/amber", n),
+			Language: "en",
+			Title:    "amber fixture",
+			Text:     passage,
+		}
+		switch {
+		case benchmarkPartition(doc, 4):
+			role[3] = doc
+		case benchmarkPartition(doc, 1) && !benchmarkPartition(doc, 2):
+			role[0] = doc
+		case benchmarkPartition(doc, 2) && !benchmarkPartition(doc, 1):
+			role[1] = doc
+		case benchmarkPartition(doc, 3):
+			role[2] = doc
+		}
+	}
+	return role
+}
+
+func checkBenchmarkSourceResults(
+	t *testing.T, rows []benchmarkResult, role [4]searchbenchmark.Document,
+) {
+	t.Helper()
 	for _, tc := range []struct {
 		scope           string
 		present, absent []int
@@ -601,24 +636,31 @@ func TestSearchBenchmarkPublicSources(t *testing.T) {
 				row = got
 			}
 		}
-		for _, index := range tc.present {
-			if !slices.ContainsFunc(
-				row.Results,
-				func(candidate benchmarkCandidate) bool { return candidate.ID == benchmarkIdentity(role[index].URL) },
-			) {
-				t.Errorf("%s is missing role %d: %#v", tc.scope, index+1, row.Results)
-			}
-		}
-		for _, index := range tc.absent {
-			if slices.ContainsFunc(
-				row.Results,
-				func(candidate benchmarkCandidate) bool { return candidate.ID == benchmarkIdentity(role[index].URL) },
-			) {
-				t.Errorf("%s includes role %d", tc.scope, index+1)
-			}
-		}
+		checkBenchmarkSourcePresence(t, row, role, tc.present, true)
+		checkBenchmarkSourcePresence(t, row, role, tc.absent, false)
 		if tc.scope != "local" && !row.LostSource {
 			t.Errorf("%s did not report peer loss", tc.scope)
+		}
+	}
+}
+
+func checkBenchmarkSourcePresence(
+	t *testing.T, row benchmarkResult, role [4]searchbenchmark.Document, indexes []int, want bool,
+) {
+	t.Helper()
+	for _, index := range indexes {
+		present := slices.ContainsFunc(row.Results, func(candidate benchmarkCandidate) bool {
+			return candidate.ID == benchmarkIdentity(role[index].URL)
+		})
+		if present != want {
+			t.Errorf(
+				"%s role %d present = %t, want %t: %#v",
+				row.Scope,
+				index+1,
+				present,
+				want,
+				row.Results,
+			)
 		}
 	}
 }
@@ -640,7 +682,6 @@ func TestSearchBenchmarkWebAfterEmpty(t *testing.T) {
 		benchmarkIdentity("empty"):  {},
 		benchmarkIdentity("answer"): {Web: []string{doc.URL}},
 	}
-	docs := map[string]searchbenchmark.Document{doc.URL: doc}
 	rows := runBenchmark(
 		t,
 		searchbenchmark.JudgedSet{Documents: []searchbenchmark.Document{doc}, Queries: queries},
@@ -655,6 +696,15 @@ func TestSearchBenchmarkWebAfterEmpty(t *testing.T) {
 			t.Fatal("recorded web answer missing after empty answer")
 		}
 	}
+	checkBenchmarkWebAnswers(t, queries, answers, doc)
+}
+
+func checkBenchmarkWebAnswers(
+	t *testing.T, queries []searchbenchmark.JudgedQuery, answers benchmarkAnswers,
+	doc searchbenchmark.Document,
+) {
+	t.Helper()
+	docs := map[string]searchbenchmark.Document{doc.URL: doc}
 	web := webFallbackConfig{
 		Privacy:    webFallbackPrivacyAlways,
 		Provider:   webFallbackProviderDDGS,
@@ -710,7 +760,7 @@ func TestSearchBenchmarkWebAfterEmpty(t *testing.T) {
 			continue
 		}
 		if len(payload.Channels[0].Items) != 1 || payload.Channels[0].Items[0].Link != doc.URL ||
-			payload.Channels[0].Items[0].Description != passage {
+			payload.Channels[0].Items[0].Description != doc.Text {
 			t.Fatalf(
 				"recorded web passage missing after empty answer: %#v",
 				payload.Channels[0].Items,

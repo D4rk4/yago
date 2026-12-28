@@ -25,7 +25,8 @@ func (index *benchmarkIndex) Search(
 		index.partial.Store(true)
 	}
 	if err != nil {
-		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) &&
+			!errors.Is(err, searchindex.ErrCompleteSearchBudgetExceeded) {
 			index.failed.Store(true)
 		}
 		return result, fmt.Errorf("search benchmark index: %w", err)
@@ -38,7 +39,8 @@ func (index *benchmarkIndex) SearchEvidence(
 ) ([]searchindex.SearchResult, error) {
 	enriched, err := index.CachedSearchIndex.SearchEvidence(ctx, request, results)
 	if err != nil {
-		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		if !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) &&
+			!errors.Is(err, searchindex.ErrCompleteSearchBudgetExceeded) {
 			index.failed.Store(true)
 		}
 		return nil, fmt.Errorf("search benchmark evidence: %w", err)

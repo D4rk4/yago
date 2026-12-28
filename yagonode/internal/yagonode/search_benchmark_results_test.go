@@ -82,7 +82,10 @@ func benchmarkCandidates(
 	urls []string,
 	docs map[string]searchbenchmark.Document,
 ) []benchmarkCandidate {
-	var candidates []benchmarkCandidate
+	if len(urls) == 0 {
+		return nil
+	}
+	candidates := make([]benchmarkCandidate, 0, len(urls))
 	for _, rawURL := range urls {
 		candidate := benchmarkCandidate{ID: benchmarkIdentity(rawURL)}
 		if doc, found := docs[rawURL]; found {
