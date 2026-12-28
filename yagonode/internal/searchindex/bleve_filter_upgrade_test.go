@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -12,6 +14,8 @@ import (
 	"time"
 
 	"github.com/blevesearch/bleve/v2"
+	"github.com/blevesearch/bleve/v2/search"
+	blevequery "github.com/blevesearch/bleve/v2/search/query"
 
 	"github.com/D4rk4/yago/yagonode/internal/documentstore"
 )
@@ -72,7 +76,7 @@ func TestBleveFilterUpgradePauseForBatch(t *testing.T) {
 
 func TestBleveFilterUpgradeUsesOneShardPerBatch(t *testing.T) {
 	documents := filterBudgetDocuments()[:32]
-	index := newFilterUpgradeFixture(t, documents)
+	index := newFilterUpgradeShardedFixture(t, documents, 2)
 	var writes []int
 	for number, shard := range index.shards {
 		index.shards[number] = filterUpgradeShardProbe{
@@ -96,8 +100,7 @@ func TestBleveFilterUpgradeUsesOneShardPerBatch(t *testing.T) {
 
 type filterUpgradeSizeProbe struct {
 	bleveIndexContract
-	textSizes map[string]int
-	batches   [][]string
+	batches [][]string
 }
 
 func (probe *filterUpgradeSizeProbe) Batch(batch *bleve.Batch) error {
@@ -107,75 +110,71 @@ func (probe *filterUpgradeSizeProbe) Batch(batch *bleve.Batch) error {
 			ids = append(ids, strings.TrimSuffix(strings.TrimPrefix(line, "\tINDEX - '"), "'"))
 		}
 	}
+	sort.Strings(ids)
 	probe.batches = append(probe.batches, ids)
-	if err := probe.bleveIndexContract.Batch(batch); err != nil {
-		return fmt.Errorf("write probe batch: %w", err)
-	}
 	return nil
+}
+
+type filterUpgradeMissingProbe struct {
+	bleveIndexContract
+}
+
+func (probe filterUpgradeMissingProbe) SearchInContext(
+	_ context.Context,
+	request *bleve.SearchRequest,
+) (*bleve.SearchResult, error) {
+	query, ok := request.Query.(*blevequery.BooleanQuery)
+	if !ok {
+		return nil, fmt.Errorf("unexpected filter upgrade query %T", request.Query)
+	}
+	must, ok := query.Must.(*blevequery.ConjunctionQuery)
+	if !ok || len(must.Conjuncts) != 1 {
+		return nil, fmt.Errorf("unexpected filter upgrade conjunction")
+	}
+	ids, ok := must.Conjuncts[0].(*blevequery.DocIDQuery)
+	if !ok {
+		return nil, fmt.Errorf("unexpected filter upgrade document query")
+	}
+	result := &bleve.SearchResult{}
+	for _, id := range ids.IDs {
+		result.Hits = append(result.Hits, &search.DocumentMatch{ID: id})
+	}
+	return result, nil
 }
 
 func TestBleveFilterUpgradeBoundsBatchText(t *testing.T) {
 	const maximumText = 4 << 20
 	const individualText = 1 << 20
+	const oversizedText = maximumText + 1
+	text := strings.Repeat(" ", oversizedText)
 	var documents []documentstore.Document
-	for ordinal := 0; len(documents) < 6; ordinal++ {
-		document := documentstore.Document{
+	for ordinal, size := range []int{
+		individualText, individualText, individualText, individualText,
+		individualText, oversizedText, individualText,
+	} {
+		documents = append(documents, documentstore.Document{
 			NormalizedURL: fmt.Sprintf("https://upgrade.invalid/large/%03d", ordinal),
-			Title:         "amber lantern", ExtractedText: strings.Repeat("a", individualText),
-		}
-		if diskShardNumber(make([]bleve.Index, diskShardCount), documentID(document)) == 0 {
-			documents = append(documents, document)
-		}
+			Title:         "amber lantern", ExtractedText: text[:size],
+		})
 	}
-	index := newFilterUpgradeFixture(t, documents)
-	probe := &filterUpgradeSizeProbe{
-		bleveIndexContract: index.shards[0],
-		textSizes:          map[string]int{},
-	}
-	for _, document := range documents {
-		probe.textSizes[documentID(document)] = len(document.ExtractedText)
-	}
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), nil, 1)
+	probe := &filterUpgradeSizeProbe{bleveIndexContract: index.shards[0]}
 	index.shards[0] = probe
-	upgraded, err := index.upgradeBleveFilters(t.Context(), nil, time.Millisecond)
-	if err != nil || upgraded != len(documents) {
-		t.Fatalf("upgrade = %d, %v", upgraded, err)
+	index.alias = filterUpgradeMissingProbe{}
+	ids := make([]string, len(documents))
+	for position, document := range documents {
+		ids[position] = documentID(document)
 	}
-	for _, batch := range probe.batches {
-		total := 0
-		for _, id := range batch {
-			total += probe.textSizes[id]
-		}
-		if total > maximumText {
-			t.Fatalf("batch text = %d bytes, want at most %d", total, maximumText)
-		}
+	upgraded, skipped, err := index.upgradeBleveFilterGroup(t.Context(), ids, nil, time.Millisecond)
+	if err != nil || upgraded != len(documents) || skipped != 0 {
+		t.Fatalf("upgrade = %d, skipped %d, error %v", upgraded, skipped, err)
 	}
-	if len(probe.batches) < 2 {
-		t.Fatalf("batches = %d, want at least 2", len(probe.batches))
+	want := [][]string{ids[:4], ids[4:5], ids[5:6], ids[6:]}
+	if !reflect.DeepEqual(probe.batches, want) {
+		t.Fatalf("batches = %v, want %v", probe.batches, want)
 	}
 	if reads := index.documents.(*fakeDocumentDirectory).loads; reads != len(documents) {
 		t.Fatalf("document reads = %d, want %d", reads, len(documents))
-	}
-}
-
-func TestBleveFilterUpgradeAcceptsOversizedSingleDocument(t *testing.T) {
-	document := documentstore.Document{
-		NormalizedURL: "https://upgrade.invalid/oversized",
-		Title:         "amber lantern",
-		ExtractedText: strings.Repeat("a", bleveFilterUpgradeBatchTextBytes+1),
-	}
-	index := newFilterUpgradeFixture(t, []documentstore.Document{document})
-	number := diskShardNumber(index.shards, documentID(document))
-	probe := &filterUpgradeSizeProbe{
-		bleveIndexContract: index.shards[number],
-		textSizes:          map[string]int{},
-	}
-	index.shards[number] = probe
-	upgraded, err := index.upgradeBleveFilters(t.Context(), nil, time.Millisecond)
-	if err != nil || upgraded != 1 || len(probe.batches) != 1 || len(probe.batches[0]) != 1 {
-		t.Fatalf("oversized upgrade = %d, batches %v, error %v", upgraded, probe.batches, err)
-	}
-	if reads := index.documents.(*fakeDocumentDirectory).loads; reads != 1 {
-		t.Fatalf("document reads = %d, want 1", reads)
 	}
 }
 
@@ -458,7 +457,7 @@ func assertFilterUpgradeKeepsStoredDocument(t *testing.T, writeFirst bool) {
 
 func TestBleveFilterUpgradeRetriesStoragePressure(t *testing.T) {
 	documents := filterBudgetDocuments()[:32]
-	index := newFilterUpgradeFixture(t, documents)
+	index := newFilterUpgradeShardedFixture(t, documents, 2)
 	admission := &filterUpgradeAdmission{err: errors.New("storage pressure")}
 	admission.limit.Store(1)
 	done := make(chan error, 1)
@@ -779,29 +778,77 @@ func testUpgradeBleveFilterBatch(
 	return written, skipped + unprepared, err
 }
 
-func newFilterUpgradeFixture(t *testing.T, documents []documentstore.Document) *BleveDiskIndex {
+func newFilterDiskFixture(
+	t *testing.T,
+	directory documentstore.DocumentDirectory,
+	documents []documentstore.Document,
+	shardCount int,
+) *BleveDiskIndex {
 	t.Helper()
-	index, err := NewBleveDiskIndex(
-		t.Context(),
-		t.TempDir(),
-		newFakeDocumentDirectory(documents...),
-		nil,
-	)
+	indexMapping, err := newSearchIndexMapping()
 	if err != nil {
 		t.Fatal(err)
 	}
+	root := t.TempDir()
+	shards := make([]bleve.Index, 0, shardCount)
+	for number := range shardCount {
+		shard, err := newBleveShard(
+			filepath.Join(root, fmt.Sprintf("%d.bleve", number)),
+			indexMapping,
+		)
+		if err != nil {
+			closeBleveShards(shards)
+			t.Fatal(err)
+		}
+		shards = append(shards, shard)
+	}
+	presence, _ := directory.(documentstore.DocumentPresence)
+	index := &BleveDiskIndex{
+		shards:              shards,
+		alias:               newBleveDiskSearchAlias(shards),
+		documents:           directory,
+		documentPresence:    presence,
+		multilingual:        supportsMultilingualAnalyzers(shards[0]),
+		analyzerScope:       supportsAnalyzerScope(shards[0]),
+		storedCandidates:    supportsStoredCandidateProjection(shards[0]),
+		searchReadAdmission: newBleveDiskSearchReadAdmission(),
+		now:                 time.Now,
+	}
 	t.Cleanup(func() { _ = index.Close() })
+	if err := index.IndexBatch(t.Context(), documents); err != nil {
+		t.Fatal(err)
+	}
+	return index
+}
+
+func newFilterUpgradeShardedFixture(
+	t *testing.T,
+	documents []documentstore.Document,
+	shardCount int,
+) *BleveDiskIndex {
+	t.Helper()
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), nil, shardCount)
+	batches := make([]*bleve.Batch, shardCount)
 	for _, document := range documents {
 		legacy, err := bleveDocumentFromStore(document)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := diskShard(
-			index.shards,
-			documentID(document),
-		).Index(documentID(document), legacy); err != nil {
+		number := diskShardNumber(index.shards, documentID(document))
+		if batches[number] == nil {
+			batches[number] = index.shards[number].NewBatch()
+		}
+		if err := batches[number].Index(documentID(document), legacy); err != nil {
 			t.Fatal(err)
 		}
 	}
+	if err := commitBleveShardBatches(index.shards, batches); err != nil {
+		t.Fatal(err)
+	}
 	return index
+}
+
+func newFilterUpgradeFixture(t *testing.T, documents []documentstore.Document) *BleveDiskIndex {
+	t.Helper()
+	return newFilterUpgradeShardedFixture(t, documents, 1)
 }

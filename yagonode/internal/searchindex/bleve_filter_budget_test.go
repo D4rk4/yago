@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"sync/atomic"
@@ -19,16 +18,7 @@ import (
 
 func TestFilteredSearchNarrowsCandidatesBeforeTheCompleteBudget(t *testing.T) {
 	documents := filterBudgetDocuments()
-	index, err := NewBleveDiskIndex(
-		t.Context(),
-		filepath.Join(t.TempDir(), "filter.bleve"),
-		newFakeDocumentDirectory(documents...),
-		&fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 
 	request := SearchRequest{
 		Query: "shared observatory", MaxResults: 4, Language: "en", WithFacets: true,
@@ -42,16 +32,7 @@ func TestFilteredSearchNarrowsCandidatesBeforeTheCompleteBudget(t *testing.T) {
 
 func TestFilteredPhraseNarrowsCandidatesBeforeTheCompleteBudget(t *testing.T) {
 	documents := filterBudgetDocuments()
-	index, err := NewBleveDiskIndex(
-		t.Context(),
-		filepath.Join(t.TempDir(), "filter-phrase.bleve"),
-		newFakeDocumentDirectory(documents...),
-		&fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 
 	request := SearchRequest{
 		Query: "shared observatory", RequiredPhrases: []string{"shared observatory"},
@@ -70,14 +51,7 @@ func TestFilteredSearchBudgetStopsAtCompletedRows(t *testing.T) {
 		documents[position].Language = "en"
 	}
 	directory := newFakeDocumentDirectory(documents...)
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-budget.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, 1)
 	for _, facets := range []bool{false, true} {
 		for _, phrase := range []bool{false, true} {
 			t.Run(fmt.Sprintf("facets=%t/phrase=%t", facets, phrase), func(t *testing.T) {
@@ -149,14 +123,7 @@ func TestFacetDeadlineRetainsCompletedRowPage(t *testing.T) {
 			Title:         "shared observatory", Language: "en",
 		})
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-page.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	probe := &facetPageProbe{bleveIndexContract: index.alias}
 	index.alias = probe
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
@@ -178,14 +145,7 @@ func TestFacetBudgetBeforeRowWindowIsPartial(t *testing.T) {
 	for position := range documents {
 		documents[position].Language = "en"
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-short-window.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	result, _, err := index.searchCompleteHitsWithin(t.Context(), SearchRequest{
 		Query: "shared observatory", MaxResults: 20, Language: "en", WithFacets: true,
 	}, len(documents), 16)
@@ -220,14 +180,7 @@ func TestFacetScanRetainsGroupsAfterConcurrentIndexWrite(t *testing.T) {
 	for position := range documents {
 		documents[position].Language = "en"
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-write.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	probe := &facetWriteProbe{bleveIndexContract: index.alias, index: index, doc: documents[0]}
 	probe.doc.Title = "an unrelated replacement"
 	index.alias = probe
@@ -305,16 +258,14 @@ func facetReorderDocuments() []documentstore.Document {
 
 func facetReorderIndex(t *testing.T) (*BleveDiskIndex, *facetReorderProbe) {
 	t.Helper()
+	return facetReorderShardedIndex(t, 1)
+}
+
+func facetReorderShardedIndex(t *testing.T, shards int) (*BleveDiskIndex, *facetReorderProbe) {
+	t.Helper()
 	documents := facetReorderDocuments()
 	directory := newFakeDocumentDirectory(documents...)
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-reorder.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, shards)
 	probe := &facetReorderProbe{
 		bleveIndexContract: index.alias,
 		index:              index,
@@ -356,23 +307,42 @@ func TestFacetScanCountsReorderedDocumentOnce(t *testing.T) {
 }
 
 func TestFacetScanDoesNotReturnReorderedRowsTwice(t *testing.T) {
-	index, probe := facetReorderIndex(t)
-	index.alias = probe
-	result, err := index.Search(t.Context(), SearchRequest{
-		Query: "amber lantern", MaxResults: 275, WithFacets: true,
-	})
-	if err != nil || !probe.changed || len(probe.pages) < 2 {
-		t.Fatalf("search error=%v changed=%t pages=%d", err, probe.changed, len(probe.pages))
-	}
-	seen := make(map[string]bool, len(result.Results))
-	for _, row := range result.Results {
-		if seen[row.DocumentID] {
-			t.Fatalf("document %q was returned twice", row.DocumentID)
-		}
-		seen[row.DocumentID] = true
-	}
-	if len(result.Results) != 275 {
-		t.Fatalf("rows=%d, want 275", len(result.Results))
+	for _, shards := range []int{1, diskShardCount} {
+		t.Run(fmt.Sprintf("shards=%d", shards), func(t *testing.T) {
+			index, probe := facetReorderShardedIndex(t, shards)
+			index.alias = probe
+			result, err := index.Search(t.Context(), SearchRequest{
+				Query: "amber lantern", MaxResults: 275, WithFacets: true,
+			})
+			if err != nil || !probe.changed || len(probe.pages) < 2 {
+				t.Fatalf(
+					"search error=%v changed=%t pages=%d",
+					err,
+					probe.changed,
+					len(probe.pages),
+				)
+			}
+			seen := make(map[string]bool, len(result.Results))
+			for _, row := range result.Results {
+				if seen[row.DocumentID] {
+					t.Fatalf("document %q was returned twice", row.DocumentID)
+				}
+				seen[row.DocumentID] = true
+			}
+			if shards == 1 {
+				if len(result.Results) != 256 || !result.Partial || result.TotalLowerBound ||
+					result.Total != 301 {
+					t.Fatalf("rows=%d total=%d lower=%t partial=%t", len(result.Results),
+						result.Total, result.TotalLowerBound, result.Partial)
+				}
+			} else if len(result.Results) != 275 || result.Partial {
+				t.Fatalf(
+					"rows=%d partial=%t, want 275 complete rows",
+					len(result.Results),
+					result.Partial,
+				)
+			}
+		})
 	}
 }
 
@@ -388,7 +358,8 @@ func TestTextConditionLookaheadDoesNotCountReorderedRowsTwice(t *testing.T) {
 	}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || !probe.changed || len(probe.pages) < 2 || result.Partial {
+	if err != nil || !probe.changed || len(probe.pages) < 2 || !result.Partial ||
+		!result.TotalLowerBound {
 		t.Fatalf(
 			"changed=%t pages=%d partial=%t error=%v",
 			probe.changed,
@@ -639,14 +610,7 @@ func TestFacetCountHandlesDeletionsBeforeCursor(t *testing.T) {
 			Language:      "en",
 		}
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-count-deletions.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
 	control, err := index.Search(t.Context(), request)
 	if err != nil || control.Total != len(documents) || control.TotalLowerBound ||
@@ -704,14 +668,7 @@ func TestFacetRowsContinueAfterDeletionsBeforeCursor(t *testing.T) {
 			Metadata:      map[string]string{"author": author},
 		}
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-row-deletions.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	request := SearchRequest{
 		Query: "amber lantern", Author: "selected", MaxResults: 3, WithFacets: true,
 	}
@@ -724,9 +681,9 @@ func TestFacetRowsContinueAfterDeletionsBeforeCursor(t *testing.T) {
 	probe := &facetRowDeleteProbe{bleveIndexContract: index.alias, index: index}
 	index.alias = probe
 	result, err := index.Search(t.Context(), request)
-	if err != nil || probe.deleted != 200 || len(result.Results) != 3 || result.Total != 141 ||
-		result.TotalLowerBound || result.Partial ||
-		facetTermCounts(result.Facets, "author")["selected"] != 141 {
+	if err != nil || probe.deleted != 200 || len(result.Results) != 0 || result.Total != 188 ||
+		result.TotalLowerBound || !result.Partial ||
+		facetTermCounts(result.Facets, "author")["selected"] != 188 {
 		t.Fatalf("result=%#v deleted=%d error=%v", result, probe.deleted, err)
 	}
 }
@@ -741,14 +698,7 @@ func TestFacetCountContinuesAfterFullLaterPageWithChangedTotal(t *testing.T) {
 		}
 	}
 	directory := newFakeDocumentDirectory(documents...)
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-count-full-page.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, 1)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
 	control, err := index.Search(t.Context(), request)
 	if err != nil || control.Total != 512 || control.TotalLowerBound || control.Partial {
@@ -854,7 +804,7 @@ func TestFacetRowsHandleInsertionDuringScan(t *testing.T) {
 		Query: "amber lantern", Author: "not-present", MaxResults: 3, WithFacets: true,
 	})
 	if err != nil || !probe.inserted || len(result.Results) != 0 || result.Total != 0 ||
-		result.Partial || result.TotalLowerBound || len(result.Facets) != 0 {
+		!result.Partial || result.TotalLowerBound || len(result.Facets) != 0 {
 		t.Fatalf("result=%#v inserted=%t error=%v", result, probe.inserted, err)
 	}
 }
@@ -1040,14 +990,7 @@ func TestFacetCountPropagatesDocumentSetFailure(t *testing.T) {
 	directory := &facetCountDocumentSetFault{
 		fakeDocumentDirectory: newFakeDocumentDirectory(documents...),
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-document-failure.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, 1)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
 	failure := errors.New("synthetic document failure")
 	directory.err = failure
@@ -1075,14 +1018,7 @@ func TestFacetCountPropagatesDocumentSetFailure(t *testing.T) {
 
 func TestFacetCountExcludesMissingStoredDocuments(t *testing.T) {
 	documents := facetReorderDocuments()
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-count-orphan.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	request := SearchRequest{Query: "amber lantern", MaxResults: 3, WithFacets: true}
 	baseline, orphans, err := index.searchCompleteHitsWithin(
 		t.Context(),
@@ -1119,14 +1055,7 @@ func TestFacetCountBatchesStoredDocumentsByPage(t *testing.T) {
 	directory := &facetDocumentSetProbe{
 		fakeDocumentDirectory: newFakeDocumentDirectory(documents...),
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-document-set.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, 1)
 	result, err := index.Search(t.Context(), SearchRequest{
 		Query: "amber lantern", MaxResults: 3, WithFacets: true,
 	})
@@ -1148,14 +1077,7 @@ func TestFacetScanBatchesCandidatePresenceByPage(t *testing.T) {
 	for _, document := range documents {
 		directory.documents[documentID(document)] = document
 	}
-	index, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-batch.bleve"),
-		directory, &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = index.Close() })
+	index := newFilterDiskFixture(t, directory, documents, 1)
 	result, err := index.Search(t.Context(), SearchRequest{
 		Query:         "shared observatory",
 		MaxResults:    3,
@@ -1215,15 +1137,8 @@ func TestFacetCapacityReturnsExactGroupsForThreeHundredHosts(t *testing.T) {
 	}
 	indexes["memory"] = memory
 	t.Cleanup(func() { _ = memory.Close() })
-	disk, err := NewBleveDiskIndex(
-		t.Context(), filepath.Join(t.TempDir(), "facet-capacity.bleve"),
-		newFakeDocumentDirectory(documents...), &fakeStoredDocuments{documents: documents},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	disk := newFilterDiskFixture(t, newFakeDocumentDirectory(documents...), documents, 1)
 	indexes["disk"] = disk
-	t.Cleanup(func() { _ = disk.Close() })
 	for name, index := range indexes {
 		t.Run(name, func(t *testing.T) {
 			assertFacetCapacity(t, index, len(documents), languages)

@@ -35,7 +35,7 @@ func TestBleveFilterUpgradeMatchesRebuild(t *testing.T) {
 		},
 	)
 	documents = append(documents, filterParityDocuments()...)
-	index := newFilterUpgradeFixture(t, documents[:2])
+	index := newFilterUpgradeShardedFixture(t, documents[:2], diskShardCount)
 	directory := index.documents.(*fakeDocumentDirectory)
 	for _, document := range documents {
 		directory.documents[documentID(document)] = document

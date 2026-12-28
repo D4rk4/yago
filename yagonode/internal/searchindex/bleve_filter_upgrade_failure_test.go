@@ -182,7 +182,22 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 	t.Helper()
 	first := filterParityDocuments()[0]
 	if oversized {
-		first.ExtractedText = strings.Repeat("a", bleveFilterUpgradeBatchTextBytes/2+1)
+		first.ExtractedText = strings.Repeat(" ", bleveFilterUpgradeBatchTextBytes/2+1)
+		indexMapping, err := newSearchIndexMapping()
+		if err != nil {
+			t.Fatal(err)
+		}
+		analyzer := detectDocumentAnalyzer(analyzerDetectionText(first), first.Language)
+		tokens := indexMapping.AnalyzerNamed(analyzer).Analyze([]byte(first.ExtractedText))
+		t.Logf(
+			"body analyzer=%s bytes=%d tokens=%d",
+			analyzer,
+			len(first.ExtractedText),
+			len(tokens),
+		)
+		if len(tokens) != 0 {
+			t.Fatalf("space-only body has %d tokens, want zero", len(tokens))
+		}
 	}
 	documents := make([]documentstore.Document, bleveFilterUpgradeBatchDocuments+1)
 	if oversized {
@@ -195,15 +210,21 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 			position,
 		)
 	}
-	index := newFilterUpgradeFixture(t, documents)
-	failure := errors.New("synthetic batch failure")
-	original := append([]bleve.Index(nil), index.shards...)
-	for number, shard := range index.shards {
-		index.shards[number] = filterUpgradeIndexProbe{
-			bleveIndexContract: shard,
-			batchErr:           failure,
+	legacy := append([]documentstore.Document(nil), documents...)
+	if oversized {
+		for position := range legacy {
+			legacy[position].ExtractedText = ""
 		}
 	}
+	index := newFilterUpgradeFixture(t, legacy)
+	if oversized {
+		for _, document := range documents {
+			index.documents.(*fakeDocumentDirectory).documents[documentID(document)] = document
+		}
+	}
+	failure := errors.New("synthetic batch failure")
+	original := index.shards[0]
+	index.shards[0] = filterUpgradeIndexProbe{bleveIndexContract: original, batchErr: failure}
 	ids := make([]string, len(documents))
 	for position, document := range documents {
 		ids[position] = documentID(document)
@@ -212,7 +233,7 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 	if written != 0 || skipped != 0 || !errors.Is(err, failure) {
 		t.Fatalf("failed group written=%d skipped=%d error=%v", written, skipped, err)
 	}
-	copy(index.shards, original)
+	index.shards[0] = original
 	missing, err := index.bleveFilterUpgradeMissing(t.Context(), ids)
 	if err != nil || len(missing) != len(ids) {
 		t.Fatalf("remaining entries=%d error=%v, want %d", len(missing), err, len(ids))
@@ -220,6 +241,10 @@ func checkBleveFilterUpgradeGroupBatchFailure(t *testing.T, oversized bool) {
 	written, skipped, err = index.upgradeBleveFilterGroup(t.Context(), ids, nil, time.Millisecond)
 	if err != nil || written != len(ids) || skipped != 0 {
 		t.Fatalf("recovered group written=%d skipped=%d error=%v", written, skipped, err)
+	}
+	missing, err = index.bleveFilterUpgradeMissing(t.Context(), ids)
+	if err != nil || len(missing) != 0 {
+		t.Fatalf("entries after recovery=%d error=%v", len(missing), err)
 	}
 }
 
