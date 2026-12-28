@@ -197,9 +197,12 @@ func decodeStoredCandidateProjection(
 	return projection, nil
 }
 
+func storedCandidateSupportsRequest(req SearchRequest) bool {
+	return !req.Near && req.HyphenatedIdentifier.First == "" && !hasRequiredTextConditions(req)
+}
+
 func (p storedCandidateProjection) supports(req SearchRequest) bool {
-	if req.Near || req.HyphenatedIdentifier.First != "" ||
-		hasRequiredTextConditions(req) || !p.RepresentativeComplete {
+	if !storedCandidateSupportsRequest(req) || !p.RepresentativeComplete {
 		return false
 	}
 	if (req.Author != "" || len(req.ExcludedAuthors) > 0) && !p.AuthorComplete {
@@ -320,7 +323,7 @@ func (b *BleveDiskIndex) loadSearchHitProjectionIndividually(
 
 func storedSearchFields(req SearchRequest, storedCandidates bool) []string {
 	fields := []string{documentAnalyzerField}
-	if req.CandidateOnly && storedCandidates {
+	if req.CandidateOnly && storedCandidates && storedCandidateSupportsRequest(req) {
 		fields = append(fields, storedCandidateField)
 	}
 
