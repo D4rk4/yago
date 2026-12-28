@@ -37,6 +37,28 @@ func documentProvingFrom(first int) func(int) (documentstore.Document, bool, err
 	}
 }
 
+func TestSearchEvidenceStopsAfterMinimumWhenNoRelaxedTailRemains(t *testing.T) {
+	candidates := relaxedCandidates(40)
+	for index := maximumSearchEvidenceResults; index < len(candidates); index++ {
+		candidates[index].StrictRank = index + 1
+	}
+	loads := 0
+	enriched, err := searchEvidenceResults(
+		t.Context(), relaxedEvidenceRequest(), candidates,
+		func(index int) (documentstore.Document, bool, error) {
+			loads++
+			return documentstore.Document{ExtractedText: "alpha nearby beta"}, index == 0, nil
+		},
+	)
+	if err != nil || loads != minimumSearchEvidenceCandidates || len(enriched) != 11 {
+		t.Fatalf("loads = %d, kept = %d, error = %v", loads, len(enriched), err)
+	}
+	if enriched[0].DocumentID != candidates[0].DocumentID ||
+		enriched[len(enriched)-1].DocumentID != candidates[len(candidates)-1].DocumentID {
+		t.Fatalf("unexpected first or last candidate")
+	}
+}
+
 func TestSearchEvidenceChecksFurtherGroupsUntilTenRowsAreKept(t *testing.T) {
 	for _, test := range []struct {
 		name                            string
