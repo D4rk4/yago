@@ -59,7 +59,8 @@ func allowsSafeResult(req Request, result Result) bool {
 		return result.Source == SourceWeb
 	}
 	unknown := result.SafetyRating != SafetyGeneral
-	if unknown && (result.Source == SourceRemote || result.Source == SourceWeb) {
+	if unknown && (result.Source == SourceRemote || result.Source == SourceWeb ||
+		result.Origin == ContentOriginPeer) {
 		return false
 	}
 	if unknown && (req.ContentDomain == ContentDomainImage ||

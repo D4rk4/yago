@@ -373,9 +373,11 @@ Explicit results are removed when safe search is requested. Unknown peer and web
 results are also removed. A web row fetched under the request's strongest
 documented provider filter carries separate internal evidence and remains
 eligible; the same evidence on a local or peer row is rejected. Unknown local
-text results remain eligible, while unknown image results are removed. Tavily
-image fields require classified general evidence when `safe_search` and
-`include_images` are both enabled.
+text results remain eligible, while unknown image results are removed. A stored
+copy of a peer row keeps the peer rule: an unknown copy is removed. A copy that
+an older version stored without its origin remains eligible until the node
+downloads the page. Tavily image fields require classified general evidence when
+`safe_search` and `include_images` are both enabled.
 
 ## Operator surfaces
 

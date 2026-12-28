@@ -535,12 +535,10 @@ func allowsSafeDocument(doc documentstore.Document, contentDomain string) bool {
 	if doc.ContentSafety.Rating == documentstore.SafetyExplicit {
 		return false
 	}
-	if strings.EqualFold(contentDomain, "image") &&
-		doc.ContentSafety.Rating == documentstore.SafetyUnknown {
-		return false
-	}
 
-	return true
+	return doc.ContentSafety.Rating != documentstore.SafetyUnknown ||
+		!strings.EqualFold(contentDomain, "image") &&
+			documentstore.DocumentOrigin(doc) != documentstore.ContentOriginPeer
 }
 
 // allowsDocumentDate applies the optional document-date bounds; when a bound

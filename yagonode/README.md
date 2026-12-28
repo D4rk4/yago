@@ -11,7 +11,8 @@ independent vote. A downloaded page and a live peer result have independent
 votes. The node uses live text for a peer copy and page text for a downloaded
 page. A first-seen bound selects the stored peer copy. A copy with unknown
 origin keeps the local text. Tavily raw content uses stored text when requested.
-Safe search refuses a live peer result with an unknown safety rating.
+Safe search refuses a live peer result with an unknown safety rating. The same
+rule applies to a stored copy of a peer result.
 
 Local search inspects up to 30 candidate documents for ranking evidence in the
 normal path. A relaxed search can inspect up to 50. The request deadline can
