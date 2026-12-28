@@ -1,0 +1,2096 @@
+{
+  "documents": [
+    {
+      "url": "https://atlas.example/navigational/alder",
+      "language": "en",
+      "title": "alder navigational",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/birch",
+      "language": "en",
+      "title": "birch navigational",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/cedar",
+      "language": "en",
+      "title": "cedar navigational",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/dogwood",
+      "language": "en",
+      "title": "dogwood navigational",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/elm",
+      "language": "en",
+      "title": "elm navigational",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/larch",
+      "language": "en",
+      "title": "larch navigational",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/maple",
+      "language": "en",
+      "title": "maple navigational",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/nutmeg",
+      "language": "en",
+      "title": "nutmeg navigational",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/oak",
+      "language": "en",
+      "title": "oak navigational",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/navigational/pine",
+      "language": "en",
+      "title": "pine navigational",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/alder",
+      "language": "en",
+      "title": "alder informational",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/birch",
+      "language": "en",
+      "title": "birch informational",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/cedar",
+      "language": "en",
+      "title": "cedar informational",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/dogwood",
+      "language": "en",
+      "title": "dogwood informational",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/elm",
+      "language": "en",
+      "title": "elm informational",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/larch",
+      "language": "en",
+      "title": "larch informational",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/maple",
+      "language": "en",
+      "title": "maple informational",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/nutmeg",
+      "language": "en",
+      "title": "nutmeg informational",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/oak",
+      "language": "en",
+      "title": "oak informational",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/informational/pine",
+      "language": "en",
+      "title": "pine informational",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/alder",
+      "language": "en",
+      "title": "alder technical",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/birch",
+      "language": "en",
+      "title": "birch technical",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/cedar",
+      "language": "en",
+      "title": "cedar technical",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/dogwood",
+      "language": "en",
+      "title": "dogwood technical",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/elm",
+      "language": "en",
+      "title": "elm technical",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/larch",
+      "language": "en",
+      "title": "larch technical",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/maple",
+      "language": "en",
+      "title": "maple technical",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/nutmeg",
+      "language": "en",
+      "title": "nutmeg technical",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/oak",
+      "language": "en",
+      "title": "oak technical",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/technical/pine",
+      "language": "en",
+      "title": "pine technical",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/short/alder",
+      "language": "en",
+      "title": "alder short",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/short/birch",
+      "language": "en",
+      "title": "birch short",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/short/cedar",
+      "language": "en",
+      "title": "cedar short",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/short/dogwood",
+      "language": "en",
+      "title": "dogwood short",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/short/elm",
+      "language": "en",
+      "title": "elm short",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/short/larch",
+      "language": "en",
+      "title": "larch short",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/short/maple",
+      "language": "en",
+      "title": "maple short",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/short/nutmeg",
+      "language": "en",
+      "title": "nutmeg short",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/short/oak",
+      "language": "en",
+      "title": "oak short",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/short/pine",
+      "language": "en",
+      "title": "pine short",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/alder",
+      "language": "en",
+      "title": "alder rare",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/birch",
+      "language": "en",
+      "title": "birch rare",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/cedar",
+      "language": "en",
+      "title": "cedar rare",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/dogwood",
+      "language": "en",
+      "title": "dogwood rare",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/elm",
+      "language": "en",
+      "title": "elm rare",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/larch",
+      "language": "en",
+      "title": "larch rare",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/maple",
+      "language": "en",
+      "title": "maple rare",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/nutmeg",
+      "language": "en",
+      "title": "nutmeg rare",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/oak",
+      "language": "en",
+      "title": "oak rare",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/rare/pine",
+      "language": "en",
+      "title": "pine rare",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/alder",
+      "language": "ru",
+      "title": "alder multilingual",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/birch",
+      "language": "ru",
+      "title": "birch multilingual",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/cedar",
+      "language": "ru",
+      "title": "cedar multilingual",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/dogwood",
+      "language": "ru",
+      "title": "dogwood multilingual",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/elm",
+      "language": "ru",
+      "title": "elm multilingual",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/larch",
+      "language": "ru",
+      "title": "larch multilingual",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/maple",
+      "language": "ru",
+      "title": "maple multilingual",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/nutmeg",
+      "language": "ru",
+      "title": "nutmeg multilingual",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/oak",
+      "language": "ru",
+      "title": "oak multilingual",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/multilingual/pine",
+      "language": "ru",
+      "title": "pine multilingual",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/alder",
+      "language": "en",
+      "title": "alder misspelled",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/birch",
+      "language": "en",
+      "title": "birch misspelled",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/cedar",
+      "language": "en",
+      "title": "cedar misspelled",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/dogwood",
+      "language": "en",
+      "title": "dogwood misspelled",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/elm",
+      "language": "en",
+      "title": "elm misspelled",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/larch",
+      "language": "en",
+      "title": "larch misspelled",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/maple",
+      "language": "en",
+      "title": "maple misspelled",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/nutmeg",
+      "language": "en",
+      "title": "nutmeg misspelled",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/oak",
+      "language": "en",
+      "title": "oak misspelled",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/misspelled/pine",
+      "language": "en",
+      "title": "pine misspelled",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/alder",
+      "language": "en",
+      "title": "alder quoted",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/birch",
+      "language": "en",
+      "title": "birch quoted",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/cedar",
+      "language": "en",
+      "title": "cedar quoted",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/dogwood",
+      "language": "en",
+      "title": "dogwood quoted",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/elm",
+      "language": "en",
+      "title": "elm quoted",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/larch",
+      "language": "en",
+      "title": "larch quoted",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/maple",
+      "language": "en",
+      "title": "maple quoted",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/nutmeg",
+      "language": "en",
+      "title": "nutmeg quoted",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/oak",
+      "language": "en",
+      "title": "oak quoted",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/quoted/pine",
+      "language": "en",
+      "title": "pine quoted",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/version/alder",
+      "language": "en",
+      "title": "alder version",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/version/birch",
+      "language": "en",
+      "title": "birch version",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/version/cedar",
+      "language": "en",
+      "title": "cedar version",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/version/dogwood",
+      "language": "en",
+      "title": "dogwood version",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/version/elm",
+      "language": "en",
+      "title": "elm version",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/version/larch",
+      "language": "en",
+      "title": "larch version",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/version/maple",
+      "language": "en",
+      "title": "maple version",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/version/nutmeg",
+      "language": "en",
+      "title": "nutmeg version",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/version/oak",
+      "language": "en",
+      "title": "oak version",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/version/pine",
+      "language": "en",
+      "title": "pine version",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/alder",
+      "language": "en",
+      "title": "alder fresh",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/birch",
+      "language": "en",
+      "title": "birch fresh",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/cedar",
+      "language": "en",
+      "title": "cedar fresh",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/dogwood",
+      "language": "en",
+      "title": "dogwood fresh",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/elm",
+      "language": "en",
+      "title": "elm fresh",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/larch",
+      "language": "en",
+      "title": "larch fresh",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/maple",
+      "language": "en",
+      "title": "maple fresh",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/nutmeg",
+      "language": "en",
+      "title": "nutmeg fresh",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/oak",
+      "language": "en",
+      "title": "oak fresh",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/fresh/pine",
+      "language": "en",
+      "title": "pine fresh",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/alder",
+      "language": "en",
+      "title": "alder filtered",
+      "text": "alder reference passage. alder observatory. How alder compasses align. alder protocol specification. alder quartzometer. alder directions. alder compass compas. alder release 7. alder daily bulletin. alder atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/birch",
+      "language": "en",
+      "title": "birch filtered",
+      "text": "birch reference passage. birch observatory. How birch compasses align. birch protocol specification. birch quartzometer. birch directions. birch compass compas. birch release 7. birch daily bulletin. birch atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/cedar",
+      "language": "en",
+      "title": "cedar filtered",
+      "text": "cedar reference passage. cedar observatory. How cedar compasses align. cedar protocol specification. cedar quartzometer. cedar directions. cedar compass compas. cedar release 7. cedar daily bulletin. cedar atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/dogwood",
+      "language": "en",
+      "title": "dogwood filtered",
+      "text": "dogwood reference passage. dogwood observatory. How dogwood compasses align. dogwood protocol specification. dogwood quartzometer. dogwood directions. dogwood compass compas. dogwood release 7. dogwood daily bulletin. dogwood atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/elm",
+      "language": "en",
+      "title": "elm filtered",
+      "text": "elm reference passage. elm observatory. How elm compasses align. elm protocol specification. elm quartzometer. elm directions. elm compass compas. elm release 7. elm daily bulletin. elm atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/larch",
+      "language": "en",
+      "title": "larch filtered",
+      "text": "larch reference passage. larch observatory. How larch compasses align. larch protocol specification. larch quartzometer. larch directions. larch compass compas. larch release 7. larch daily bulletin. larch atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/maple",
+      "language": "en",
+      "title": "maple filtered",
+      "text": "maple reference passage. maple observatory. How maple compasses align. maple protocol specification. maple quartzometer. maple directions. maple compass compas. maple release 7. maple daily bulletin. maple atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/nutmeg",
+      "language": "en",
+      "title": "nutmeg filtered",
+      "text": "nutmeg reference passage. nutmeg observatory. How nutmeg compasses align. nutmeg protocol specification. nutmeg quartzometer. nutmeg directions. nutmeg compass compas. nutmeg release 7. nutmeg daily bulletin. nutmeg atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/oak",
+      "language": "en",
+      "title": "oak filtered",
+      "text": "oak reference passage. oak observatory. How oak compasses align. oak protocol specification. oak quartzometer. oak directions. oak compass compas. oak release 7. oak daily bulletin. oak atlas."
+    },
+    {
+      "url": "https://atlas.example/filtered/pine",
+      "language": "en",
+      "title": "pine filtered",
+      "text": "pine reference passage. pine observatory. How pine compasses align. pine protocol specification. pine quartzometer. pine directions. pine compass compas. pine release 7. pine daily bulletin. pine atlas."
+    }
+  ],
+  "queries": [
+    {
+      "id": "navigational-1",
+      "query": "alder observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/alder": 1
+      }
+    },
+    {
+      "id": "navigational-2",
+      "query": "birch observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/birch": 1
+      }
+    },
+    {
+      "id": "navigational-3",
+      "query": "cedar observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/cedar": 1
+      }
+    },
+    {
+      "id": "navigational-4",
+      "query": "dogwood observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/dogwood": 1
+      }
+    },
+    {
+      "id": "navigational-5",
+      "query": "elm observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/elm": 1
+      }
+    },
+    {
+      "id": "navigational-6",
+      "query": "larch observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/larch": 1
+      }
+    },
+    {
+      "id": "navigational-7",
+      "query": "maple observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/maple": 1
+      }
+    },
+    {
+      "id": "navigational-8",
+      "query": "nutmeg observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/nutmeg": 1
+      }
+    },
+    {
+      "id": "navigational-9",
+      "query": "oak observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/oak": 1
+      }
+    },
+    {
+      "id": "navigational-10",
+      "query": "pine observatory",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "navigational"
+      ],
+      "judgments": {
+        "https://atlas.example/navigational/pine": 1
+      }
+    },
+    {
+      "id": "informational-1",
+      "query": "how alder compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/alder": 1
+      }
+    },
+    {
+      "id": "informational-2",
+      "query": "how birch compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/birch": 1
+      }
+    },
+    {
+      "id": "informational-3",
+      "query": "how cedar compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/cedar": 1
+      }
+    },
+    {
+      "id": "informational-4",
+      "query": "how dogwood compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/dogwood": 1
+      }
+    },
+    {
+      "id": "informational-5",
+      "query": "how elm compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/elm": 1
+      }
+    },
+    {
+      "id": "informational-6",
+      "query": "how larch compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/larch": 1
+      }
+    },
+    {
+      "id": "informational-7",
+      "query": "how maple compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/maple": 1
+      }
+    },
+    {
+      "id": "informational-8",
+      "query": "how nutmeg compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/nutmeg": 1
+      }
+    },
+    {
+      "id": "informational-9",
+      "query": "how oak compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/oak": 1
+      }
+    },
+    {
+      "id": "informational-10",
+      "query": "how pine compasses align",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "informational"
+      ],
+      "judgments": {
+        "https://atlas.example/informational/pine": 1
+      }
+    },
+    {
+      "id": "technical-1",
+      "query": "alder protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/alder": 1
+      }
+    },
+    {
+      "id": "technical-2",
+      "query": "birch protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/birch": 1
+      }
+    },
+    {
+      "id": "technical-3",
+      "query": "cedar protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/cedar": 1
+      }
+    },
+    {
+      "id": "technical-4",
+      "query": "dogwood protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/dogwood": 1
+      }
+    },
+    {
+      "id": "technical-5",
+      "query": "elm protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/elm": 1
+      }
+    },
+    {
+      "id": "technical-6",
+      "query": "larch protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/larch": 1
+      }
+    },
+    {
+      "id": "technical-7",
+      "query": "maple protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/maple": 1
+      }
+    },
+    {
+      "id": "technical-8",
+      "query": "nutmeg protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/nutmeg": 1
+      }
+    },
+    {
+      "id": "technical-9",
+      "query": "oak protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/oak": 1
+      }
+    },
+    {
+      "id": "technical-10",
+      "query": "pine protocol specification",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "technical"
+      ],
+      "judgments": {
+        "https://atlas.example/technical/pine": 1
+      }
+    },
+    {
+      "id": "short-1",
+      "query": "alder",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/alder": 1
+      }
+    },
+    {
+      "id": "short-2",
+      "query": "birch",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/birch": 1
+      }
+    },
+    {
+      "id": "short-3",
+      "query": "cedar",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/cedar": 1
+      }
+    },
+    {
+      "id": "short-4",
+      "query": "dogwood",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/dogwood": 1
+      }
+    },
+    {
+      "id": "short-5",
+      "query": "elm",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/elm": 1
+      }
+    },
+    {
+      "id": "short-6",
+      "query": "larch",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/larch": 1
+      }
+    },
+    {
+      "id": "short-7",
+      "query": "maple",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/maple": 1
+      }
+    },
+    {
+      "id": "short-8",
+      "query": "nutmeg",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/nutmeg": 1
+      }
+    },
+    {
+      "id": "short-9",
+      "query": "oak",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/oak": 1
+      }
+    },
+    {
+      "id": "short-10",
+      "query": "pine",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "short"
+      ],
+      "judgments": {
+        "https://atlas.example/short/pine": 1
+      }
+    },
+    {
+      "id": "rare-1",
+      "query": "alder quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/alder": 1
+      }
+    },
+    {
+      "id": "rare-2",
+      "query": "birch quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/birch": 1
+      }
+    },
+    {
+      "id": "rare-3",
+      "query": "cedar quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/cedar": 1
+      }
+    },
+    {
+      "id": "rare-4",
+      "query": "dogwood quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/dogwood": 1
+      }
+    },
+    {
+      "id": "rare-5",
+      "query": "elm quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/elm": 1
+      }
+    },
+    {
+      "id": "rare-6",
+      "query": "larch quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/larch": 1
+      }
+    },
+    {
+      "id": "rare-7",
+      "query": "maple quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/maple": 1
+      }
+    },
+    {
+      "id": "rare-8",
+      "query": "nutmeg quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/nutmeg": 1
+      }
+    },
+    {
+      "id": "rare-9",
+      "query": "oak quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/oak": 1
+      }
+    },
+    {
+      "id": "rare-10",
+      "query": "pine quartzometer",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "rare"
+      ],
+      "judgments": {
+        "https://atlas.example/rare/pine": 1
+      }
+    },
+    {
+      "id": "multilingual-1",
+      "query": "alder directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/alder": 1
+      }
+    },
+    {
+      "id": "multilingual-2",
+      "query": "birch directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/birch": 1
+      }
+    },
+    {
+      "id": "multilingual-3",
+      "query": "cedar directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/cedar": 1
+      }
+    },
+    {
+      "id": "multilingual-4",
+      "query": "dogwood directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/dogwood": 1
+      }
+    },
+    {
+      "id": "multilingual-5",
+      "query": "elm directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/elm": 1
+      }
+    },
+    {
+      "id": "multilingual-6",
+      "query": "larch directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/larch": 1
+      }
+    },
+    {
+      "id": "multilingual-7",
+      "query": "maple directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/maple": 1
+      }
+    },
+    {
+      "id": "multilingual-8",
+      "query": "nutmeg directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/nutmeg": 1
+      }
+    },
+    {
+      "id": "multilingual-9",
+      "query": "oak directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/oak": 1
+      }
+    },
+    {
+      "id": "multilingual-10",
+      "query": "pine directions",
+      "language": "ru",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "multilingual"
+      ],
+      "judgments": {
+        "https://atlas.example/multilingual/pine": 1
+      }
+    },
+    {
+      "id": "misspelled-1",
+      "query": "alder compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/alder": 1
+      }
+    },
+    {
+      "id": "misspelled-2",
+      "query": "birch compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/birch": 1
+      }
+    },
+    {
+      "id": "misspelled-3",
+      "query": "cedar compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/cedar": 1
+      }
+    },
+    {
+      "id": "misspelled-4",
+      "query": "dogwood compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/dogwood": 1
+      }
+    },
+    {
+      "id": "misspelled-5",
+      "query": "elm compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/elm": 1
+      }
+    },
+    {
+      "id": "misspelled-6",
+      "query": "larch compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/larch": 1
+      }
+    },
+    {
+      "id": "misspelled-7",
+      "query": "maple compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/maple": 1
+      }
+    },
+    {
+      "id": "misspelled-8",
+      "query": "nutmeg compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/nutmeg": 1
+      }
+    },
+    {
+      "id": "misspelled-9",
+      "query": "oak compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/oak": 1
+      }
+    },
+    {
+      "id": "misspelled-10",
+      "query": "pine compas",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "misspelled"
+      ],
+      "judgments": {
+        "https://atlas.example/misspelled/pine": 1
+      }
+    },
+    {
+      "id": "quoted-1",
+      "query": "\"alder reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/alder": 1
+      }
+    },
+    {
+      "id": "quoted-2",
+      "query": "\"birch reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/birch": 1
+      }
+    },
+    {
+      "id": "quoted-3",
+      "query": "\"cedar reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/cedar": 1
+      }
+    },
+    {
+      "id": "quoted-4",
+      "query": "\"dogwood reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/dogwood": 1
+      }
+    },
+    {
+      "id": "quoted-5",
+      "query": "\"elm reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/elm": 1
+      }
+    },
+    {
+      "id": "quoted-6",
+      "query": "\"larch reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/larch": 1
+      }
+    },
+    {
+      "id": "quoted-7",
+      "query": "\"maple reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/maple": 1
+      }
+    },
+    {
+      "id": "quoted-8",
+      "query": "\"nutmeg reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/nutmeg": 1
+      }
+    },
+    {
+      "id": "quoted-9",
+      "query": "\"oak reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/oak": 1
+      }
+    },
+    {
+      "id": "quoted-10",
+      "query": "\"pine reference passage\"",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "quoted"
+      ],
+      "judgments": {
+        "https://atlas.example/quoted/pine": 1
+      }
+    },
+    {
+      "id": "version-1",
+      "query": "alder release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/alder": 1
+      }
+    },
+    {
+      "id": "version-2",
+      "query": "birch release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/birch": 1
+      }
+    },
+    {
+      "id": "version-3",
+      "query": "cedar release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/cedar": 1
+      }
+    },
+    {
+      "id": "version-4",
+      "query": "dogwood release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/dogwood": 1
+      }
+    },
+    {
+      "id": "version-5",
+      "query": "elm release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/elm": 1
+      }
+    },
+    {
+      "id": "version-6",
+      "query": "larch release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/larch": 1
+      }
+    },
+    {
+      "id": "version-7",
+      "query": "maple release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/maple": 1
+      }
+    },
+    {
+      "id": "version-8",
+      "query": "nutmeg release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/nutmeg": 1
+      }
+    },
+    {
+      "id": "version-9",
+      "query": "oak release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/oak": 1
+      }
+    },
+    {
+      "id": "version-10",
+      "query": "pine release 7",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "version"
+      ],
+      "judgments": {
+        "https://atlas.example/version/pine": 1
+      }
+    },
+    {
+      "id": "fresh-1",
+      "query": "alder daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/alder": 1
+      }
+    },
+    {
+      "id": "fresh-2",
+      "query": "birch daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/birch": 1
+      }
+    },
+    {
+      "id": "fresh-3",
+      "query": "cedar daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/cedar": 1
+      }
+    },
+    {
+      "id": "fresh-4",
+      "query": "dogwood daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/dogwood": 1
+      }
+    },
+    {
+      "id": "fresh-5",
+      "query": "elm daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/elm": 1
+      }
+    },
+    {
+      "id": "fresh-6",
+      "query": "larch daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/larch": 1
+      }
+    },
+    {
+      "id": "fresh-7",
+      "query": "maple daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/maple": 1
+      }
+    },
+    {
+      "id": "fresh-8",
+      "query": "nutmeg daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/nutmeg": 1
+      }
+    },
+    {
+      "id": "fresh-9",
+      "query": "oak daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/oak": 1
+      }
+    },
+    {
+      "id": "fresh-10",
+      "query": "pine daily bulletin",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "fresh"
+      ],
+      "judgments": {
+        "https://atlas.example/fresh/pine": 1
+      }
+    },
+    {
+      "id": "filtered-1",
+      "query": "alder atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/alder": 1
+      }
+    },
+    {
+      "id": "filtered-2",
+      "query": "birch atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/birch": 1
+      }
+    },
+    {
+      "id": "filtered-3",
+      "query": "cedar atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/cedar": 1
+      }
+    },
+    {
+      "id": "filtered-4",
+      "query": "dogwood atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/dogwood": 1
+      }
+    },
+    {
+      "id": "filtered-5",
+      "query": "elm atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "training",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/elm": 1
+      }
+    },
+    {
+      "id": "filtered-6",
+      "query": "larch atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/larch": 1
+      }
+    },
+    {
+      "id": "filtered-7",
+      "query": "maple atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/maple": 1
+      }
+    },
+    {
+      "id": "filtered-8",
+      "query": "nutmeg atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/nutmeg": 1
+      }
+    },
+    {
+      "id": "filtered-9",
+      "query": "oak atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/oak": 1
+      }
+    },
+    {
+      "id": "filtered-10",
+      "query": "pine atlas site:atlas.example",
+      "language": "en",
+      "origin": "synthetic",
+      "split": "control",
+      "classes": [
+        "filtered"
+      ],
+      "judgments": {
+        "https://atlas.example/filtered/pine": 1
+      }
+    }
+  ]
+}
