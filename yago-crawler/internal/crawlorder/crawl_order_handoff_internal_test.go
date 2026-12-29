@@ -55,10 +55,8 @@ func TestCrawlOrderHandoffWithoutLeaseTimeToLiveWaitsForCancellation(t *testing.
 		"no learned time-to-live": crawllease.NewGrantRegistry(t.Context(), 1),
 	} {
 		t.Run(name, func(t *testing.T) {
-			const wait = 50 * time.Millisecond
-			ctx, cancel := context.WithTimeout(t.Context(), wait)
+			ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 			defer cancel()
-			started := time.Now()
 			if handOffCrawlOrder(
 				ctx,
 				make(chan CrawlOrderDelivery),
@@ -67,8 +65,8 @@ func TestCrawlOrderHandoffWithoutLeaseTimeToLiveWaitsForCancellation(t *testing.
 			) {
 				t.Fatal("blocked handoff reported delivery")
 			}
-			if elapsed := time.Since(started); elapsed < wait {
-				t.Fatalf("handoff ended after %s, before cancellation", elapsed)
+			if ctx.Err() == nil {
+				t.Fatal("handoff ended before cancellation")
 			}
 		})
 	}
