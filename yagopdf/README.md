@@ -29,6 +29,9 @@ bounded by the file size.
   are not read as text. A file without a usable page tree falls back to its other
   streams, still skipping those kinds and any stream that the file names as a
   script, attachment, or form data.
+- **Split pages.** A page can store its content in more than one stream. The
+  reader joins these streams in page order before it reads the text, so a line
+  that starts in one stream and ends in the next stays complete.
 - **Stream data.** When a stream states its `/Length` as a number and that
   length ends at `endstream`, the data ends there, so bytes inside the data
   cannot add or replace objects. Streams may be uncompressed or use Flate, LZW,

@@ -5,25 +5,15 @@ func pdfPageText(body []byte, quota *pdfDecodeQuota, textLimit int) string {
 	fonts := newPDFFontResources(lookup, quota)
 	text := newPDFTextCollector(textLimit)
 	text.abandoned = quota.abandoned
-	var interpreter *pdfTextInterpreter
-	var scope string
-	for _, stream := range pdfPageDescriptionStreamsFromLookup(body, lookup) {
-		if quota.exhausted() || text.complete() {
-			break
+	streams := pdfPageDescriptionStreamsFromLookup(body, lookup)
+	for len(streams) > 0 && !quota.exhausted() && !text.complete() {
+		tables := fonts.tables(streams[0].resources)
+		if streams[0].scope == "" {
+			tables = fonts.documentTables(body)
 		}
-		if interpreter == nil || scope == "" || scope != stream.scope {
-			tables := fonts.tables(stream.resources)
-			if stream.scope == "" {
-				tables = fonts.documentTables(body)
-			}
-			interpreter = newPDFTextInterpreter(text, tables)
-			scope = stream.scope
-		}
-		decoded, ok := quota.decode(stream)
-		if !ok || len(decoded) == 0 {
-			continue
-		}
-		interpreter.read(decoded)
+		end := pdfContentScopeEnd(streams)
+		newPDFTextInterpreter(text, tables).readJoined(streams[:end], quota)
+		streams = streams[end:]
 	}
 	return text.String()
 }
